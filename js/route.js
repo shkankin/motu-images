@@ -101,6 +101,27 @@
       var journal = lsGet('motu-c2-journal');
       var coll = (journal && typeof journal === 'object' && Object.keys(journal).length) ? journal
         : (idb['motu-c2'] || lsGet('motu-c2') || {});
+      // v8.24: per-tab journals (motu-c2-journal:<ctx>) hold changed entries
+      // only; fold every one in, oldest first, so the file has the newest data.
+      var js = [];
+      for (var q = 0; q < localStorage.length; q++) {
+        var jk = localStorage.key(q);
+        if (!jk || jk.indexOf('motu-c2-journal:') !== 0) continue;
+        var jv = lsGet(jk);
+        if (jv && jv.v === 2 && jv.changes && typeof jv.changes === 'object') js.push(jv);
+      }
+      js.sort(function (a, b) { return (a.seq || 0) - (b.seq || 0); });
+      if (js.length) {
+        var merged = {};
+        for (var mk in coll) merged[mk] = coll[mk];
+        js.forEach(function (j) {
+          for (var id in j.changes) {
+            if (id === '__proto__' || id === 'constructor' || id === 'prototype') continue;
+            if (j.changes[id] == null) delete merged[id]; else merged[id] = j.changes[id];
+          }
+        });
+        coll = merged;
+      }
       var backup = {
         version: 'motu-vault-backup-v6',
         exported: new Date().toISOString(),

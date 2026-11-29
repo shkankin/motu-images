@@ -343,9 +343,29 @@ function _notifyStorageChange() {
 // new booleans and the legacy strings correctly, self-healing stuck
 // devices without a migration pass. Defined as a function *declaration
 // hoisting isn't needed* — placed right after `store` below.
+// v8.24 (review #46): a value that can't be PARSED is not "empty". Callers
+// turn null into [] / {}, so the next save used to replace an unreadable —
+// but possibly recoverable — sold log, edit list or photo map with an empty
+// one. Now the raw text is copied to '<key>.corrupt' (kept, and included in
+// backups), and writes to that key are refused until the user says to start
+// it fresh (app.js asks after boot: store.corruptKeys / store.ackCorrupt).
+const _corrupt = new Set();
+const _corruptListeners = new Set();
+function _quarantine(k, raw) {
+  if (_corrupt.has(k)) return;
+  _corrupt.add(k);
+  try { if (localStorage.getItem(k + '.corrupt') == null) localStorage.setItem(k + '.corrupt', raw); } catch {}
+  for (const fn of _corruptListeners) { try { fn(k); } catch {} }
+}
 const store = {
-  get: k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } },
+  get: k => {
+    let v;
+    try { v = localStorage.getItem(k); } catch { return null; }
+    if (!v) return null;
+    try { return JSON.parse(v); } catch { _quarantine(k, v); return null; }
+  },
   set: (k, v) => {
+    if (_corrupt.has(k)) return false;   // v8.24: never overwrite an unreadable value unasked
     try {
       localStorage.setItem(k, JSON.stringify(v));
       // Recovery path: a previously-broken store starts working again
@@ -375,6 +395,9 @@ const store = {
     }
   },
   isBroken: () => _storageBroken,
+  corruptKeys: () => [..._corrupt],
+  ackCorrupt: k => { _corrupt.delete(k); },
+  onCorrupt: fn => { _corruptListeners.add(fn); return () => _corruptListeners.delete(fn); },
   // Subscribe to storageBroken transitions. Used by render.js to add/remove
   // the persistent storage banner without needing a full re-render.
   onChange: (fn) => { _storageListeners.add(fn); return () => _storageListeners.delete(fn); },

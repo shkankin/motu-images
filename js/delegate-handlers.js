@@ -772,10 +772,30 @@ registerAll({
   // v7.70: orphaned-entry maintenance (export sheet). Scan is read-only;
   // clean re-scans afterwards so the sheet always shows post-action truth.
   'orphan-scan':   () => { window.S._orphanScan = window.findOrphanedEntries?.() ?? null; window.refreshSheetBody?.(); },
-  'orphan-clean':  () => {
+  // v8.24 (review #24): confirm first, refuse against a stale catalog, and
+  // offer Undo (the entries are snapshotted before they go).
+  'orphan-clean':  async () => {
     const scan = window.S._orphanScan || [];
+    if (!scan.length) return;
+    const ok = await window.appConfirm?.(`Delete ${scan.length} orphaned ${scan.length === 1 ? 'entry' : 'entries'}? ${scan.length === 1 ? 'It isn’t' : 'They aren’t'} linked to any figure in the catalog. You can undo this for a few seconds.`, { danger: true, ok: 'Delete' });
+    if (!ok) return;
+    const snap = {};
+    for (const o of scan) if (window.S.coll[o.id]) snap[o.id] = JSON.parse(JSON.stringify(window.S.coll[o.id]));
     const n = window.cleanOrphanedEntries?.(scan.map(o => o.id)) ?? 0;
-    window.toast?.(n ? `✓ Removed ${n} orphaned ${n === 1 ? 'entry' : 'entries'}` : 'Nothing removed');
+    if (n === -1) window.toast?.('Refresh the catalog first — then delete');
+    else if (n) window.toastAction?.(`✓ Removed ${n} orphaned ${n === 1 ? 'entry' : 'entries'}`, 'Undo', () => {
+      for (const [id, e] of Object.entries(snap)) window.S.coll[id] = e;
+      window.saveColl?.();
+      window.toast?.('↩ Restored');
+      window.S._orphanScan = window.findOrphanedEntries?.() ?? null;
+      window.refreshSheetBody?.();
+    });
+    else window.toast?.('Nothing removed');
+    window.S._orphanScan = window.findOrphanedEntries?.() ?? null;
+    window.refreshSheetBody?.();
+  },
+  'orphan-refresh': async () => {
+    await window.fetchFigs?.(true);
     window.S._orphanScan = window.findOrphanedEntries?.() ?? null;
     window.refreshSheetBody?.();
   },

@@ -3,6 +3,26 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.24 changelog:
+//   • CACHE bumped to v8.24. Storage and backup, from the hostile review (numbers are its findings).
+//   • #2/#47 Several tabs/windows at once: every collection save sends only the entries that
+//     changed and applies them inside one IndexedDB transaction (idb-store bigPatch), so two
+//     contexts no longer erase each other's edits. Other contexts hear about it (BroadcastChannel)
+//     and pull the change in. Writes carry sequence numbers; each context has its own crash
+//     journal (motu-c2-journal:<ctx>, changed entries only) and boot folds in only journals and
+//     rescue copies NEWER than the stored collection. desktop.html v1.15 uses the same path.
+//   • #10 Backup format v7: + prefs (status history, value history, viewed want lists, local Kids
+//     Core figures, accessory lists, default photos, hidden lines, line/subline order, theme and
+//     other preferences) and any quarantined values. Still restores v1–v6. No secrets, no caches.
+//   • #46 A localStorage value that can't be parsed is no longer treated as empty: its text is kept
+//     as '<key>.corrupt', writes to it are refused, and the app asks before starting it fresh.
+//     A sale that can't be saved says so.
+//   • #45 Where OPFS can't write (older iPhones), photos go to IndexedDB as Blobs instead of
+//     localStorage; existing localStorage photos move over at launch.
+//   • #21/#50 Restoring a backup skips photos the figure already has (content hash) and rewrites
+//     photo→copy links through the new photo slots and copy ids; the phone's own links stay.
+//   • #24 Orphan delete: refused until the catalog has been downloaded this session (shows how old
+//     the saved catalog is, with a Refresh button), asks first, and offers Undo.
 // v8.23 changelog:
 //   • CACHE bumped to v8.23. Untrusted input, from the hostile review (numbers are its findings).
 //   • #63 Want-list QR codes scan now. The hand-written encoder is replaced by a port of Project
@@ -2376,7 +2396,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.23';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.24';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

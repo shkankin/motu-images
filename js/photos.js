@@ -12,6 +12,12 @@ import {
 import { render, toast, haptic, appConfirm, patchDetailStatus, renderDetail } from './render.js';
 import { doImport, importJSON, figById } from './data.js';
 import { pushNav } from './handlers.js';
+import { blobPut, blobGet, blobDelete, blobKeys } from './idb-store.js';
+// v8.24 (review #45): where OPFS can't write, photo bytes live in IndexedDB
+// as Blobs under 'photo:<figId>-<n>' — never in localStorage, whose 5 MB is
+// needed for the sold log, edits and the crash journal. Older base64 copies
+// in localStorage are moved over by loadAll().
+const _idbPhotoKey = (id, n) => `photo:${id}-${n}`;
 
 // § PHOTO-STORAGE ── OPFS + localStorage fallback, photoStore API ──
 // Per figure: up to MAX_PHOTOS photos, each with optional label.
@@ -69,6 +75,7 @@ async function readPhotoBlob(id, n) {
       // v8.14: zero bytes — check the localStorage fallback before calling it dead
     } catch { /* fall through to the fallback below */ }
   }
+  try { const b = await blobGet(_idbPhotoKey(id, n)); if (b && b.size > 0) return b; } catch {}   // v8.24
   try {
     const ls = localStorage.getItem(`motu-photo-${id}-${n}`);
     if (ls && ls.startsWith('data:')) {
@@ -95,18 +102,12 @@ async function initOPFS() {
   } catch { return false; }
 }
 
-function loadPhotoLabels() {
-  try { _photoLabels = JSON.parse(localStorage.getItem(PHOTO_LABELS_KEY) || '{}'); } catch { _photoLabels = {}; }
-}
-function savePhotoLabels() {
-  try { localStorage.setItem(PHOTO_LABELS_KEY, JSON.stringify(_photoLabels)); } catch {}
-}
-function loadPhotoCopyMap() {
-  try { _photoCopy = JSON.parse(localStorage.getItem(PHOTO_COPY_KEY) || '{}'); } catch { _photoCopy = {}; }
-}
-function savePhotoCopyMap() {
-  try { localStorage.setItem(PHOTO_COPY_KEY, JSON.stringify(_photoCopy)); } catch {}
-}
+// v8.24 (review #46): through store, so an unreadable map is quarantined
+// rather than silently replaced by an empty one on the next save.
+function loadPhotoLabels() { _photoLabels = store.get(PHOTO_LABELS_KEY) || {}; }
+function savePhotoLabels() { return store.set(PHOTO_LABELS_KEY, _photoLabels); }
+function loadPhotoCopyMap() { _photoCopy = store.get(PHOTO_COPY_KEY) || {}; }
+function savePhotoCopyMap() { return store.set(PHOTO_COPY_KEY, _photoCopy); }
 // Returns the copyId a photo is assigned to (null/undefined if shared).
 function photoCopyOf(figId, n) {
   return _photoCopy[figId]?.[n];
@@ -239,13 +240,11 @@ const photoStore = {
         try { await _opfsDir.removeEntry(name); } catch {}
       }
     }
-    // Fallback: localStorage base64
-    const dataUrl = await new Promise((res, rej) => {
-      const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob);
-    });
-    try { localStorage.setItem(`motu-photo-${id}-${n}`, dataUrl); }
-    catch { return false; }
-    photoURLs[id + '-' + n] = dataUrl;
+    // Fallback: IndexedDB Blob (v8.24, review #45 — was localStorage base64).
+    if (!(await blobPut(_idbPhotoKey(id, n), blob))) return false;
+    const key = id + '-' + n;
+    if (photoURLs[key] && photoURLs[key].startsWith('blob:')) URL.revokeObjectURL(photoURLs[key]);
+    photoURLs[key] = URL.createObjectURL(blob);
     return true;
   },
 
@@ -321,6 +320,7 @@ const photoStore = {
       if (_opfsReady) await _opfsDir.removeEntry(`photo-${id}-${n}.jpg`);
     } catch {}
     try { localStorage.removeItem(`motu-photo-${id}-${n}`); } catch {}
+    try { await blobDelete(_idbPhotoKey(id, n)); } catch {}   // v8.24
     // Update state
     const arr = (S.customPhotos[id] || []).filter(p => p.n !== n);
     if (arr.length) S.customPhotos[id] = arr;
@@ -391,19 +391,48 @@ const photoStore = {
       } catch(e) { console.error('OPFS loadAll error:', e); }
     }
 
-    // Load localStorage fallback photos — guard against overwriting OPFS blob URLs
+    // v8.24 (review #45): IndexedDB Blob fallback photos.
     try {
-      const keys = Object.keys(localStorage).filter(k => /^motu-photo-.+-\d+$/.test(k));
-      keys.forEach(k => {
-        const core = k.slice('motu-photo-'.length);
-        const m = core.match(/^(.+)-(\d+)$/);
-        if (!m) return;
+      for (const k of await blobKeys('photo:')) {
+        const m = k.slice('photo:'.length).match(/^(.+)-(\d+)$/);
+        if (!m) continue;
         const id = m[1], n = parseInt(m[2], 10);
         const cacheKey = id + '-' + n;
-        if (photoURLs[cacheKey]) return; // OPFS already owns this slot
-        photoURLs[cacheKey] = localStorage.getItem(k);
+        if (photoURLs[cacheKey]) continue;   // OPFS already owns this slot
+        const blob = await blobGet(k);
+        if (!blob || !blob.size) continue;
+        photoURLs[cacheKey] = URL.createObjectURL(blob);
         (buckets[id] = buckets[id] || []).push(n);
-      });
+      }
+    } catch {}
+
+    // Load localStorage fallback photos — guard against overwriting OPFS blob URLs.
+    // v8.24 (review #45): each one is MOVED into IndexedDB (the localStorage
+    // copy is removed only after a confirmed write), freeing the quota the
+    // sold log and journal need. One that can't move is used as before.
+    try {
+      const keys = Object.keys(localStorage).filter(k => /^motu-photo-.+-\d+$/.test(k));
+      for (const k of keys) {
+        const core = k.slice('motu-photo-'.length);
+        const m = core.match(/^(.+)-(\d+)$/);
+        if (!m) continue;
+        const id = m[1], n = parseInt(m[2], 10);
+        const cacheKey = id + '-' + n;
+        if (photoURLs[cacheKey]) continue; // OPFS / IndexedDB already owns this slot
+        const dataUrl = localStorage.getItem(k);
+        if (!dataUrl) continue;
+        let moved = false;
+        try {
+          const blob = dataUrlToBlob(dataUrl);
+          if (blob.size && await blobPut(_idbPhotoKey(id, n), blob)) {
+            localStorage.removeItem(k);
+            photoURLs[cacheKey] = URL.createObjectURL(blob);
+            moved = true;
+          }
+        } catch {}
+        if (!moved) photoURLs[cacheKey] = dataUrl;
+        (buckets[id] = buckets[id] || []).push(n);
+      }
     } catch {}
 
     // Populate customPhotos from buckets, sorted by n
@@ -519,7 +548,7 @@ const photoStore = {
             fr.readAsDataURL(blob);
           });
         }
-        result.push({label: label || '', dataUrl});
+        result.push({n, label: label || '', dataUrl});   // v8.24: n, so a restore can remap photo→copy links
       } catch {}
     }
     return result;
@@ -540,16 +569,37 @@ const photoStore = {
   },
 
   // Import photos for a figure from backup
+  // v8.24 (review #21/#50): a photo whose bytes this figure already has is
+  // not added again (restoring the same backup twice, or merging into the
+  // phone it came from, used to double every photo until the 8-photo cap
+  // dropped the rest). Returns { count, nMap }: nMap maps the backup's slot
+  // number (its `n`; array position for older backups) to the slot it now
+  // occupies here, so photo→copy links can be rewritten.
   importPhotos: async (id, photos) => {
     let count = 0;
-    for (const p of photos) {
+    const nMap = {};
+    const hashOf = async blob => {
+      try { const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); }
+      catch { return null; }
+    };
+    const have = new Map();   // hash → n
+    for (const { n } of (S.customPhotos[id] || [])) {
+      const b = await readPhotoBlob(id, n);
+      const h = b && await hashOf(b);
+      if (h && !have.has(h)) have.set(h, n);
+    }
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i];
+      const oldN = Number.isInteger(p && p.n) ? p.n : i;
       try {
         const blob = dataUrlToBlob(p.dataUrl);   // v7.87: no fetch()
+        const h = await hashOf(blob);
+        if (h && have.has(h)) { nMap[oldN] = have.get(h); continue; }
         const n = await photoStore.add(id, blob, p.label || '');
-        if (n >= 0) count++;
+        if (n >= 0) { count++; nMap[oldN] = n; if (h) have.set(h, n); }
       } catch {}
     }
-    return count;
+    return { count, nMap };
   },
 };
 

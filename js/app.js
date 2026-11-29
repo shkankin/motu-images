@@ -16,7 +16,7 @@ import { S, store, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, CACHE_T
 // back to IDB, and the journal file was deleted on the next line — so if
 // the session ended without another collection write, the journaled
 // changes were silently lost. Found by the new eslint no-undef gate.
-import { hydrate as idbHydrate, bigGet, bigSet, readFailed, openFailed, onPersistFail } from './idb-store.js';
+import { hydrate as idbHydrate, bigGet, readFailed, openFailed, onPersistFail, seqOf, journalRecover } from './idb-store.js';
 import {
   initOPFS, loadPhotoLabels, loadPhotoCopyMap,
   photoStore, _opfsReady,
@@ -24,7 +24,7 @@ import {
 import {
   loadOverrides, applyOverrides, fetchFigs, migrateColl,
   rebuildFigIndex, saveColl, loadPersistedNewFigIds, mergeCustomSublines,
-  backupDue, getBackupMeta,
+  backupDue, getBackupMeta, resetCollBaseline,
 } from './data.js';
 import {
   render, toast, haptic, showUpdateBanner,
@@ -130,25 +130,17 @@ async function init() {
 
   // Load collection (from the IndexedDB mirror)
   let c = bigGet('motu-c2');
-  // v6.96: journal recovery. flushSaveColl() writes a synchronous localStorage
-  // "journal" snapshot of S.coll on tab-hide, because an IndexedDB write started
-  // in a pagehide handler isn't guaranteed to finish before the page is killed.
-  // The journal is cleared on resume (visibilitychange→visible) during normal
-  // use, so a NON-EMPTY journal still present at a cold boot specifically means
-  // the app was killed while backgrounded before its IDB write committed — the
-  // journal is then the most-recent snapshot. Prefer it, re-persist to IDB, then
-  // consume it. The non-empty guard ensures a stray/empty journal can never
-  // clobber a good collection.
-  try {
-    const journal = store.get('motu-c2-journal');
-    if (journal && typeof journal === 'object' && Object.keys(journal).length) {
-      c = journal;
-      bigSet('motu-c2', c);
-    }
-  } catch {}
-  // v8.22: keep the journal while the stored collection can't be read — the
-  // write-through above is refused then, so the journal is the only copy.
-  if (!readFailed('motu-c2')) { try { localStorage.removeItem('motu-c2-journal'); } catch {} }
+  // v6.96: journal recovery — a journal still present at a cold boot means a
+  // context was killed before its IndexedDB write committed.
+  // v8.24 (review #2/#47): journals are per context, hold only changed
+  // entries and carry a sequence number; only those NEWER than the stored
+  // collection are folded in (a pre-v8.24 whole-collection journal still wins
+  // over a pre-v8.24 stored value). The result is saved as a per-entry patch
+  // below, once loading is done. Kept while the stored collection can't be
+  // read — then the journals are the only copy.
+  const storedColl = c;
+  const rec = journalRecover(c, seqOf('motu-c2'), !readFailed('motu-c2'));
+  if (rec.changed) c = rec.coll;
   if (c) {
     let loaded = Object.fromEntries(Object.entries(c).map(([id, entry]) => {
       if (entry?.variants !== undefined && !/\w/.test(entry.variants)) {
@@ -164,7 +156,10 @@ async function init() {
     const before = JSON.stringify(loaded);
     loaded = migrateColl(loaded);
     S.coll = loaded;
-    if (JSON.stringify(loaded) !== before) saveColl();
+    // v8.24: the save baseline is what is STORED, so journal entries and
+    // migrated entries go out as a patch; untouched entries are never rewritten.
+    resetCollBaseline(storedColl || {});
+    if (rec.changed || JSON.stringify(loaded) !== before) saveColl();
   }
   // v6.72 CRITICAL: only after this point is it safe to persist S.coll.
   // The pagehide/beforeunload/visibilitychange flush in data.js previously
@@ -296,6 +291,11 @@ async function init() {
                 : '⚠ Storage is full — recent changes are NOT saved', { duration: 6000 });
   });
   window.__motuBooted = true;   // v8.03: first screen is up — see the boot safety net in js/route.js
+  // v8.24 (review #46): saved lists that could not be read are quarantined
+  // (state.js store). Say so once, after the first screen, and let the user
+  // start each one fresh — until then the app refuses to overwrite it.
+  setTimeout(_askAboutCorrupt, 600);
+  store.onCorrupt(() => setTimeout(_askAboutCorrupt, 0));
   // Defer the figures.json network request until the splash is well past its
   // entry phase (~1s in). Cached data already populated the view above, so
   // the user isn't waiting on this. Purely a politeness delay to keep the
@@ -463,6 +463,24 @@ window.addEventListener('offline', () => {
 // v8.03: a throw before the first render used to leave a blank page (the
 // rejection only surfaced as a generic toast). Before boot, hand it to the
 // safety-net screen; after boot, it is an ordinary uncaught error.
+const _CORRUPT_NAMES = {
+  'motu-sold-log': 'your sold log', 'motu-overrides': 'your figure edits', 'motu-custom-figs': 'your custom figures',
+  'motu-acc-avail': 'your accessory lists', 'motu-photo-labels': 'your photo labels', 'motu-photo-copy': 'which photo belongs to which copy',
+  'motu-events': 'your status history', 'motu-default-photo': 'your default photos', 'motu-hidden': 'your hidden lines',
+};
+let _corruptAsking = false;
+async function _askAboutCorrupt() {
+  if (_corruptAsking) return;
+  _corruptAsking = true;
+  try {
+    for (const k of store.corruptKeys()) {
+      const what = _CORRUPT_NAMES[k] || `saved data “${k}”`;
+      const ok = await renderMod.appConfirm(`Some saved data couldn’t be read: ${what}. Its original text is kept on this phone (as “${k}.corrupt”) and goes into your next backup, and nothing has been written over it. Start ${what.startsWith('your') ? 'it' : 'this'} fresh now? Until you do, changes to it aren’t saved.`, { ok: 'Start fresh', cancel: 'Not now' });
+      if (ok) store.ackCorrupt(k);
+    }
+  } finally { _corruptAsking = false; }
+}
+
 init().catch(err => {
   if (!window.__motuBooted && typeof window.__motuBootFail === 'function') {
     console.error('[boot]', err);

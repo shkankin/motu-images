@@ -29,7 +29,7 @@ import {
   THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP,
   ln, normalize, esc, jsArg, isSelecting, _clone,
 } from './state.js';
-import { bigGet, bigSet, bigFlush, idbAvailable } from './idb-store.js';
+import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journalWrite, journalClearOwn } from './idb-store.js';
 import {
   MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY,
   photoStore, photoURLs, photoCopyOf, setPhotoCopy,
@@ -976,6 +976,7 @@ async function fetchFigs(manual = false, firstLoad = false) {
         });
       }
       S.syncStatus = 'ok';
+      S._catalogSyncedAt = Date.now();   // v8.24 (#24): the orphan delete trusts only a catalog fetched this session
       if (firstLoad) { S.loaded = true; }
       const newCount = S.newFigIds.size;
       if (manual || newCount) toast(`✓ Synced ${S.figs.length} figures${newCount ? ` · ${newCount} new` : ''}`);
@@ -1168,8 +1169,80 @@ function deleteWishlistHistoryEntry(idx) {
 // The in-memory S.coll remains the live source of truth; bigSet mirrors it to
 // IndexedDB. See flushSaveColl for the tab-hide crash-safety journal.
 const COLL_KEY = 'motu-c2';
-const COLL_JOURNAL_KEY = 'motu-c2-journal';
 let _collTouched = false;   // has the user changed the collection this session?
+
+// ── v8.24 (review #2/#47): per-entry saves ─────────────────────────────
+// Every context (this app in two tabs, desktop.html) used to write the WHOLE
+// collection it had loaded, so the last writer silently erased the others'
+// edits. Saves now send only the entries that differ from what this context
+// last saved (_baseline: id → JSON), applied inside one IndexedDB transaction
+// (bigPatch). Whatever another context saved comes back in the result and is
+// adopted for every entry this context hasn't changed.
+let _baseline = new Map();
+const _inflight = new Map();     // id → entry (null = delete) sent but not yet confirmed
+const _ser = e => JSON.stringify(e);
+function resetCollBaseline(from = S.coll) {
+  _baseline = new Map();
+  for (const id in from) _baseline.set(id, _ser(from[id]));
+}
+function _collDiff() {
+  const ch = {};
+  for (const id in S.coll) {
+    const j = _ser(S.coll[id]);
+    if (_baseline.get(id) !== j) ch[id] = JSON.parse(j);
+  }
+  for (const id of _baseline.keys()) if (!(id in S.coll)) ch[id] = null;
+  return ch;
+}
+function _markSent(ch) {
+  for (const id in ch) {
+    if (ch[id] == null) _baseline.delete(id); else _baseline.set(id, _ser(ch[id]));
+    _inflight.set(id, ch[id]);
+  }
+}
+// Take entries another context saved, except ones changed here and not yet saved.
+function adoptStoredColl(stored) {
+  if (!stored || typeof stored !== 'object') return false;
+  const dirty = _collDiff();
+  let changed = false;
+  const ids = new Set([...Object.keys(stored), ...Object.keys(S.coll)]);
+  for (const id of ids) {
+    if (id in dirty || _inflight.has(id)) continue;
+    const want = stored[id];
+    const wantJ = want === undefined ? undefined : _ser(want);
+    if (wantJ === _baseline.get(id) && (id in S.coll) === (want !== undefined)) continue;
+    if (want === undefined) { delete S.coll[id]; _baseline.delete(id); }
+    else { S.coll[id] = JSON.parse(wantJ); _baseline.set(id, wantJ); }
+    changed = true;
+  }
+  if (changed) {
+    S._collVersion++;
+    _derived.invalidate();
+    if (S.sheet) window.refreshSheetBody?.();
+    else renderBackground();
+  }
+  return changed;
+}
+function _sendColl() {
+  if (!S._collLoaded || _savesSuspended) return null;
+  const ch = _collDiff();
+  if (!Object.keys(ch).length) return null;
+  _markSent(ch);
+  const p = bigPatch(COLL_KEY, ch).then(stored => {
+    for (const id in ch) if (_inflight.get(id) === ch[id]) _inflight.delete(id);
+    if (stored) {
+      adoptStoredColl(stored);
+      if (!_inflight.size && !Object.keys(_collDiff()).length) journalClearOwn();
+    }
+    return stored;
+  });
+  return { ch, p };
+}
+// Another tab/window saved the collection: pull its changes in.
+onRemoteWrite(key => {
+  if (key !== COLL_KEY || !S._collLoaded) return;
+  readFresh(COLL_KEY).then(r => { if (r.ok) adoptStoredColl(r.val); });
+});
 
 // v8.16: entryNotes (Wishlist/Ordered notes) only exist while a figure has
 // no copy. Copies get created in many places (status taps, the cycle dot,
@@ -1195,15 +1268,7 @@ function saveColl() {
   if (_savesSuspended) return;   // v8.22: tour demo — in memory only
   _collTouched = true;
   _bumpBackupChanges();
-  debounceSave('coll', () => {   // v8.22: registry
-    if (S._collLoaded) {
-      bigSet(COLL_KEY, S.coll);              // v6.96: → IndexedDB (mirrored)
-      // Fresh state is now headed to IDB, so any tab-hide journal is obsolete.
-      // Clearing it here means a stale journal can't survive to mislead the
-      // next cold boot. (No-op if none exists.)
-      try { localStorage.removeItem(COLL_JOURNAL_KEY); } catch {}
-    }
-  }, 80);
+  debounceSave('coll', () => { _sendColl(); }, 80);   // v8.24: per-entry patch (v8.22: registry)
 }
 
 // ── v6.67: backup hygiene ─────────────────────────────────────────
@@ -1245,7 +1310,10 @@ function getSoldLog() { return store.get(SOLD_LOG_KEY) || []; }
 function recordSale(sale) {
   const log = getSoldLog();
   log.push(sale);
-  store.set(SOLD_LOG_KEY, log);
+  // v8.24 (review #45): a sale that didn't save must not vanish silently.
+  const ok = store.set(SOLD_LOG_KEY, log);
+  if (!ok) toast('✗ This sale could not be saved — storage is full or the sold log is unreadable', { duration: 8000 });
+  return ok;
 }
 function deleteSale(idx) {
   const log = getSoldLog();
@@ -1277,19 +1345,19 @@ function flushSaveColl() {
   // guard is what prevents a failed boot from wiping motu-c2 on tab-hide.
   if (!S._collLoaded) return;
   // v6.96: best-effort async write to IndexedDB...
-  bigFlush(COLL_KEY, S.coll);
-  // ...plus a SYNCHRONOUS localStorage journal as a crash-safety net. An async
-  // IndexedDB write started here may not finish before the page is killed; the
-  // localStorage write is synchronous and reliable. We only journal when (a)
-  // IndexedDB is the active backend (in localStorage-fallback mode the line
-  // above already wrote S.coll synchronously to localStorage, so a journal
-  // would just be a wasteful duplicate that doubles quota use), and (b) the
-  // user actually changed something this session. store.set returns false if
-  // the journal doesn't fit (very large collection + full localStorage); that
-  // degrades gracefully to the best-effort IDB write above. The journal is
-  // consumed/cleared on the next resume or cold boot (see app.js + below).
+  // v8.24: only the changed entries (bigPatch), never the whole collection.
+  const sent = _sendColl();
+  // ...plus a SYNCHRONOUS localStorage journal as a crash-safety net: an async
+  // IndexedDB write started here may not finish before the page is killed.
+  // v8.24: this context's own key, holding only what isn't confirmed saved
+  // (in flight + just sent), stamped with a sequence number; boot folds in
+  // journals newer than the stored collection (idb-store journalRecover).
+  // In localStorage-fallback mode the write above was already synchronous.
   if (idbAvailable() && _collTouched) {
-    try { store.set(COLL_JOURNAL_KEY, S.coll); } catch {}
+    const pending = {};
+    for (const [id, e] of _inflight) pending[id] = e;
+    if (sent) Object.assign(pending, sent.ch);
+    journalWrite(pending);
   }
 }
 // v6.96: on resume, the killed-while-backgrounded scenario the journal guards
@@ -1297,7 +1365,9 @@ function flushSaveColl() {
 // relative to subsequent in-session IDB writes and mislead the next cold boot.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && S._collLoaded) {   // v8.22: not while the read failed
-    try { localStorage.removeItem(COLL_JOURNAL_KEY); } catch {}
+    journalClearOwn();   // v8.24: only THIS context's journal — never another tab's
+    // v8.24: catch up on anything another context saved while this one was hidden.
+    readFresh(COLL_KEY).then(r => { if (r.ok) adoptStoredColl(r.val); });
   }
 });
 // Unload: apply pending field debounces first, then persist collection.
@@ -1350,10 +1420,10 @@ function figVariants(id) { return _variantsByParent.get(id) || []; }
 const OVERRIDES_KEY = 'motu-overrides';
 let _overrides = {};
 function loadOverrides() {
-  try { _overrides = JSON.parse(localStorage.getItem(OVERRIDES_KEY) || '{}'); } catch { _overrides = {}; }
+  _overrides = store.get(OVERRIDES_KEY) || {};   // v8.24 (#46): unreadable → quarantined, not overwritten
 }
 function saveOverrides() {
-  try { localStorage.setItem(OVERRIDES_KEY, JSON.stringify(_overrides)); } catch {}
+  return store.set(OVERRIDES_KEY, _overrides);
 }
 // Walk S.figs once and merge any override fields. Idempotent.
 // v8.23 (review #9): each overridden figure remembers the catalog values it
@@ -2280,11 +2350,10 @@ function renderAccessoryPickerSheet() {
 // v5.03: per-figure accessory availability
 const ACC_AVAIL_KEY = 'motu-acc-avail';
 function getAccAvail() {
-  try { return JSON.parse(localStorage.getItem(ACC_AVAIL_KEY) || '{}'); }
-  catch { return {}; }
+  return store.get(ACC_AVAIL_KEY) || {};   // v8.24 (#46)
 }
 function saveAccAvail(map) {
-  try { localStorage.setItem(ACC_AVAIL_KEY, JSON.stringify(map)); } catch {}
+  return store.set(ACC_AVAIL_KEY, map);
 }
 window.toggleAccAvail = name => {
   const figId = S._accPickFigId; if (!figId) return;
@@ -2998,9 +3067,35 @@ window.buildInsuranceReport = async () => {
 // (Originally so a since-removed shareBackup() could reuse the same data
 // assembly — see the v7.40 note below. Left split out since it's clean
 // either way and there's no reason to re-merge working code.)
+// v8.24 (review #10): "full backup" now really is full. Everything the user
+// made or chose that lives outside the collection rides along in `prefs`
+// (format v7; v1–v6 files still restore). Deliberately NOT included:
+// anything that can be re-downloaded (catalog, loadouts, AF411 paths, image
+// and price caches), the pricing backend URL/key and the GitHub tokens
+// (secrets), and per-device bookkeeping (journals, rescue markers, nag
+// timers). Unreadable values (#46, '<key>.corrupt') go in `corrupt` as text.
+const BACKUP_PREF_KEYS = [
+  // data the user built up
+  'motu-events', 'motu-value-history', 'motu-wl-history', 'motu-shared-found', 'motu-kids-core',
+  'motu-acc-avail', 'motu-default-photo', 'motu-hidden', 'motu-line-order', 'motu-subline-order', 'motu-recent',
+  // preferences
+  'motu-theme', 'motu-sort', 'motu-view', 'motu-lines-view', 'motu-line-h', 'motu-line-art', 'motu-art-scrim',
+  'motu-search-scope', 'motu-share-extras', 'motu-onboarded', 'motu-celebrated', 'motu-tutorial-seen', 'motu-about-mute',
+];
 async function _buildBackupBlob() {
+  const prefs = {};
+  for (const k of BACKUP_PREF_KEYS) { const v = store.get(k); if (v != null) prefs[k] = v; }
+  const corrupt = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('motu-') && k.endsWith('.corrupt')) corrupt[k] = localStorage.getItem(k);
+    }
+  } catch {}
   const backup = {
-    version: 'motu-vault-backup-v6',  // v6: + linePacks (community line packs) · v5: + soldLog + customFigs
+    version: 'motu-vault-backup-v7',  // v7: + prefs, corrupt · v6: + linePacks (community line packs) · v5: + soldLog + customFigs
+    prefs,
+    corrupt,
     exported: new Date().toISOString(),
     collection: S.coll,
     photos: {},
@@ -3072,7 +3167,7 @@ async function applyImportedBackup(backup) {
   // a crafted backup from manipulating S.coll's prototype via bracket-assignment.
   const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   try {
-    const knownVersions = ['motu-vault-backup-v1', 'motu-vault-backup-v2', 'motu-vault-backup-v3', 'motu-vault-backup-v4', 'motu-vault-backup-v5', 'motu-vault-backup-v6'];
+    const knownVersions = ['motu-vault-backup-v1', 'motu-vault-backup-v2', 'motu-vault-backup-v3', 'motu-vault-backup-v4', 'motu-vault-backup-v5', 'motu-vault-backup-v6', 'motu-vault-backup-v7'];
     if (!backup || !knownVersions.includes(backup.version)) throw new Error('Unknown format');
     if (!backup.collection || typeof backup.collection !== 'object') throw new Error('Invalid collection data');
     const overwrite = !!S.importOverwrite;
@@ -3085,6 +3180,8 @@ async function applyImportedBackup(backup) {
       if (!ok) { toast('Restore cancelled'); window.refreshSheetBody?.(); return; }
     }
     let imported = 0, skipped = 0, photos = 0;
+    const copyIdMaps = {};   // v8.24 (#21): figId → {backup copy id: copy id here}
+    const photoNMaps = {};   // v8.24 (#50): figId → {backup photo slot: slot here}
     // v1/v2 backups have flat-shape entries; v3 has copies[]. migrateEntry
     // is idempotent so it's safe to run on either.
     Object.entries(backup.collection).forEach(([id, entry]) => {
@@ -3092,7 +3189,17 @@ async function applyImportedBackup(backup) {
       if (typeof id !== 'string' || !id || id.length > 200) return;   // v8.23 (#36)
       const clean = sanitizeEntry(entry);                              // v8.23 (#36)
       if (!clean) return;
-      if (!overwrite && S.coll[id]?.status) { skipped++; return; }
+      if (!overwrite && S.coll[id]?.status) {
+        // v8.24 (review #21): this entry is kept as it is here, so the
+        // backup's copy ids mean nothing for it. Its photo links follow a
+        // local copy with the same details, or become shared (null) — never
+        // the local copy that merely has the same number.
+        const sig = c => [c.condition||'', c.paid||'', c.variant||'', (c.notes||'').slice(0,40)].join('|');
+        const local = new Map((S.coll[id].copies || []).map(c => [sig(c), c.id]));
+        const idMap = copyIdMaps[id] = {};
+        for (const cp of (clean.copies || [])) idMap[cp.id] = local.has(sig(cp)) ? local.get(sig(cp)) : null;
+        skipped++; return;
+      }
       const incoming = migrateEntry(clean);
       if (overwrite) {
         S.coll[id] = incoming;
@@ -3107,12 +3214,14 @@ async function applyImportedBackup(backup) {
           if (incoming.status && !merged.status) merged.status = incoming.status;
           if (incoming.copies) {
             const sig = c => [c.condition||'', c.paid||'', c.variant||'', (c.notes||'').slice(0,40)].join('|');
-            const have = new Set((merged.copies||[]).map(sig));
+            const have = new Map((merged.copies||[]).map(c => [sig(c), c.id]));
             let nextId = (merged.copies||[]).reduce((m,c) => Math.max(m, c.id||0), 0) + 1;
+            const idMap = copyIdMaps[id] = {};   // v8.24 (#21): backup copy id → copy id here
             for (const cp of incoming.copies) {
               if (!have.has(sig(cp))) {
+                idMap[cp.id] = nextId;
                 merged.copies.push({...cp, id: nextId++});
-              }
+              } else idMap[cp.id] = have.get(sig(cp));
             }
           }
           S.coll[id] = merged;
@@ -3130,17 +3239,29 @@ async function applyImportedBackup(backup) {
         const photoArr = typeof val === 'string'
           ? [{label: '', dataUrl: val}]
           : (Array.isArray(val) ? val : []);
-        const count = await photoStore.importPhotos(id, photoArr);
-        photos += count;
+        const res = await photoStore.importPhotos(id, photoArr);
+        photos += res.count;
+        photoNMaps[id] = res.nMap;
       }
     }
     // v4: restore per-copy photo assignments
+    // v8.24 (review #21/#50): the backup's links name ITS photo slots and copy
+    // ids. Photos land in whatever slot is free here and merged copies are
+    // renumbered, so the links used to point at the wrong photo or copy.
+    // Each link is now rewritten through both maps; a figure whose photos
+    // weren't in the file keeps the slot numbers as written. Links of photos
+    // not in this file are left alone (Replace used to wipe them all).
     if (backup.photoCopy && typeof backup.photoCopy === 'object') {
-      if (overwrite) {
-        replacePhotoCopyMap(backup.photoCopy);
-      } else {
-        // Merge — incoming wins on conflict (skips __proto__/constructor/prototype)
-        mergePhotoCopyMap(backup.photoCopy);
+      for (const [figId, links] of Object.entries(backup.photoCopy)) {
+        if (RESERVED_KEYS.has(figId) || !links || typeof links !== 'object') continue;
+        const nMap = photoNMaps[figId];
+        for (const [oldN, oldCopy] of Object.entries(links)) {
+          const n = nMap ? nMap[oldN] : Number(oldN);
+          if (n == null || !Number.isInteger(Number(n))) continue;
+          const m = copyIdMaps[figId];
+          const cid = (m && oldCopy in m) ? m[oldCopy] : oldCopy;
+          setPhotoCopy(figId, Number(n), cid == null ? null : Number(cid));
+        }
       }
     }
     // v4 (added later): restore figure field overrides
@@ -3241,6 +3362,38 @@ async function applyImportedBackup(backup) {
       }
       if (added) { try { store.set(FIG_ADDED_KEY, map); } catch {} }
     }
+    // v8.24 (review #10, format v7): preferences and the rest of the user's
+    // data. Replace writes every key in the file; Merge only fills keys this
+    // phone doesn't have yet, except the status history and local Kids Core
+    // figures, which are combined.
+    let prefsRestored = 0;
+    if (backup.prefs && typeof backup.prefs === 'object' && !Array.isArray(backup.prefs)) {
+      for (const k of BACKUP_PREF_KEYS) {
+        let v = backup.prefs[k];
+        if (v == null) continue;
+        const cur = store.get(k);
+        if (k === 'motu-kids-core') {
+          if (!Array.isArray(v)) continue;
+          v = v.map(sanitizeFigFields).filter(f => typeof f.id === 'string' && f.id && f.name);
+          if (!overwrite && Array.isArray(cur)) { const ids = new Set(cur.map(f => f.id)); v = [...cur, ...v.filter(f => !ids.has(f.id))]; }
+        } else if (k === 'motu-events') {
+          if (!Array.isArray(v)) continue;
+          v = v.filter(e => e && typeof e === 'object' && Number.isFinite(+e.t)).map(e => _cleanPrims(e));
+          if (!overwrite && Array.isArray(cur)) {
+            const seen = new Set(cur.map(e => `${e.t}|${e.id}`));
+            v = [...cur, ...v.filter(e => !seen.has(`${e.t}|${e.id}`))].sort((a, b) => a.t - b.t).slice(-EVENTS_CAP);
+          }
+          _events = null;
+        } else if (!overwrite && cur != null) continue;
+        if (store.set(k, v)) prefsRestored++;
+      }
+    }
+    if (backup.corrupt && typeof backup.corrupt === 'object') {
+      for (const [k, raw] of Object.entries(backup.corrupt)) {
+        if (typeof raw !== 'string' || !/^motu-[\w-]+\.corrupt$/.test(k)) continue;
+        try { if (localStorage.getItem(k) == null) localStorage.setItem(k, raw); } catch {}
+      }
+    }
     const body = document.querySelector('.sheet-body');
     if (body) {
       body.innerHTML = `<div style="text-align:center;padding:20px 0">
@@ -3250,6 +3403,7 @@ async function applyImportedBackup(backup) {
         ${photos>0 ? `<div class="text-sm text-dim">${photos} photos restored</div>` : ''}
         ${customsRestored>0 ? `<div class="text-sm text-dim">${customsRestored} custom figure${customsRestored===1?'':'s'} restored</div>` : ''}
         ${salesRestored>0 ? `<div class="text-sm text-dim">${salesRestored} sale record${salesRestored===1?'':'s'} restored</div>` : ''}
+        ${prefsRestored>0 ? `<div class="text-sm text-dim">${prefsRestored} setting${prefsRestored===1?'':'s'} and lists restored — some apply the next time you open the app</div>` : ''}
       </div>`;
     }
     // Ensure the collection write hits localStorage before the user can
@@ -3455,6 +3609,9 @@ function renderExportSheet() {
     html += '<div class="text-sm" style="color:var(--gn);line-height:1.5">✓ No orphaned entries — collection is clean.</div>';
   } else {
     html += `<div class="text-sm" style="color:var(--or);margin-bottom:8px">${scan.length} orphaned ${scan.length === 1 ? 'entry' : 'entries'} found:</div>`;
+    // v8.24 (review #24): say how old the catalog is; deleting needs a fresh one.
+    const age = S.syncTs ? Math.max(0, Math.round((Date.now() - S.syncTs) / 86400000)) : null;
+    html += `<div class="text-sm text-dim" style="margin-bottom:8px;line-height:1.5">Checked against the figure catalog ${S._catalogSyncedAt ? 'downloaded just now' : age == null ? 'saved on this phone' : `saved on this phone ${age === 0 ? 'today' : age === 1 ? 'yesterday' : age + ' days ago'}`}.${S._catalogSyncedAt ? '' : ' An old catalog can make real entries look orphaned, so deleting is available after the catalog is refreshed.'}</div>`;
     scan.forEach(o => {
       html += `<div style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg3);margin-bottom:6px">
         <div style="font-size:13px;color:var(--t1);word-break:break-all">${esc(o.id)}</div>
@@ -3462,7 +3619,9 @@ function renderExportSheet() {
       </div>`;
     });
     html += `<div style="display:flex;gap:8px;margin-top:10px">
-      <button data-action="orphan-clean" class="btn btn-danger btn-soft" style="flex:1">Delete ${scan.length} ${scan.length === 1 ? 'Entry' : 'Entries'}</button>
+      ${S._catalogSyncedAt
+        ? `<button data-action="orphan-clean" class="btn btn-danger btn-soft" style="flex:1">Delete ${scan.length} ${scan.length === 1 ? 'Entry' : 'Entries'}</button>`
+        : `<button data-action="orphan-refresh" class="btn btn-primary" style="flex:1">Refresh catalog</button>`}
       <button data-action="orphan-cancel" class="btn" style="flex:1">Cancel</button>
     </div>`;
   }
@@ -3523,8 +3682,13 @@ function findOrphanedEntries() {
   }
   return out;
 }
+// v8.24 (review #24): deleting also needs the catalog to have been fetched
+// THIS session. A cached catalog can be months old (offline, or a backup
+// made on a phone with a newer catalog), and then real entries look
+// orphaned. Returns -1 when refused for that reason.
 function cleanOrphanedEntries(ids) {
   if (!_figsLoaded()) return 0;      // same guard: never delete against an unloaded DB
+  if (!S._catalogSyncedAt) return -1;
   let n = 0;
   for (const id of ids || []) {
     if (S.coll[id] && !figById(id)) { delete S.coll[id]; n++; }   // re-verify at delete time
@@ -3852,5 +4016,5 @@ function originsVersionsOf(f) { return f ? (_vintageIndex().toOrigins.get(f.id) 
 export {
   vintageOriginalOf, originsVersionsOf,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

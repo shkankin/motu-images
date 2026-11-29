@@ -84,12 +84,15 @@ function _idbGet(db, key) {
   });
 }
 
-function _idbSet(db, key, val) {
+function _idbSet(db, key, val, seq) {
   return new Promise((resolve) => {
     let tx;
     try { tx = db.transaction(STORE_NAME, 'readwrite'); }
     catch { resolve(false); return; }
-    try { tx.objectStore(STORE_NAME).put(val, key); }
+    try {
+      tx.objectStore(STORE_NAME).put(val, key);
+      if (seq) tx.objectStore(STORE_NAME).put(seq, SEQ(key));   // v8.24: same transaction
+    }
     catch { resolve(false); return; }
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => resolve(false);
@@ -122,6 +125,34 @@ function _lsSet(k, v) {
 }
 function _lsRemove(k) { try { localStorage.removeItem(k); } catch {} }
 
+// ── v8.24 (review #2/#47): write sequence numbers shared by every context ──
+// Each write stamps `<key>#seq` in the same IndexedDB transaction. Numbers
+// are clock-based and only ever go up within a context, and a context that
+// hears about another's write moves past it, so "highest seq" = "newest" for
+// the stored value, a rescue copy and every journal alike. Boot uses that to
+// pick the newest copy instead of trusting whichever happens to exist.
+const SEQ = k => k + '#seq';
+let _lastSeq = 0;
+export function nextSeq() { const s = Math.max(Date.now(), _lastSeq + 1); _lastSeq = s; return s; }
+function _noteSeq(s) { if (typeof s === 'number' && s > _lastSeq) _lastSeq = s; }
+const _seqOf = new Map();   // key → seq of the stored value as last seen here
+/** v8.24: the stored value's sequence number (0 = written before v8.24). */
+export function seqOf(key) { return _seqOf.get(key) || 0; }
+
+// Tell other tabs / windows (the app, desktop.html) that a key changed.
+export const CTX = Math.random().toString(36).slice(2, 10);
+const _bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('motu-vault') : null;
+const _remoteListeners = new Set();
+if (_bc) _bc.onmessage = ev => {
+  const m = ev && ev.data;
+  if (!m || m.ctx === CTX || typeof m.key !== 'string') return;
+  _noteSeq(m.seq);
+  for (const fn of _remoteListeners) { try { fn(m.key, m.seq); } catch {} }
+};
+function _announce(key, seq) { try { _bc && _bc.postMessage({ ctx: CTX, key, seq }); } catch {} }
+/** v8.24: fn(key, seq) runs when ANOTHER context saved `key`. */
+export function onRemoteWrite(fn) { _remoteListeners.add(fn); return () => _remoteListeners.delete(fn); }
+
 // v8.19 (audit A1): rescue-copy bookkeeping. When an IndexedDB write fails,
 // bigSet saves the value to localStorage instead. Until v8.19 nothing ever
 // read that copy back: the next launch found the OLDER value still in
@@ -137,10 +168,10 @@ function _rescueMap() {
   if (!_rescue) { const m = _lsGet(RESCUE_KEY); _rescue = (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
   return _rescue;
 }
-function _rescueMark(key) {
+function _rescueMark(key, seq) {
   const m = _rescueMap();
-  if (m[key]) return;
-  m[key] = Date.now();
+  if (m[key] && m[key] >= (seq || 0)) return;
+  m[key] = seq || nextSeq();   // v8.24: the marker IS the copy's sequence number (was a timestamp — same scale)
   _lsSet(RESCUE_KEY, m);
 }
 // v8.22 (review #18): write sequence numbers. bigFlush used to mark a rescue
@@ -149,24 +180,25 @@ function _rescueMark(key) {
 // real data. Writes can also finish out of order. Every write now takes a
 // number; a confirmed write clears the marker unless a LATER write failed,
 // and a failure is ignored once a later write has been confirmed.
-let _seq = 0;
 const _okSeq = new Map();       // key → highest confirmed write
 const _failSeq = new Map();     // key → highest failed write this session
 function _writeDone(key, val, s, ok, notify) {
   if (ok) {
     if (s > (_okSeq.get(key) || 0)) _okSeq.set(key, s);
+    if (s > (_seqOf.get(key) || 0)) _seqOf.set(key, s);
     if (s >= (_failSeq.get(key) || 0)) _rescueClear(key);
+    _announce(key, s);
     return;
   }
   if (s < (_okSeq.get(key) || 0)) return;          // a newer value already landed
   if (s > (_failSeq.get(key) || 0)) _failSeq.set(key, s);
   const saved = _lsSet(key, val);
-  if (saved) _rescueMark(key);
+  if (saved) _rescueMark(key, s);
   if (notify) _notifyFail(saved);
 }
 function _write(key, val, notify) {
-  const s = ++_seq;
-  _openDB().then(db => db ? _idbSet(db, key, val) : false)
+  const s = nextSeq();   // v8.24: shared clock-based sequence (was a per-session counter)
+  _openDB().then(db => db ? _idbSet(db, key, val, s) : false)
            .then(ok => _writeDone(key, val, s, ok, notify))
            .catch(() => _writeDone(key, val, s, false, notify));
 }
@@ -223,16 +255,26 @@ export async function hydrate(keys, opts = {}) {
         _mem.set(key, _lsGet(key));
         continue;
       }
+      const seqGot = await _idbGet(db, SEQ(key));
+      const storedSeq = (typeof seqGot === 'number') ? seqGot : 0;
+      _seqOf.set(key, storedSeq);
+      _noteSeq(storedSeq);
       // v8.19 (audit A1): a marked rescue copy is newer than IndexedDB — use
       // it, write it through, and free it only after a CONFIRMED write.
-      if (_rescueMap()[key]) {
+      // v8.24 (review #47): only when it really is newer. Another tab may have
+      // saved after the failed write that made the copy; then it is stale.
+      const mark = _rescueMap()[key];
+      if (mark && mark > storedSeq) {
         const rescued = _lsGet(key);
         if (rescued !== null) {
           _mem.set(key, rescued);
-          if (await _idbSet(db, key, rescued)) _rescueClear(key);
+          const s = nextSeq();
+          if (await _idbSet(db, key, rescued, s)) { _rescueClear(key); _seqOf.set(key, s); }
           continue;
         }
         _rescueClear(key);            // marker without a copy: nothing to recover
+      } else if (mark) {
+        _rescueClear(key);            // older than what is stored: stale
       }
       if (got !== undefined) { _mem.set(key, got); continue; }   // already in IDB
       // Not in IDB yet — migrate from localStorage if present.
@@ -287,6 +329,130 @@ export function bigFlush(key, val) {
   // v8.22: a confirmed flush now clears the marker too (review #18).
   if (_useIdb) _write(key, val, false);
   else if (!_readFailed.has(key)) _lsSet(key, val);
+}
+
+// ── v8.24 (review #2): per-entry writes for map-shaped values (the collection) ──
+// Read, patch and write happen in ONE readwrite transaction, so two contexts
+// writing at once both land: each only changes its own entries. `changes` is
+// {entryId: value | null (delete)}. Resolves the merged object as stored
+// (other contexts' entries included), or null when the write failed — the
+// patched mirror is then kept as a rescue copy, as bigSet does.
+const _patchIssued = new Map();
+export function bigPatch(key, changes) {
+  const ids = Object.keys(changes || {});
+  const apply = base => {
+    const out = (base && typeof base === 'object' && !Array.isArray(base)) ? { ...base } : {};
+    for (const id of ids) { if (changes[id] == null) delete out[id]; else out[id] = changes[id]; }
+    return out;
+  };
+  const s = nextSeq();
+  _patchIssued.set(key, s);
+  _mem.set(key, apply(_mem.get(key)));
+  if (!ids.length) return Promise.resolve(_mem.get(key));
+  if (_readFailed.has(key)) return Promise.resolve(null);
+  if (!_useIdb) {
+    const out = apply(_lsGet(key));
+    if (!_lsSet(key, out)) { _notifyFail(false); return Promise.resolve(null); }
+    _mem.set(key, out);
+    return Promise.resolve(out);
+  }
+  return _openDB().then(db => new Promise(resolve => {
+    if (!db) { resolve(null); return; }
+    let tx, out = null;
+    try { tx = db.transaction(STORE_NAME, 'readwrite'); } catch { resolve(null); return; }
+    try {
+      const st = tx.objectStore(STORE_NAME);
+      const g = st.get(key);
+      g.onsuccess = () => {
+        out = apply(g.result);
+        try { st.put(out, key); st.put(s, SEQ(key)); } catch { try { tx.abort(); } catch {} }
+      };
+    } catch { resolve(null); return; }
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = tx.onabort = () => resolve(null);
+  })).catch(() => null).then(out => {
+    if (out) {
+      if (_patchIssued.get(key) === s) _mem.set(key, out);   // a later patch is in flight: it will set the mirror
+      _writeDone(key, out, s, true);
+    } else {
+      _writeDone(key, _mem.get(key), s, false, true);
+    }
+    return out;
+  });
+}
+
+// ── v8.24 (review #2/#47): per-context crash journals ──
+// The journal is written synchronously on hide, for when the page is killed
+// before the async IndexedDB write commits. It used to be ONE key holding the
+// whole collection: any tab becoming visible deleted another tab's journal,
+// and boot restored it over newer data. Now each context writes its own key,
+// holding only the entries it changed, stamped with a sequence number.
+const JOURNAL_PREFIX = 'motu-c2-journal';
+const _ownJournal = JOURNAL_PREFIX + ':' + CTX;
+export function journalWrite(changes) {
+  if (!changes || !Object.keys(changes).length) return false;
+  const rec = { v: 2, ctx: CTX, seq: nextSeq(), changes };
+  try { localStorage.setItem(_ownJournal, JSON.stringify(rec)); return true; } catch { return false; }
+}
+export function journalClearOwn() { _lsRemove(_ownJournal); }
+/**
+ * Boot: fold journals newer than the stored value into `base`.
+ * A pre-v8.24 journal (the bare 'motu-c2-journal' key, a whole collection)
+ * still wins when the stored value predates v8.24 — the old rule.
+ * Consumed and stale journals are removed when `consume` is true.
+ * Returns { coll, changed }.
+ */
+export function journalRecover(base, baseSeq, consume = true) {
+  let coll = base, changed = false;
+  const keys = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(JOURNAL_PREFIX)) keys.push(k); } } catch {}
+  const v2 = [];
+  for (const k of keys) {
+    const j = _lsGet(k);
+    if (k === JOURNAL_PREFIX) {
+      if (!baseSeq && j && typeof j === 'object' && !Array.isArray(j) && Object.keys(j).length) { coll = j; changed = true; }
+    } else if (j && j.v === 2 && j.changes && typeof j.changes === 'object' && typeof j.seq === 'number') {
+      if (j.seq > (baseSeq || 0)) v2.push(j);
+      _noteSeq(j.seq);
+    }
+  }
+  v2.sort((a, b) => a.seq - b.seq);
+  for (const j of v2) {
+    coll = { ...(coll || {}) };
+    for (const [id, e] of Object.entries(j.changes)) {
+      if (id === '__proto__' || id === 'constructor' || id === 'prototype') continue;
+      if (e == null) delete coll[id]; else coll[id] = e;
+    }
+    changed = true;
+  }
+  if (consume) for (const k of keys) _lsRemove(k);
+  return { coll, changed };
+}
+
+// ── v8.24 (review #45): photo bytes as IndexedDB Blobs ──
+// Where OPFS can't write (Safari before 26), photos used to go into
+// localStorage as base64 — ~30–50 photos filled its 5 MB and then the sold
+// log, journal and edits could no longer be saved. They now go into the same
+// 'kv' store as Blobs under 'photo:<figId>-<n>' (no schema change).
+export async function blobPut(key, blob) { const db = await _openDB(); return db ? _idbSet(db, key, blob) : false; }
+export async function blobGet(key) {
+  const db = await _openDB();
+  if (!db) return null;
+  const v = await _idbGet(db, key);
+  return (v && v !== READ_ERR && typeof v === 'object' && typeof v.size === 'number') ? v : null;
+}
+export async function blobDelete(key) { const db = await _openDB(); return db ? _idbDelete(db, key) : false; }
+export async function blobKeys(prefix) {
+  const db = await _openDB();
+  if (!db) return [];
+  return new Promise(resolve => {
+    try {
+      const range = IDBKeyRange.bound(prefix, prefix + '\uffff');
+      const r = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAllKeys(range);
+      r.onsuccess = () => resolve((r.result || []).map(String));
+      r.onerror = () => resolve([]);
+    } catch { resolve([]); }
+  });
 }
 
 export function idbAvailable() { return _useIdb; }

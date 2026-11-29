@@ -9,6 +9,13 @@
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
+     desktop.html  v1.15
+       • v1.15 (app v8.24, review #2/#47): per-entry writes in one IndexedDB
+         transaction (bigPatch), this page's own journal key holding only its
+         unsaved entries, and the table updates when the app saves in
+         another tab.
+-->
+<!-- ════════════════════════════════════════════════════════════════
      desktop.html  v1.14
        • v1.14 (app v8.22, review #59): no data loss from this page.
          Writes only after a clean load; a failed read makes the page
@@ -323,7 +330,7 @@
 <body>
 <div class="wrap" id="normalView">
   <header>
-    <div class="brand"><b>MOTU</b> COLLECTOR <small>DESKTOP · v1.14</small></div>
+    <div class="brand"><b>MOTU</b> COLLECTOR <small>DESKTOP · v1.15</small></div>
     <a href="motu-vault.html?m=1" style="font-size:12px;color:var(--acc);text-decoration:none;margin-left:12px" title="Open the full app in this browser (remembered for next time)">Use the full app →</a>
     <div class="summary" id="summary"></div>
   </header>
@@ -365,7 +372,7 @@
 <div class="shared-wrap" id="sharedView" style="display:none"></div>
 
 <script type="module">
-import { hydrate, bigGet, bigSet, bigFlush, idbAvailable, readFailed, readFresh } from './js/idb-store.js';
+import { hydrate, bigGet, bigPatch, idbAvailable, readFailed, readFresh, seqOf, journalRecover, journalWrite, journalClearOwn, onRemoteWrite } from './js/idb-store.js';
 import { SUBLINES } from './js/state.js';
 
 // ── Constants (mirror state.js) ──────────────────────────────────────
@@ -373,7 +380,6 @@ const ROOT = 'https://raw.githubusercontent.com/shkankin/motu-images/main';
 const FIGS_URL = ROOT + '/figures.json';
 const IMG = ROOT + '/images';
 const COLL_KEY = 'motu-c2';
-const JOURNAL_KEY = 'motu-c2-journal';
 const STATUSES = ['owned','wishlist','ordered','for-sale'];
 const STATUS_LABEL = {owned:'Owned', wishlist:'Wishlist', ordered:'Ordered', 'for-sale':'For Sale'};
 const STATUS_DOT = {owned:'var(--owned)', wishlist:'var(--wishlist)', ordered:'var(--ordered)', 'for-sale':'var(--sale)'};
@@ -417,34 +423,36 @@ const $ = id => document.getElementById(id);
 // a failed read makes the page read-only, each change patches only its own
 // entry onto what is in storage right now (so the app's changes in another
 // tab survive), and the journal is written only after a load AND a change.
+// v1.15 (app v8.24, review #2/#47): writes go through bigPatch (read, patch
+// and write in one IndexedDB transaction), the journal is this page's own
+// key holding only its unsaved entries, and a save from the app in another
+// tab updates the table here (BroadcastChannel via idb-store).
 let _loaded = false, _readOnly = false, _touched = false;
-let _saveChain = Promise.resolve();
-const _pendingOps = new Map();   // id → entry snapshot (null = delete) not yet handed to bigSet
+const _pendingOps = new Map();   // id → entry snapshot (null = delete) not yet confirmed
 const _clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 async function loadCollection(){
   // migrate:true on the collection mirrors what the mobile app does at boot.
   await hydrate([COLL_KEY], { migrate:true });
   if (readFailed(COLL_KEY)) { _readOnly = true; return bigGet(COLL_KEY) || {}; }
   let c = bigGet(COLL_KEY) || {};
-  // Honor a crash journal exactly like app.js boot: a non-empty journal still
-  // present means the app was killed before its IDB write committed.
-  try {
-    const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null');
-    if (j && typeof j === 'object' && Object.keys(j).length){ c = j; bigSet(COLL_KEY, c); }
-  } catch {}
-  try { localStorage.removeItem(JOURNAL_KEY); } catch {}   // reconciled
+  // Journals newer than the stored collection (same rule as app.js boot).
+  const before = c;
+  const rec = journalRecover(c, seqOf(COLL_KEY), true);
+  if (rec.changed) {
+    c = rec.coll;
+    const changes = {};
+    for (const id of new Set([...Object.keys(before), ...Object.keys(c)])) {
+      if (JSON.stringify(before[id]) !== JSON.stringify(c[id])) changes[id] = c[id] === undefined ? null : c[id];
+    }
+    bigPatch(COLL_KEY, changes);
+  }
   _loaded = true;
   return c;
 }
 // Shared view: look, never touch. No journal consumption, no writes.
 async function peekCollection(){
   await hydrate([COLL_KEY], { migrate:false });
-  let c = bigGet(COLL_KEY) || {};
-  try {
-    const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null');
-    if (j && typeof j === 'object' && Object.keys(j).length) c = j;
-  } catch {}
-  return c;
+  return journalRecover(bigGet(COLL_KEY) || {}, seqOf(COLL_KEY), false).coll || {};
 }
 function setReadOnly(){
   _readOnly = true;
@@ -453,28 +461,42 @@ function setReadOnly(){
 function saveEntry(id){
   if (!_loaded || _readOnly) return;
   _touched = true;
-  _pendingOps.set(id, _clone(coll[id]));
-  _saveChain = _saveChain.then(async () => {
-    if (!_pendingOps.has(id)) return;              // already folded into an earlier write
-    const r = await readFresh(COLL_KEY);
-    if (!r.ok) { setReadOnly(); return; }
-    const fresh = (r.val && typeof r.val === 'object') ? { ...r.val } : {};
-    for (const [k, snap] of _pendingOps) { if (snap) fresh[k] = snap; else delete fresh[k]; }
-    _pendingOps.clear();
-    bigSet(COLL_KEY, fresh);                                  // → IndexedDB (what the app reads)
-    try { localStorage.removeItem(JOURNAL_KEY); } catch {}    // we're the latest writer; void stale journal
-  }).catch(() => {});
+  const snap = _clone(coll[id]);
+  _pendingOps.set(id, snap);
+  bigPatch(COLL_KEY, { [id]: snap }).then(stored => {
+    if (_pendingOps.get(id) === snap) _pendingOps.delete(id);
+    if (!stored) return;
+    adopt(stored);
+    if (!_pendingOps.size) journalClearOwn();
+  });
 }
+// Take what the app (or another window) saved, except entries still pending here.
+function adopt(stored){
+  if (!stored || typeof stored !== 'object') return;
+  const ids = new Set([...Object.keys(stored), ...Object.keys(coll)]);
+  const touched = [];
+  for (const id of ids) {
+    if (_pendingOps.has(id)) continue;
+    if (JSON.stringify(stored[id]) === JSON.stringify(coll[id])) continue;
+    if (stored[id] === undefined) delete coll[id]; else coll[id] = _clone(stored[id]);
+    touched.push(id);
+  }
+  if (touched.length && CAT.length) { touched.forEach(updateRow); renderSummary(); }
+}
+onRemoteWrite(key => {
+  if (key !== COLL_KEY || !_loaded || _readOnly) return;
+  readFresh(COLL_KEY).then(r => { if (r.ok) adopt(r.val); });
+});
 // Crash-safety on close, consistent with the app's flushSaveColl/visibilitychange.
 window.addEventListener('pagehide', () => {
-  if (!_loaded || _readOnly || !_touched) return;
-  const out = { ...(bigGet(COLL_KEY) || {}) };
-  for (const [k, snap] of _pendingOps) { if (snap) out[k] = snap; else delete out[k]; }
-  bigFlush(COLL_KEY, out);
-  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(out)); } catch {}
+  if (!_loaded || _readOnly || !_touched || !_pendingOps.size) return;
+  journalWrite(Object.fromEntries(_pendingOps));
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && _loaded && !_readOnly) { try { localStorage.removeItem(JOURNAL_KEY); } catch {} }
+  if (document.visibilityState === 'visible' && _loaded && !_readOnly) {
+    journalClearOwn();
+    readFresh(COLL_KEY).then(r => { if (r.ok) adopt(r.val); });
+  }
 });
 
 // ── Status mutation (faithful to data.js setStatus, minus the toggle —
