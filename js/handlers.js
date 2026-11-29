@@ -39,14 +39,11 @@ import { checkCompletion } from './eggs.js';
 // carrying variantOf/variantName so it nests under the parent. If invoked
 // on a figure that is itself a variant, the new one attaches to the same
 // root — no variant-of-variant chains.
-// v6.75: keep the figures cache in sync with custom additions so a cold
-// start never loses them (belt-and-braces with the boot-merge in app.js).
-function _refreshFigCache() {
-  try {
-    const cached = store.get('motu-figs-cache');
-    if (cached) { cached.rows = S.figs; store.set('motu-figs-cache', cached); }
-  } catch {}
-}
+// v8.25 (review #73): _refreshFigCache() removed. It rewrote a localStorage
+// 'motu-figs-cache' that hasn't been used since the catalog moved to
+// IndexedDB (v6.95) — and where a leftover copy existed, it wrote the whole
+// ~1 MB catalog into localStorage on every variant add/delete. The boot merge
+// in app.js already restores custom figures (v6.75).
 
 window.addVariant = async (parentId) => {
   const parent = figById(parentId);
@@ -78,7 +75,6 @@ window.addVariant = async (parentId) => {
   store.set(CUSTOM_FIGS_KEY, arr);
   S.figs.push({ ...entry, image: '' });
   rebuildFigIndex();
-  _refreshFigCache();
   _derived.invalidate();
   haptic && haptic(15);
   toast(`✓ Variant added — “${nm}”`);
@@ -206,7 +202,6 @@ window.deleteCustomFig = async (figId) => {
   if (S.coll[figId]) { delete S.coll[figId]; saveColl(); }
   try { await photoStore.delAll(figId); } catch {}
   rebuildFigIndex();
-  _refreshFigCache();
   _derived.invalidate();
   if (S.screen === 'figure' && S.activeFig?.id === figId) window.closeDetail?.();
   toast('✓ Deleted');
@@ -600,9 +595,17 @@ document.addEventListener('touchstart', e => {
     wasPinned: row.classList.contains('swipe-pinned'),
     baseX: row.classList.contains('swipe-pinned') ? -pinWidth : 0,
   };
+  // v8.25 (review #64): the non-passive move listener lives on THIS row only
+  // while its touch lasts. It used to sit on the whole document, which told
+  // the browser no scroll anywhere could start until the main thread had run
+  // it — every list scroll stuttered during heavy work, swipe or not.
+  if (_rowSwipeMoveEl) _rowSwipeMoveEl.removeEventListener('touchmove', _rowSwipeMove);
+  _rowSwipeMoveEl = wrap;
+  wrap.addEventListener('touchmove', _rowSwipeMove, { passive: false });
 }, { passive: true });
 
-document.addEventListener('touchmove', e => {
+let _rowSwipeMoveEl = null;
+function _rowSwipeMove(e) {
   if (!_rowSwipe || e.touches.length !== 1) return;
   const dx = e.touches[0].clientX - _rowSwipe.startX;
   const dy = e.touches[0].clientY - _rowSwipe.startY;
@@ -624,9 +627,10 @@ document.addEventListener('touchmove', e => {
     haptic(crossed ? 8 : 4);
     _rowSwipe.crossedReveal = crossed;
   }
-}, { passive: false });
+}
 
 function _rowSwipeEnd() {
+  if (_rowSwipeMoveEl) { _rowSwipeMoveEl.removeEventListener('touchmove', _rowSwipeMove); _rowSwipeMoveEl = null; }
   if (!_rowSwipe) return;
   const { row, figId, panel, dirLocked, dragged = 0, wasPinned, pinWidth } = _rowSwipe;
   _rowSwipe = null;
@@ -854,11 +858,12 @@ function restoreNav(state) {
 }
 
 // v6.07: tiny ring buffer of nav events for debugging when users report
-// "back button doesn't work". Logs to localStorage so it survives crashes
-// and can be inspected via the console: `JSON.parse(localStorage.navlog)`.
+// "back button doesn't work". v8.25 (review #72): kept in memory
+// (window.__navlog in the console) — it parsed and rewrote a localStorage
+// array twice on every back press, in production.
 function _navlog(label) {
   try {
-    const arr = JSON.parse(localStorage.getItem('navlog') || '[]');
+    const arr = window.__navlog || (window.__navlog = []);
     arr.push({
       t: Date.now(),
       label,
@@ -873,7 +878,6 @@ function _navlog(label) {
       historyLen: history.length,
     });
     while (arr.length > 30) arr.shift();
-    localStorage.setItem('navlog', JSON.stringify(arr));
   } catch {}
 }
 

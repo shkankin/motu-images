@@ -3,6 +3,24 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.25 changelog:
+//   • CACHE bumped to v8.25. Performance, from the hostile review (numbers are its findings).
+//   • #14 Grid list: a re-render while the rest of the grid was still being added (search, filter,
+//     sync) let the old render keep appending cards — duplicates (2,326 in a test). Each list
+//     render now has a generation number and older ones stop.
+//   • #15 The accessory map is kept in memory instead of read + parsed from localStorage for every
+//     owned row (626 reads per Collection render in a test → 1).
+//   • #80 Stats looks figures up by id instead of scanning the catalog for each item.
+//   • #58 Boot no longer serializes the whole collection twice to see if migration changed it.
+//   • #49 The one-time photo migrations stop scanning storage once they have nothing left to do;
+//     photo files are opened in parallel at launch.
+//   • #64 The row-swipe touchmove listener is attached to the touched row for that touch only, not
+//     to the whole document (which held up every scroll behind main-thread work).
+//   • #83 Sounds load the first time they play, not at every launch.
+//   • #65 Price cache and price history saves are coalesced (25 fetches: 25 writes → 1) and
+//     flushed when the app is hidden.
+//   • #72/#73 The back-button debug log is kept in memory; the dead localStorage catalog writer is
+//     gone, and leftover localStorage copies (navlog, the pre-IndexedDB catalog) are removed.
 // v8.24 changelog:
 //   • CACHE bumped to v8.24. Storage and backup, from the hostile review (numbers are its findings).
 //   • #2/#47 Several tabs/windows at once: every collection save sends only the entries that
@@ -2396,7 +2414,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.24';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.25';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -80,7 +80,30 @@ function _loadCache() {
   if (isHydrated()) _cache = data;
   return data;
 }
+// v8.25 (review #65): every fetched price used to write the WHOLE cache (and
+// the whole price history) to IndexedDB at once — a bulk "Fetch prices" or
+// Offline Images run made hundreds of ever-larger copies on the main thread.
+// Writes are now coalesced: one save at most every 1.5 s, and pending saves
+// are flushed when the app is hidden or closed.
+const _priceDirty = new Set();
+let _priceTimer = null;
+function _schedulePriceSave(key) {
+  _priceDirty.add(key);
+  if (!_priceTimer) _priceTimer = setTimeout(_flushPriceSaves, 1500);
+}
+function _flushPriceSaves() {
+  if (_priceTimer) { clearTimeout(_priceTimer); _priceTimer = null; }
+  if (_priceDirty.has(CACHE_KEY) && _cache) _saveCacheNow();
+  if (_priceDirty.has(HISTORY_KEY) && _history) bigSet(HISTORY_KEY, _history);
+  _priceDirty.clear();
+}
+window.addEventListener('pagehide', _flushPriceSaves);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _flushPriceSaves(); });
 function _saveCache() {
+  if (!_cache) return;
+  _schedulePriceSave(CACHE_KEY);
+}
+function _saveCacheNow() {
   if (!_cache) return;
   bigSet(CACHE_KEY, _cache);
   // bigSet's memory mirror always succeeds; the only true persistence
@@ -586,7 +609,7 @@ function _recordHistory(figId, raw, line) {
   if (last && last.d === day) last.p = price;
   else arr.push({ d: day, p: price });
   if (arr.length > HISTORY_CAP) arr.splice(0, arr.length - HISTORY_CAP);
-  bigSet(HISTORY_KEY, h);   // v7.44: IDB-backed
+  _schedulePriceSave(HISTORY_KEY);   // v8.25 (#65): coalesced (v7.44: IDB-backed)
 }
 export function getPriceHistory(figId) {
   return _loadHistory()[figId] || [];

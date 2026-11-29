@@ -379,15 +379,22 @@ const photoStore = {
 
     if (_opfsReady) {
       try {
+        // v8.25 (review #49): list first, then open every file at once —
+        // the files were opened one after another, and the first screen
+        // waits for this.
+        const found = [];
         for await (const [name, handle] of _opfsDir) {
           if (handle.kind !== 'file') continue;
           const parsed = parsePhotoName(name);
-          if (!parsed) continue;
-          const file = await handle.getFile();
-          if (!file.size) continue;   // v8.14: an empty file must not hide a localStorage copy
+          if (parsed) found.push([parsed, handle]);
+        }
+        const files = await Promise.all(found.map(([, h]) => h.getFile().catch(() => null)));
+        found.forEach(([parsed], i) => {
+          const file = files[i];
+          if (!file || !file.size) return;   // v8.14: an empty file must not hide a localStorage copy
           photoURLs[parsed.id + '-' + parsed.n] = URL.createObjectURL(file);
           (buckets[parsed.id] = buckets[parsed.id] || []).push(parsed.n);
-        }
+        });
       } catch(e) { console.error('OPFS loadAll error:', e); }
     }
 

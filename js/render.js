@@ -682,7 +682,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.24</span></div>
+          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.25</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1601,7 +1601,13 @@ function renderFigsWithHeaders(figs, renderFn) {
   return html;
 }
 
+// v8.25 (review #14): every list render gets a generation number. The grid
+// adds its remainder in chunks over ~15 frames; a re-render in that window
+// (typing a search, a filter tap, a sync) used to let the OLD loop keep
+// appending its cards into the NEW list, leaving duplicate or wrong cards.
+let _figListGen = 0;
 function renderFigList() {
+  const gen = ++_figListGen;
   const figs = getSortedFigs();
   const hf = hasFilters();
   const isGrid = S.viewMode === 'grid';
@@ -1759,7 +1765,7 @@ function renderFigList() {
         let i = 0;
         const step = () => {
           const container = document.getElementById('figListRest');
-          if (!container) return;  // navigated away mid-render — abort
+          if (!container || gen !== _figListGen) return;  // navigated away or re-rendered mid-render — abort
           container.insertAdjacentHTML('beforeend', rest.slice(i, i + REST_CHUNK).map(f => renderFigCard(f)).join(''));
           bindLongPress(container);
           i += REST_CHUNK;
@@ -1769,7 +1775,7 @@ function renderFigList() {
       } else {
         requestAnimationFrame(() => {
           const container = document.getElementById('figListRest');
-          if (!container) return;
+          if (!container || gen !== _figListGen) return;   // v8.25 (#14)
           container.innerHTML = renderFigsWithHeaders(rest, renderFigItem);
           bindLongPress(container);
         });

@@ -128,6 +128,16 @@ async function init() {
                     // them synchronously right after this hydrate).
                     'motu-line-packs']);
 
+  // v8.25 (review #72/#73): free localStorage space held by dead copies — the
+  // old navlog, and a pre-IndexedDB catalog copy once IndexedDB holds the
+  // catalog (it is ~1 MB of the ~5 MB the sold log and journal also need).
+  try {
+    localStorage.removeItem('navlog');
+    if (!readFailed(CACHE_KEY) && bigGet(CACHE_KEY) && localStorage.getItem(CACHE_KEY) != null) {
+      const { idbAvailable } = await import('./idb-store.js');
+      if (idbAvailable()) localStorage.removeItem(CACHE_KEY);
+    }
+  } catch {}
   // Load collection (from the IndexedDB mirror)
   let c = bigGet('motu-c2');
   // v6.96: journal recovery — a journal still present at a cold boot means a
@@ -142,9 +152,11 @@ async function init() {
   const rec = journalRecover(c, seqOf('motu-c2'), !readFailed('motu-c2'));
   if (rec.changed) c = rec.coll;
   if (c) {
+    let _stripped = false;
     let loaded = Object.fromEntries(Object.entries(c).map(([id, entry]) => {
       if (entry?.variants !== undefined && !/\w/.test(entry.variants)) {
         const { variants, ...rest } = entry;
+        _stripped = true;
         return [id, rest];
       }
       return [id, entry];
@@ -153,13 +165,15 @@ async function init() {
     // v6.27: only persist if migration actually changed something. The previous
     // version called saveColl() unconditionally on every cold start, bumping
     // _collVersion and invalidating the _derived cache before the first render.
-    const before = JSON.stringify(loaded);
-    loaded = migrateColl(loaded);
+    // v8.25 (review #58): migrateColl reports whether it changed anything —
+    // this used to serialize the whole collection twice on every cold start.
+    const mig = {};
+    loaded = migrateColl(loaded, mig);
     S.coll = loaded;
     // v8.24: the save baseline is what is STORED, so journal entries and
     // migrated entries go out as a patch; untouched entries are never rewritten.
     resetCollBaseline(storedColl || {});
-    if (rec.changed || JSON.stringify(loaded) !== before) saveColl();
+    if (rec.changed || mig.changed || _stripped) saveColl();
   }
   // v6.72 CRITICAL: only after this point is it safe to persist S.coll.
   // The pagehide/beforeunload/visibilitychange flush in data.js previously
@@ -192,10 +206,15 @@ async function init() {
   // Initialize OPFS for photo storage
   await initOPFS();
   // One-time migrations (must run BEFORE loadAll so URL cache is correct)
-  if (_opfsReady) {
+  // v8.25 (review #49): they scanned all of OPFS and localStorage on EVERY
+  // boot. Once a boot finds nothing left to migrate, that is recorded and
+  // later boots skip them (old-format photos are only ever written by
+  // versions from before v6.x, so none can appear afterwards).
+  if (_opfsReady && store.get('motu-photomig-done') !== 1) {
     const m1 = await photoStore.migrateLegacyLS();     // Old LS single → OPFS
     const m2 = await photoStore.migrateToMulti();      // OPFS single → OPFS multi (photo-{id}.jpg → photo-{id}-0.jpg)
     if (m1 + m2 > 0) console.log(`Photo migrations: ${m1} from localStorage, ${m2} to multi-photo format`);
+    else store.set('motu-photomig-done', 1);
   }
   // Load all photos into URL cache (OPFS + localStorage fallback)
   await photoStore.loadAll();
@@ -261,10 +280,10 @@ async function init() {
   // Apply theme
   document.documentElement.setAttribute('data-theme', S.theme);
   _syncThemeColor(S.theme);   // v6.94: align browser chrome with a saved theme
-  // Preload sounds so first play is buffer-ready, not mid-download
-  Object.values(SND).forEach(preloadSound);
-  const themeSounds = getThemeSounds().filter(Boolean);
-  themeSounds.forEach(preloadSound);
+  // v8.25 (review #83): sounds are no longer downloaded and decoded at every
+  // launch (which also created an AudioContext without a user gesture — a
+  // console warning on every boot). playSound loads each one the first time
+  // it plays; later plays use the decoded buffer.
   // Preload easter egg images so they fire without load delay
   preloadImage(IMG + '/adam-icon.png');
   preloadImage(IMG + '/eternia2-icon.png');

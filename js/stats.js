@@ -158,7 +158,7 @@ function _withDisambig(list) {
   list.forEach(x => { cnt[key(x)] = (cnt[key(x)] || 0) + 1; });
   if (!Object.values(cnt).some(n => n > 1)) return list;
   const lab = (x, withLine) => {
-    const f = S.figs.find(g => g.id === x.id);
+    const f = figById(x.id);   // v8.25 (review #80): index lookup, not a catalog scan
     const bits = f ? [f.year, withLine ? ln(f.line) : ''].filter(Boolean) : [];
     return bits.length ? `${x.name} · ${bits.join(' ')}` : x.name;
   };
@@ -587,7 +587,7 @@ function renderStatsSheet() {
     // the min-height misaligned the month letters. Each bar overrides it
     // inline (min-width/min-height:0); at ~26px wide they still clear the
     // 24px WCAG minimum.
-    const nm = id => (S.figs.find(f => f.id === id) || {}).name || id;
+    const nm = id => (figById(id) || {}).name || id;   // v8.25 (#80)
     html += months.filter(m => m.count).map(m => `<div id="act_${m.key}" style="display:none;padding:8px 0 4px">
       <div style="font-size:11px;color:var(--t3);margin-bottom:4px">${m.label} ${m.year} — ${m.count} added</div>
       ${m.items.map(it => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
@@ -600,7 +600,7 @@ function renderStatsSheet() {
     yearSpend[yr] = (yearSpend[yr] || 0) + buckets[k].spend;
     (yearItems[yr] = yearItems[yr] || []).push(...(buckets[k].items || []));
   }
-  const nameOf = id => (S.figs.find(f => f.id === id) || {}).name || id;
+  const nameOf = id => (figById(id) || {}).name || id;   // v8.25 (#80)
   const thisYear = new Date().getFullYear();
   const years = Object.keys(yearSpend).filter(y => yearSpend[y] > 0).sort();
   if (years.length > 0) {

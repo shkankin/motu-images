@@ -1554,7 +1554,7 @@ const FIG_ID_ALIASES = {
   'grayskull-and-snake-mountain-strongholds-13924': 'battle-for-eternia-13924',
 };
 
-function migrateColl(coll) {
+function migrateColl(coll, info) {   // v8.25: info.changed = true when anything was rewritten
   const out = {};
   // Two passes so canonical entries always win scalar fields regardless of
   // key order in the stored object: non-aliased ids first, aliased second.
@@ -1565,6 +1565,7 @@ function migrateColl(coll) {
       if (isAlias !== aliasPass) continue;
       const canonical = isAlias ? FIG_ID_ALIASES[id] : id;
       const migrated = migrateEntry(entry);
+      if (info && (isAlias || migrated !== entry)) info.changed = true;
       if (!out[canonical]) { out[canonical] = migrated; continue; }
       // Data under both the alias and the canonical id (rare): keep the
       // canonical entry's scalar fields, append the alias's copies with
@@ -2349,10 +2350,17 @@ function renderAccessoryPickerSheet() {
 
 // v5.03: per-figure accessory availability
 const ACC_AVAIL_KEY = 'motu-acc-avail';
+// v8.25 (review #15): kept in memory. Every owned row asked for it at least
+// twice per render (getLoadout → getCopyCompleteness), each time a
+// localStorage read + JSON.parse — over 1,200 per render on a big Collection
+// tab. Loaded once; saveAccAvail and backup restore keep it current.
+let _accAvail = null;
 function getAccAvail() {
-  return store.get(ACC_AVAIL_KEY) || {};   // v8.24 (#46)
+  if (!_accAvail) _accAvail = store.get(ACC_AVAIL_KEY) || {};   // v8.24 (#46)
+  return _accAvail;
 }
 function saveAccAvail(map) {
+  _accAvail = map;
   return store.set(ACC_AVAIL_KEY, map);
 }
 window.toggleAccAvail = name => {
@@ -3386,6 +3394,7 @@ async function applyImportedBackup(backup) {
           _events = null;
         } else if (!overwrite && cur != null) continue;
         if (store.set(k, v)) prefsRestored++;
+        if (k === ACC_AVAIL_KEY) _accAvail = null;   // v8.25: reload the in-memory copy
       }
     }
     if (backup.corrupt && typeof backup.corrupt === 'object') {
