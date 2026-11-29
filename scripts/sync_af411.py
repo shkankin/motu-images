@@ -11,6 +11,20 @@ Usage:
   python sync_af411.py --audit            # compare only, detailed report
 
 CHANGELOG
+  v1.10.0 (2026-11-29) — hostile review #76 #78 #79 #81
+    - #76 A catalog file that can't be read is NOT empty: the run stops
+      before writing anything (it used to rebuild figures.json as [] and
+      commit it). figures.json is also never written if it would shrink by
+      more than 10%.
+    - #78 Each line's scrape is counted. A line that returns nothing, or
+      under half of what the catalog has for it, fails the run (non-zero
+      exit → the workflow goes red) instead of a green "in sync".
+      af411-paths.json is merged into, never rebuilt from a partial scrape.
+    - #79 Images must be JPEGs (Content-Type image/*, bytes FF D8 FF); an
+      error page saved earlier as images/<slug>.jpg is replaced next run.
+    - #81 MANUAL_PATCHES removed: nothing ever applied it, and the catalog
+      has since moved those figures to "Movie (2026)" in the editor —
+      applying it now would undo the owner's choice.
   v1.9.4 (2026-07-16) — rename acknowledgment
     - Unacknowledged AF411 renames were re-reported on EVERY run forever
       with no way to resolve them short of adopting the new id (forbidden
@@ -221,7 +235,7 @@ from pathlib import Path
 
 # AUDIT FIX v1.7: bumped for visual confirmation in CI logs (printed in the
 # startup banner below) and to ship atomic JSON writes — see atomic_write_text.
-SCRIPT_VERSION = "v1.9.4"
+SCRIPT_VERSION = "v1.10.0"
 
 BASE = "https://www.actionfigure411.com"
 MOTU = "/masters-of-the-universe"
@@ -355,22 +369,7 @@ IMAGES_DIR = REPO_ROOT / "images"  # v1.3: images moved to images/ subdirectory
 # during merge. Keep this list narrow to be data-loss-safe.
 SCRAPER_FIELDS = {"name", "line", "group", "wave", "year", "retail", "slug"}
 
-# v1.5: Manual field patches applied unconditionally after every sync.
-# Mirrors the PATCHED dict in the CI verify step (sync-af411.yml) so the
-# post-sync assertion always passes. Add entries here whenever a figure
-# needs a permanent group correction that AF411 hasn't fixed upstream.
-# Schema: { fig_id: { field: value } }
-MANUAL_PATCHES = {
-    "2026-movie-4-pack-13440":                           {"group": "Exclusives"},
-    "beast-man-deluxe-13523":                            {"group": "Deluxe"},
-    "fright-fighter-2026-movie-13439":                   {"group": "Vehicles & Playsets"},
-    "he-man-nick-galitzine-13442":                       {"group": "Action Figures"},
-    "he-man-and-sky-sled-2026-movie-13444":              {"group": "Vehicles & Playsets"},
-    "spikor-2026-movie-13443":                           {"group": "Action Figures"},
-    "trap-jaw-2026-movie-deluxe-13438":                  {"group": "Deluxe"},
-    "beast-man-1987-movie-8420":                         {"group": "Movie"},
-    # king-grayskull-13486 and ram-man-*-13441 only assert source in CI, no group patch needed
-}
+# v1.10.0 (#81): MANUAL_PATCHES removed — see the changelog at the top.
 
 # ─── HTML Parser for Checklist Pages ──────────────────────────────
 
@@ -553,6 +552,9 @@ def guess_faction(name, group):
     return "Other"
 
 
+JPEG_MAGIC = b"\xff\xd8\xff"   # v1.10.0 (#79)
+
+
 def download_image(slug, af411_url):
     """
     Download the figure image from AF411.
@@ -565,7 +567,15 @@ def download_image(slug, af411_url):
     IMAGES_DIR.mkdir(exist_ok=True)  # v1.3: create images/ if it doesn't exist yet
 
     if dest.exists():
-        return True  # Already have it
+        # v1.10.0 (#79): an error page saved by an older run is not an image —
+        # replace it instead of keeping it forever.
+        try:
+            with open(dest, "rb") as fh:
+                if fh.read(3) == JPEG_MAGIC:
+                    return True  # Already have it
+        except OSError:
+            return True
+        print(f"    ⚠ {dest.name} is not a JPEG — downloading again")
 
     try:
         req = urllib.request.Request(img_url, headers={
@@ -574,8 +584,16 @@ def download_image(slug, af411_url):
         })
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = resp.read()
+            ctype = (resp.headers.get("Content-Type") or "").lower()
             if len(data) < 1000:  # Probably a 404 placeholder
                 print(f"    ⚠ Image too small for {slug}, likely missing")
+                return False
+            # v1.10.0 (#79): a Cloudflare challenge or HTML error page is
+            # several KB with status 200 — check what it actually is.
+            if data[:3] != JPEG_MAGIC or (ctype and not ctype.startswith("image/")):
+                print(f"    ⚠ Not a JPEG for {slug} ({ctype or 'no content-type'}), skipped")
+                if dest.exists() and dest.read_bytes()[:3] != JPEG_MAGIC:
+                    dest.unlink()
                 return False
             dest.write_bytes(data)
             return True
@@ -715,8 +733,13 @@ def main():
         try:
             existing = json.loads(FIGURES_JSON.read_text())
             print(f"\n📂 Loaded {len(existing)} existing figures from figures.json")
-        except json.JSONDecodeError:
-            print("⚠ Could not parse existing figures.json, starting fresh")
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+            # v1.10.0 (#76): never "start fresh" — that wrote [] over the catalog.
+            print(f"✗ Could not read figures.json ({e}). Nothing written; fix the file first.")
+            sys.exit(2)
+        if not isinstance(existing, list):
+            print("✗ figures.json is not a list. Nothing written.")
+            sys.exit(2)
 
     existing_by_id = {f["id"]: f for f in existing}
     existing_ids = set(existing_by_id.keys())
@@ -727,8 +750,9 @@ def main():
         try:
             pending = json.loads(PENDING_JSON.read_text())
             print(f"📋 Loaded {len(pending)} figures already in pending queue")
-        except json.JSONDecodeError:
-            print("⚠ Could not parse figures-pending.json — starting fresh queue")
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+            print(f"✗ Could not read figures-pending.json ({e}). Nothing written; fix the file first.")   # v1.10.0 (#76)
+            sys.exit(2)
     pending_by_id = {f["id"]: f for f in pending}
     pending_ids = set(pending_by_id.keys())
 
@@ -741,8 +765,9 @@ def main():
             # Accept either ["slug",...] or {"rejected":["slug",...]}
             rejected_ids = set(rj if isinstance(rj, list) else rj.get("rejected", []))
             print(f"🚫 {len(rejected_ids)} figures permanently rejected (will be skipped)")
-        except json.JSONDecodeError:
-            print("⚠ Could not parse figures-rejected.json")
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError, AttributeError) as e:
+            print(f"✗ Could not read figures-rejected.json ({e}). Nothing written; fix the file first.")   # v1.10.0 (#76)
+            sys.exit(2)
 
     # Scrape AF411
     print(f"\n🔍 Scraping AF411...\n")
@@ -754,11 +779,25 @@ def main():
             print(f"✗ Unknown line '{args.line}'. Valid: {', '.join(l[0] for l in LINES)}")
             sys.exit(1)
 
+    scrape_problems = []   # v1.10.0 (#78)
     for i, (line_id, checklist_slug, series_path) in enumerate(lines_to_scrape):
         figs = scrape_line(line_id, checklist_slug, series_path)
         all_scraped.extend(figs)
+        # v1.10.0 (#78): a blocked or restructured page used to look like
+        # "nothing new". Compare with what the catalog already has.
+        have = sum(1 for f in existing if f.get("line") == line_id and f.get("source", "af411") in ("af411", None, ""))
+        if not figs:
+            scrape_problems.append(f"{line_id}: 0 figures scraped (catalog has {have})")
+        elif have >= 10 and len(figs) < have * 0.5:
+            scrape_problems.append(f"{line_id}: {len(figs)} figures scraped, catalog has {have}")
         if i < len(lines_to_scrape) - 1:
             time.sleep(args.delay)
+    if scrape_problems:
+        print("\n✗ The scrape looks incomplete — nothing written:")
+        for pr in scrape_problems:
+            print(f"    • {pr}")
+        print("  (AF411 may be blocking the bot, or a page changed. Re-run later or check the page.)")
+        sys.exit(3)
 
     # v1.6: optional UPC enrichment. Runs against everything just scraped,
     # but only fetches detail pages for figures that still lack a upc (new
@@ -1069,6 +1108,16 @@ def main():
                 keys.add(f'{cur.get("line") or s_["line"]}|{cur.get("group") or ""}')
             for key in keys:
                 paths.setdefault(key, path_val)
+        # v1.10.0 (#78): merge into the existing map — a line missing from this
+        # scrape keeps its paths instead of losing every deep link.
+        old_paths_file = REPO_ROOT / "af411-paths.json"
+        if paths and old_paths_file.exists():
+            try:
+                old = json.loads(old_paths_file.read_text(encoding="utf-8")).get("paths", {})
+                if isinstance(old, dict):
+                    paths = {**old, **paths}
+            except (json.JSONDecodeError, OSError, AttributeError):
+                pass
         if paths:
             atomic_write_text(
                 REPO_ROOT / "af411-paths.json",
@@ -1183,6 +1232,10 @@ def main():
     merged.sort(key=lambda f: (line_order.get(f.get("line", ""), 99), f.get("name", "")))
 
     # Write figures.json (AUDIT FIX v1.7: atomic — temp file + os.replace)
+    # v1.10.0 (#76): the catalog only grows here; a big drop means a bug.
+    if existing and len(merged) < len(existing) * 0.9:
+        print(f"✗ figures.json would shrink from {len(existing)} to {len(merged)} figures. Nothing written.")
+        sys.exit(2)
     atomic_write_text(FIGURES_JSON, json.dumps(merged, indent=2, ensure_ascii=False))
     print(f"\n  ✓ Wrote {len(merged)} figures to figures.json")
 
