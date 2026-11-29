@@ -167,172 +167,205 @@ function decodeShareURL(hash) {
   } catch { return null; }
 }
 
-// Minimal QR Code encoder — byte mode, error correction level M.
-// Produces a matrix (2D boolean array) from a UTF-8 string ≤ ~800 chars.
-// Based on the ISO 18004 spec; covers all URL characters.
+// v8.23 (review #63): QR encoder REPLACED. The v6.x hand-written encoder made
+// codes no phone could scan (wrong capacity table, format bits written to the
+// wrong cells, no version info from v7, one alignment pattern only): 0 of 4
+// test strings decoded. This is a compact port of Project Nayuki's QR Code
+// generator (MIT License, Copyright (c) Project Nayuki,
+// https://www.nayuki.io/page/qr-code-generator-library), trimmed to what the
+// app needs: byte mode, error correction M, versions 1–25, best mask by the
+// standard penalty score. Same API as before: qrEncode(str) → {mat, size}
+// (mat[row][col] = 1 dark / 0 light) or null when the text doesn't fit.
 (function() {
-  // Reed-Solomon GF(256) arithmetic
-  const GF = (() => {
-    const exp = new Uint8Array(512), log = new Uint8Array(256);
-    let x = 1;
-    for (let i = 0; i < 255; i++) {
-      exp[i] = x; log[x] = i;
-      x = x << 1; if (x > 255) x ^= 0x11d;
-    }
-    for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
-    return {
-      mul: (a, b) => a && b ? exp[log[a] + log[b]] : 0,
-      poly: (ec) => {
-        let g = [1];
-        for (let i = 0; i < ec; i++) {
-          const n = []; const root = exp[i];
-          for (let j = 0; j < g.length + 1; j++)
-            n[j] = (g[j] ? GF.mul(g[j], root) : 0) ^ (g[j-1] || 0);
-          g = n;
-        }
-        return g;
-      },
-      rem: (data, poly) => {
-        const d = [...data];
-        for (let i = 0; i < poly.length - 1; i++) d.push(0);
-        for (let i = 0; i < data.length; i++) {
-          const c = d[i];
-          if (!c) continue;
-          for (let j = 1; j < poly.length; j++)
-            d[i + j] ^= GF.mul(poly[j], c);
-        }
-        return d.slice(data.length);
-      },
-    };
-  })();
+  const MAX_VER = 25;
+  // Error correction level M, indexed by version (Nayuki's tables).
+  const ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
+  const NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+  const ECC_FORMAT_BITS = 0;   // M
 
-  // Version/capacity tables (versions 1-10, EC level M)
-  const VER = [
-    null,
-    {cap:16,  ec:10, blocks:[[1,19,16]]},
-    {cap:28,  ec:16, blocks:[[1,34,28]]},
-    {cap:44,  ec:26, blocks:[[1,55,44]]},
-    {cap:64,  ec:18, blocks:[[2,25,16]]},
-    {cap:86,  ec:24, blocks:[[2,33,24]]},
-    {cap:108, ec:16, blocks:[[4,27,19]]},
-    {cap:124, ec:18, blocks:[[4,29,22],[1,31,22]]},
-    {cap:154, ec:22, blocks:[[2,42,33],[2,43,33]]},
-    {cap:182, ec:22, blocks:[[3,39,30],[2,40,30]]},
-    {cap:216, ec:26, blocks:[[4,40,24],[1,41,24]]},
-  ];
+  const getBit = (x, i) => ((x >>> i) & 1) !== 0;
+  function rawDataModules(ver) {
+    let r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      const na = Math.floor(ver / 7) + 2;
+      r -= (25 * na - 10) * na - 55;
+      if (ver >= 7) r -= 36;
+    }
+    return r;
+  }
+  const dataCodewords = ver => Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLOCK[ver] * NUM_BLOCKS[ver];
+
+  function gfMul(x, y) {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; }
+    return z;
+  }
+  function rsDivisor(degree) {
+    const r = new Array(degree).fill(0);
+    r[degree - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < r.length; j++) { r[j] = gfMul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; }
+      root = gfMul(root, 0x02);
+    }
+    return r;
+  }
+  function rsRemainder(data, div) {
+    const r = div.map(() => 0);
+    for (const b of data) {
+      const f = b ^ r.shift();
+      r.push(0);
+      div.forEach((c, i) => { r[i] ^= gfMul(c, f); });
+    }
+    return r;
+  }
 
   function encode(str) {
-    // UTF-8 bytes
-    const bytes = [];
-    for (let i = 0; i < str.length; i++) {
-      const c = str.charCodeAt(i);
-      if (c < 0x80) bytes.push(c);
-      else if (c < 0x800) { bytes.push(0xC0|(c>>6)); bytes.push(0x80|(c&0x3f)); }
-      else { bytes.push(0xE0|(c>>12)); bytes.push(0x80|((c>>6)&0x3f)); bytes.push(0x80|(c&0x3f)); }
-    }
-    // Find version
+    const bytes = Array.from(new TextEncoder().encode(String(str)));
     let ver = 1;
-    while (ver <= 10 && VER[ver].cap < bytes.length) ver++;
-    if (ver > 10) return null; // too long
-    const v = VER[ver];
+    for (;; ver++) {
+      if (ver > MAX_VER) return null;
+      const ccBits = ver <= 9 ? 8 : 16;
+      if (4 + ccBits + bytes.length * 8 <= dataCodewords(ver) * 8) break;
+    }
+    const ccBits = ver <= 9 ? 8 : 16;
+    // Bit stream: mode, count, data, terminator, byte align, pad bytes.
+    const bb = [];
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bb.push((val >>> i) & 1); };
+    put(0x4, 4); put(bytes.length, ccBits);
+    for (const b of bytes) put(b, 8);
+    const capBits = dataCodewords(ver) * 8;
+    put(0, Math.min(4, capBits - bb.length));
+    put(0, (8 - bb.length % 8) % 8);
+    for (let pad = 0xEC; bb.length < capBits; pad ^= 0xEC ^ 0x11) put(pad, 8);
+    const data = [];
+    for (let i = 0; i < bb.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bb[i + j]; data.push(b); }
 
-    // Build data codewords
-    const bits = [];
-    const push = (val, len) => { for (let i = len-1; i >= 0; i--) bits.push((val>>i)&1); };
-    push(0b0100, 4); push(bytes.length, 8);
-    bytes.forEach(b => push(b, 8));
-    push(0, 4); // terminator
-    while (bits.length % 8) bits.push(0);
+    // Error correction + interleaving.
+    const nb = NUM_BLOCKS[ver], eccLen = ECC_PER_BLOCK[ver];
+    const rawCw = Math.floor(rawDataModules(ver) / 8);
+    const numShort = nb - rawCw % nb, shortLen = Math.floor(rawCw / nb);
+    const div = rsDivisor(eccLen);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = data.slice(k, k + shortLen - eccLen + (i < numShort ? 0 : 1));
+      k += dat.length;
+      const ecc = rsRemainder(dat, div);
+      if (i < numShort) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
     const cw = [];
-    for (let i = 0; i < bits.length; i += 8) {
-      let b = 0; for (let j = 0; j < 8; j++) b = (b<<1)|(bits[i+j]||0); cw.push(b);
-    }
-    const pads = [0xEC, 0x11];
-    while (cw.length < v.blocks.reduce((s,[n,,k])=>s+n*k,0)) cw.push(pads[(cw.length)%2===0?0:1]);
-
-    // Split into blocks + compute EC
-    const allBlocks = []; let idx = 0;
-    v.blocks.forEach(([n, total, kk]) => {
-      for (let i = 0; i < n; i++) {
-        const d = cw.slice(idx, idx+kk); idx += kk;
-        allBlocks.push({d, e: GF.rem(d, GF.poly(total-kk))});
-      }
-    });
-    // Interleave
-    const out = [];
-    const maxD = Math.max(...allBlocks.map(b=>b.d.length));
-    const maxE = allBlocks[0].e.length;
-    for (let i=0;i<maxD;i++) allBlocks.forEach(b=>{if(i<b.d.length)out.push(b.d[i]);});
-    for (let i=0;i<maxE;i++) allBlocks.forEach(b=>out.push(b.e[i]));
-
-    // Place in matrix
-    const size = ver*4+17;
-    const mat = Array.from({length:size}, ()=>new Int8Array(size).fill(-1));
-    const res = Array.from({length:size}, ()=>new Uint8Array(size));
-    function setM(r,c,v,fn=false){mat[r][c]=v;if(fn||v>=0)res[r][c]=1;}
-
-    // Finder patterns
-    [[0,0],[0,size-7],[size-7,0]].forEach(([r,c])=>{
-      for(let i=0;i<7;i++)for(let j=0;j<7;j++){
-        setM(r+i,c+j,(i===0||i===6||j===0||j===6)?1:(i>=2&&i<=4&&j>=2&&j<=4)?1:0,true);
-      }
-      // Separator
-      for(let i=0;i<8;i++){
-        if(r+7<size&&c+i<size)setM(r+7,c+i,0,true);
-        if(r+i<size&&c+7<size)setM(r+i,c+7,0,true);
-        if(r>0&&r-1>=0&&c+i<size)setM(r-1,c+i,0,true);
-        if(c>0&&c-1>=0&&r+i<size)setM(r+i,c-1,0,true);
-      }
-    });
-
-    // Timing
-    for(let i=8;i<size-8;i++){setM(6,i,i%2===0?1:0,true);setM(i,6,i%2===0?1:0,true);}
-
-    // Alignment (ver >= 2)
-    if(ver>=2){
-      const ap=[6,ver<=6?18:ver<=13?22:26];
-      for(let ar=0;ar<ap.length;ar++)for(let ac=0;ac<ap.length;ac++){
-        const r=ap[ar],c=ap[ac];
-        if(res[r][c])continue;
-        for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)
-          setM(r+i,c+j,(Math.abs(i)===2||Math.abs(j)===2)?1:(i===0&&j===0)?1:0,true);
-      }
+    for (let i = 0; i < blocks[0].length; i++) {
+      blocks.forEach((blk, j) => { if (i !== shortLen - eccLen || j >= numShort) cw.push(blk[i]); });
     }
 
-    // Dark module
-    setM(size-8,8,1,true);
+    // Matrix. m[y][x], fn marks function modules.
+    const size = ver * 4 + 17;
+    const m = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const setF = (x, y, dark) => { m[y][x] = dark; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    const finder = (x, y) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy;
+        if (xx >= 0 && xx < size && yy >= 0 && yy < size) setF(xx, yy, d !== 2 && d !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (ver > 1) {
+      const na = Math.floor(ver / 7) + 2;
+      const step = Math.floor((ver * 8 + na * 3 + 5) / (na * 4 - 4)) * 2;
+      const pos = [6];
+      for (let p = size - 7; pos.length < na; p -= step) pos.splice(1, 0, p);
+      const last = pos.length - 1;
+      for (let i = 0; i <= last; i++) for (let j = 0; j <= last; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+          setF(pos[i] + dx, pos[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    }
+    const drawFormat = mask => {
+      const d = (ECC_FORMAT_BITS << 3) | mask;
+      let rem = d;
+      for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      const bits = ((d << 10) | rem) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) setF(8, i, getBit(bits, i));
+      setF(8, 7, getBit(bits, 6)); setF(8, 8, getBit(bits, 7)); setF(7, 8, getBit(bits, 8));
+      for (let i = 9; i < 15; i++) setF(14 - i, 8, getBit(bits, i));
+      for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, getBit(bits, i));
+      for (let i = 8; i < 15; i++) setF(8, size - 15 + i, getBit(bits, i));
+      setF(8, size - 8, true);
+    };
+    drawFormat(0);   // reserve the cells; redrawn per mask below
+    if (ver >= 7) {
+      let rem = ver;
+      for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      const bits = (ver << 12) | rem;
+      for (let i = 0; i < 18; i++) {
+        const c = getBit(bits, i), a = size - 11 + i % 3, b = Math.floor(i / 3);
+        setF(a, b, c); setF(b, a, c);
+      }
+    }
+    // Codewords in the zigzag.
+    let bi = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - v : v;
+        if (!fn[y][x] && bi < cw.length * 8) { m[y][x] = getBit(cw[bi >>> 3], 7 - (bi & 7)); bi++; }
+      }
+    }
 
-    // Format info placeholder
-    for(let i=0;i<6;i++){res[8][i]=1;res[i][8]=1;}
-    res[8][7]=1;res[7][8]=1;res[8][8]=1;
-    for(let i=0;i<8;i++){res[8][size-1-i]=1;res[size-1-i][8]=1;}
-
-    // Data placement
-    let bitIdx=0; let up=true;
-    for(let col=size-1;col>0;col-=2){
-      if(col===6)col=5;
-      for(let row=up?size-1:0; up?row>=0:row<size; up?row--:row++){
-        for(let dc=0;dc<2;dc++){
-          const c=col-dc;
-          if(res[row][c])continue;
-          const bit=bitIdx<out.length*8?(out[bitIdx>>3]>>(7-(bitIdx&7)))&1:0;
-          mat[row][c]=bit; bitIdx++;
+    const MASKS = [
+      (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0,
+    ];
+    const applyMask = k => {
+      const f = MASKS[k];
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && f(x, y)) m[y][x] = !m[y][x];
+    };
+    // Penalty: runs (N1), 2×2 blocks (N2), finder-like patterns (N3), balance (N4).
+    const penalty = () => {
+      let p = 0, dark = 0;
+      const lineScore = get => {
+        let s = 0;
+        for (let a = 0; a < size; a++) {
+          let run = 1;
+          const seq = [];
+          for (let b = 0; b < size; b++) seq.push(get(a, b) ? 1 : 0);
+          for (let b = 1; b <= size; b++) {
+            if (b < size && seq[b] === seq[b - 1]) run++;
+            else { if (run >= 5) s += 3 + (run - 5); run = 1; }
+          }
+          const str = seq.join('');
+          for (const pat of ['10111010000', '00001011101']) {
+            let i = str.indexOf(pat);
+            while (i >= 0) { s += 40; i = str.indexOf(pat, i + 1); }
+          }
         }
+        return s;
+      };
+      p += lineScore((a, b) => m[a][b]);
+      p += lineScore((a, b) => m[b][a]);
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+        const c = m[y][x];
+        if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) p += 3;
       }
-      up=!up;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (m[y][x]) dark++;
+      const total = size * size;
+      p += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let k = 0; k < 8; k++) {
+      applyMask(k); drawFormat(k);
+      const s = penalty();
+      if (s < bestP) { best = k; bestP = s; }
+      applyMask(k);   // XOR undoes it
     }
-
-    // Mask pattern 0: (row+col)%2===0
-    for(let r=0;r<size;r++)for(let c=0;c<size;c++)
-      if(!res[r][c]&&(r+c)%2===0)mat[r][c]^=1;
-
-    // Format string (EC=M=01, mask=0=000 → 101010000010010, XOR 101010000010010)
-    const fmtBits=[1,0,1,0,1,0,0,0,0,0,1,0,0,1,0];
-    for(let i=0;i<6;i++){mat[8][i]=fmtBits[i];mat[i][8]=fmtBits[i];}
-    mat[8][7]=fmtBits[6];mat[7][8]=fmtBits[6];mat[8][8]=fmtBits[7];
-    for(let i=0;i<8;i++){mat[8][size-1-i]=fmtBits[14-i];mat[size-1-i][8]=fmtBits[14-i];}
-
-    return {mat,size};
+    applyMask(best); drawFormat(best);
+    return { mat: m.map(row => row.map(d => (d ? 1 : 0))), size };
   }
 
   window.qrEncode = encode;

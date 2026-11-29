@@ -3,6 +3,26 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.23 changelog:
+//   • CACHE bumped to v8.23. Untrusted input, from the hostile review (numbers are its findings).
+//   • #63 Want-list QR codes scan now. The hand-written encoder is replaced by a port of Project
+//     Nayuki's MIT QR generator, inline in share.js (byte mode, level M, versions 1–25, best mask).
+//   • #7 Installing a NEW community pack asks first (name, author, figure and photo counts) — a pack
+//     can arrive through the share target from any web page.
+//   • #8/#36 Restored backups, custom figures, overrides and the sold log are coerced on import
+//     (known statuses only, integer copy ids, numeric year/retail, no stray nested objects), and
+//     the unescaped sinks are escaped: status classes, copy-id attributes, pack line years, figure
+//     years (rows, year headers, insurance report).
+//   • #27 Settings import asks first and never takes the pricing backend from a file (it is no
+//     longer exported either — re-enter it in Pricing settings on a new device).
+//   • #11 Pack bundles: size, entry-count and inflated-size caps (streamed, aborted when exceeded),
+//     offset bounds checks, and only pack.json / photos.json / photos/*.jpg are read.
+//   • #32 CSV exports neutralise cells starting with = + - @ (leading '); import strips it again.
+//   • #4 Gap-fill CSV: a row's Copy # (now the copy id in both exports) patches that copy's blank
+//     fields instead of being skipped or appended as a duplicate copy.
+//   • #9 Figure edits (overrides) remember the catalog values they replace: clearing a field or
+//     "Revert to original" now reverts at once, the catalog cache stores catalog values only, and
+//     sorted lists refresh after an edit.
 // v8.22 changelog:
 //   • CACHE bumped to v8.22. Data-loss blockers from the hostile review (numbers are its findings).
 //   • #59 desktop.html v1.14: opening a shared want-list link and closing the tab no longer writes
@@ -2356,7 +2376,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.22';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.23';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

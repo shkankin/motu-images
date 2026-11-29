@@ -388,7 +388,7 @@ function figA11yLabel(f, c) {
 function patchFigRow(id) {
   window.cancelLongPress?.();  // v6.73: see render() — same mid-touch rebuild hazard
   const c = S.coll[id] || {};
-  const statusCls = c.status || '';
+  const statusCls = Object.hasOwn(STATUS_LABEL, c.status || '') ? c.status : '';   // v8.23 (#8): a class attribute — known values only
   const copyN = entryCopyCount(c);
   const eId = esc(id);
   const jId = jsArg(id);
@@ -682,7 +682,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.22</span></div>
+          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.23</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1142,7 +1142,7 @@ function renderLinesGrid() {
         <span class="reorder-move"><button class="reorder-up" data-action="reorder-move" data-dir="up" aria-label="Move ${esc(l.name)} up" title="Move up">▲</button><button class="reorder-down" data-action="reorder-move" data-dir="down" aria-label="Move ${esc(l.name)} down" title="Move down">▼</button></span>
         <div style="flex:1;min-width:0">
           <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(l.name)}</div>
-          <div class="text-sm text-dim" style="margin-top:2px">${l.yr} · ${l.total} figures · ${l.owned} owned · ${l.pct}%</div>
+          <div class="text-sm text-dim" style="margin-top:2px">${esc(l.yr)} · ${l.total} figures · ${l.owned} owned · ${l.pct}%</div>
         </div>
         ${hasSublines ? `<button class="reorder-handle" data-action="reorder-drill-line" data-line-id="${esc(l.id)}" aria-label="Manage ${esc(l.name)} sublines" title="Manage sublines">${icon(ICO.chevR,18,3)}</button>` : ''}
         <button class="reorder-hide-btn" data-action="toggle-line-hidden" data-line-id="${esc(l.id)}" aria-label="${hidden?'Show':'Hide'} ${esc(l.name)}">
@@ -1246,7 +1246,7 @@ function renderLinesGrid() {
           <div class="line-row-thumb"><img loading="lazy" src="${IMG}/${esc(l.id)}.webp" alt="" data-error-action="img-hide"></div>
           <div class="line-row-info">
             <div class="line-row-name font-display">${esc(l.name)}</div>
-            <div class="line-row-meta">${l.yr}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>
+            <div class="line-row-meta">${esc(l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>
             ${l.total > 0 ? `<div class="line-row-progress"><div class="line-row-progress-fill ${completeCls}" style="width:${l.pct}%"></div></div>` : ''}
           </div>
           ${newPill}
@@ -1350,7 +1350,7 @@ const BATCH_SIZE = 80;
 
 function renderFigRow(f, standalone = false) {
   const c = S.coll[f.id] || {};
-  const statusCls = c.status || '';
+  const statusCls = Object.hasOwn(STATUS_LABEL, c.status || '') ? c.status : '';   // v8.23 (#8): a class attribute — known values only
   const copyN = entryCopyCount(c);
   const isNew = S.newFigIds.has(f.id);
   const hasCustom = S.customPhotos[f.id];
@@ -1419,7 +1419,7 @@ function renderFigRow(f, standalone = false) {
         ${S.search ? `<span class="line-name">${esc(ln(f.line))}</span>` : ''}
         ${f.group ? `<span>${S.search?'· ':''}${esc(f.group)}</span>` : ''}
         ${f.wave ? `<span>· W${esc(f.wave)}</span>` : ''}
-        ${f.year ? `<span>· ${f.year}</span>` : ''}
+        ${f.year ? `<span>· ${esc(f.year)}</span>` : ''}
         ${(() => {
           // v8.04: an Ordered figure's expected month, right in the row.
           const due = orderDue(c);
@@ -1507,7 +1507,7 @@ function isWishDeal(f) {
 
 function renderFigCard(f, standalone = false) {
   const c = S.coll[f.id] || {};
-  const statusCls = c.status || '';
+  const statusCls = Object.hasOwn(STATUS_LABEL, c.status || '') ? c.status : '';   // v8.23 (#8): a class attribute — known values only
   const copyN = entryCopyCount(c);
   const isNew = S.newFigIds.has(f.id);
   const hasCustom = S.customPhotos[f.id];
@@ -1576,7 +1576,7 @@ function renderFigItem(f, standalone = false) {
 }
 
 function yearHeader(year) {
-  return `<div style="padding:12px 4px 6px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;border-bottom:1px solid var(--bd);margin-bottom:4px">${year || 'Unknown'}</div>`;
+  return `<div style="padding:12px 4px 6px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;border-bottom:1px solid var(--bd);margin-bottom:4px">${esc(year || 'Unknown')}</div>`;   // v8.23 (#8)
 }
 
 function renderFigsWithHeaders(figs, renderFn) {
@@ -1940,7 +1940,7 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   const location = cp.location || '';
   const eId = esc(f.id);
   const jId = jsArg(f.id);
-  const cid = cp.id;
+  const cid = esc(cp.id);   // v8.23 (#8): attribute — ids from restored backups weren't coerced before v8.23
   const status = S.coll[f.id]?.status;
   const isForSale = status === 'for-sale';
   // v6.91: a figure that IS a variant (has a parent) gets the gold
@@ -2042,7 +2042,7 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   </div>`;
 
   // Collapsible "More details…" — per-copy photos (multi-copy) + notes.
-  const copyPhotos = isMulti ? photoStore.getForCopy(f.id, cid, false) : [];
+  const copyPhotos = isMulti ? photoStore.getForCopy(f.id, cp.id, false) : [];
   h += `<details class="more-details">
     <summary>More details…</summary>
     <div class="details-content ghost-grid" style="margin-bottom:0">`;

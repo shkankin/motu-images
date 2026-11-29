@@ -104,3 +104,7 @@ Catalog data and figure imagery sourced from
 [ActionFigure411](https://www.actionfigure411.com/) — go browse their
 site; this app links every figure back to its AF411 page. This is a
 non-commercial fan project, unaffiliated with Mattel or AF411.
+
+The want-list QR encoder is adapted from Project Nayuki's
+[QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library)
+(MIT License).

@@ -111,6 +111,57 @@ function _packSlug(s) {
 // (a crafted file can't smuggle arbitrary keys), ids are re-namespaced,
 // and numeric fields are coerced (the v5.05 lesson: strict-equality
 // year grouping breaks on strings).
+// v8.23 (review #8/#36): everything a file brings in is coerced before it
+// reaches S.coll / storage. Entries keep every primitive field (so no real
+// data is dropped) but only `copies` and copy `accessories` may nest; status
+// must be a known value; copy ids are positive unique integers; year/retail
+// are numbers. Render sinks escape as well — this keeps stored data sane.
+const VALID_STATUS = new Set(['owned', 'wishlist', 'ordered', 'for-sale']);
+const _RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const _strArr = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').map(x => x.slice(0, 200)).slice(0, 300) : undefined;
+function _cleanPrims(src, nested = {}) {
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  for (const [k, v] of Object.entries(src)) {
+    if (_RESERVED_KEYS.has(k)) continue;
+    if (typeof v === 'string') out[k] = v.slice(0, 4000);
+    else if (typeof v === 'number') { if (Number.isFinite(v)) out[k] = v; }
+    else if (typeof v === 'boolean') out[k] = v;
+    else if (nested[k]) { const r = nested[k](v); if (r !== undefined) out[k] = r; }
+  }
+  return out;
+}
+function _numOrDrop(o, k) {
+  if (o[k] == null || o[k] === '') { delete o[k]; return; }
+  const n = Number(o[k]);
+  if (Number.isFinite(n)) o[k] = n; else delete o[k];
+}
+function sanitizeEntry(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const out = _cleanPrims(e, { copies: v => Array.isArray(v) ? v : undefined });
+  if (out.status !== undefined && !VALID_STATUS.has(out.status)) delete out.status;
+  if (out.copies) {
+    const seen = new Set();
+    let next = 1;
+    out.copies = out.copies.slice(0, 500).map(cp => {
+      if (!cp || typeof cp !== 'object' || Array.isArray(cp)) return null;
+      const c = _cleanPrims(cp, { accessories: _strArr });
+      let id = Math.floor(Number(cp.id));
+      if (!(id > 0 && id < 1e6) || seen.has(id)) { while (seen.has(next)) next++; id = next; }
+      seen.add(id);
+      c.id = id;
+      return c;
+    }).filter(Boolean);
+  }
+  return out;
+}
+function sanitizeFigFields(f) {
+  const out = _cleanPrims(f);
+  _numOrDrop(out, 'year');
+  _numOrDrop(out, 'retail');
+  return out;
+}
+
 function sanitizePack(raw) {
   if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return null;
   const packId = _packSlug(raw.packId);
@@ -234,15 +285,22 @@ function applyPacks() {
 }
 
 // Install (or update) a pack from a parsed object. Returns true on success.
-async function importPackObject(raw, { confirmReplace = true } = {}) {
+async function importPackObject(raw, { confirmReplace = true, photoCount = 0 } = {}) {
   const pack = sanitizePack(raw);
   if (!pack) { toast('Not a valid line pack file'); return false; }
   const packs = getPacks();
   const existing = packs[pack.packId];
-  if (existing && confirmReplace) {
+  // v8.23 (review #7): a NEW pack is confirmed too. A pack can arrive by the
+  // Android share sheet (and so from a page that posts to the share target),
+  // and it adds a whole line to the catalog.
+  if (confirmReplace) {
+    const by = pack.author ? ` by ${pack.author}` : '';
+    const msg = existing
+      ? `"${existing.name}" v${existing.version} is already installed. Replace it with v${pack.version}${by}? Your collection entries for its figures are kept.`
+      : `Install the pack "${pack.name}" v${pack.version}${by}? It adds a line with ${pack.figures.length} figure${pack.figures.length === 1 ? '' : 's'}${photoCount ? ` and ${photoCount} photo${photoCount === 1 ? '' : 's'}` : ''}. Only install packs from people you trust.`;
     const ok = await (window.appConfirm
-      ? window.appConfirm(`"${existing.name}" v${existing.version} is already installed. Replace it with v${pack.version}? Your collection entries for its figures are kept.`, { ok: 'Replace' })
-      : Promise.resolve(true));
+      ? window.appConfirm(msg, { ok: existing ? 'Replace' : 'Install' })
+      : Promise.resolve(false));
     if (!ok) return false;
   }
   packs[pack.packId] = pack;
@@ -265,6 +323,8 @@ async function handlePackFile(el) {
 // (file picker, Android share sheet). Detected by content, never by
 // extension — a pack shared through the share sheet arrives as .txt.
 async function importPackFromFile(file) {
+  // v8.23 (review #11): the picker read any file whole, however big.
+  if (!file || file.size > ZIP_MAX_BYTES) { toast('That file is too large to be a pack'); return; }
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   if (head[0] === 0x50 && head[1] === 0x4b) {   // 'PK'
     await importPackBundle(await file.arrayBuffer());
@@ -333,7 +393,32 @@ async function removePack(packId) {
 // Reader for the zips WE write (buildZip: stored entries) plus method-8
 // (deflate) entries via DecompressionStream when the platform has it —
 // covers a bundle that got re-zipped by a desktop tool along the way.
+// v8.23 (review #11): limits, so a hostile or broken bundle can't exhaust
+// memory (a zip bomb inflates a few KB to gigabytes) or read past the
+// buffer. Generous for real bundles: a pack plus a few hundred photos.
+const ZIP_MAX_BYTES = 150 * 1024 * 1024;      // the file itself
+const ZIP_MAX_ENTRIES = 3000;
+const ZIP_MAX_ENTRY = 40 * 1024 * 1024;       // one inflated entry
+const ZIP_MAX_TOTAL = 300 * 1024 * 1024;      // all inflated entries
+async function _inflateCapped(raw, cap) {
+  const ds = new DecompressionStream('deflate-raw');
+  const reader = new Blob([raw]).stream().pipeThrough(ds).getReader();
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > cap) { try { await reader.cancel(); } catch {} throw new Error('Zip too large'); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.byteLength; }
+  return out;
+}
 async function parseZip(buf) {
+  if (!buf || buf.byteLength > ZIP_MAX_BYTES) throw new Error('Zip too large');
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
   // EOCD: scan back for 0x06054b50 (comment can pad the tail)
@@ -343,10 +428,14 @@ async function parseZip(buf) {
   }
   if (eocd < 0) throw new Error('not a zip');
   const count = dv.getUint16(eocd + 10, true);
+  if (count > ZIP_MAX_ENTRIES) throw new Error('Zip has too many files');
   let off = dv.getUint32(eocd + 16, true);
   const dec = new TextDecoder();
-  const entries = {};
+  const entries = Object.create(null);
+  let total = 0;
+  const len = u8.length;
   for (let i = 0; i < count; i++) {
+    if (off + 46 > len) throw new Error('not a zip');
     if (dv.getUint32(off, true) !== 0x02014b50) break;
     const method = dv.getUint16(off + 10, true);
     const csize = dv.getUint32(off + 20, true);
@@ -354,21 +443,31 @@ async function parseZip(buf) {
     const extraLen = dv.getUint16(off + 30, true);
     const cmtLen = dv.getUint16(off + 32, true);
     const lho = dv.getUint32(off + 42, true);
+    if (off + 46 + nameLen > len || lho + 30 > len) throw new Error('not a zip');
     const name = dec.decode(u8.subarray(off + 46, off + 46 + nameLen));
     // Local header's own name/extra lengths (may differ from central's)
     const lNameLen = dv.getUint16(lho + 26, true);
     const lExtraLen = dv.getUint16(lho + 28, true);
     const dataStart = lho + 30 + lNameLen + lExtraLen;
+    if (dataStart + csize > len) throw new Error('not a zip');
+    // v8.23 (#11): only what the pack importer reads — everything else is skipped unread.
+    if (!(name === 'pack.json' || name === 'photos.json' || /^photos\/[^/]+\.jpe?g$/i.test(name))) {
+      off += 46 + nameLen + extraLen + cmtLen;
+      continue;
+    }
     const raw = u8.slice(dataStart, dataStart + csize);
     if (method === 0) {
+      if (csize > ZIP_MAX_ENTRY) throw new Error('Zip too large');
+      total += csize;
       entries[name] = raw;
     } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
-      const ds = new DecompressionStream('deflate-raw');
-      const out = await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer();
-      entries[name] = new Uint8Array(out);
+      const out = await _inflateCapped(raw, Math.min(ZIP_MAX_ENTRY, ZIP_MAX_TOTAL - total));
+      total += out.byteLength;
+      entries[name] = out;
     } else {
       throw new Error('unsupported zip compression');
     }
+    if (total > ZIP_MAX_TOTAL) throw new Error('Zip too large');
     off += 46 + nameLen + extraLen + cmtLen;
   }
   return entries;
@@ -492,12 +591,18 @@ async function _importBundlePhotos(entries, pack) {
 async function importPackBundle(buf) {
   let entries;
   try { entries = await parseZip(buf); }
-  catch (e) { toast(e.message === 'unsupported zip compression' ? 'Zip was recompressed — share the original bundle' : 'Not a valid pack bundle'); return false; }
+  catch (e) {
+    const m = e && e.message;
+    toast(m === 'unsupported zip compression' ? 'Zip was recompressed — share the original bundle'
+      : /^Zip /.test(m || '') ? `${m} — not imported` : 'Not a valid pack bundle');   // v8.23 (#11)
+    return false;
+  }
   if (!entries['pack.json']) { toast('No pack.json inside the zip'); return false; }
   let raw;
   try { raw = JSON.parse(new TextDecoder().decode(entries['pack.json'])); }
   catch { toast('Not a valid line pack file'); return false; }
-  const ok = await importPackObject(raw);
+  const photoCount = Object.keys(entries).filter(n => n.startsWith('photos/')).length;
+  const ok = await importPackObject(raw, { photoCount });   // v8.23 (#7)
   if (!ok) return false;
   const pack = getPacks()[sanitizePack(raw)?.packId];
   if (pack) {
@@ -681,14 +786,14 @@ function parseCSVRows(text) {
       }
     } else {
       if (c === '"' && cur === '') inQ = true;          // start of quoted field
-      else if (c === ',') { row.push(cur); cur = ''; }
-      else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; if (rows.length > _CSV_MAX_ROWS) throw new Error('Too many rows (max ' + _CSV_MAX_ROWS + ')'); }
+      else if (c === ',') { row.push(_csvUncell(cur)); cur = ''; }
+      else if (c === '\n') { row.push(_csvUncell(cur)); rows.push(row); row = []; cur = ''; if (rows.length > _CSV_MAX_ROWS) throw new Error('Too many rows (max ' + _CSV_MAX_ROWS + ')'); }
       else if (c === '\r') { /* CRLF — eat the CR, the LF will close the row */ }
       else cur += c;
     }
   }
   // Trailing field / row at EOF
-  if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+  if (cur.length > 0 || row.length > 0) { row.push(_csvUncell(cur)); rows.push(row); }
   // Drop empty trailing rows (e.g., file ends with \n)
   while (rows.length && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '') rows.pop();
   return rows;
@@ -854,7 +959,7 @@ async function fetchFigs(manual = false, firstLoad = false) {
       // the cache write so cached cold boots include them too.
       applyPacks();
       S.syncTs = Date.now();
-      bigSet(CACHE_KEY, { rows: S.figs, ts: S.syncTs });
+      bigSet(CACHE_KEY, { rows: S.figs.map(rawFig), ts: S.syncTs });   // v8.23 (#9): catalog values, not local edits
       // v6.24: persist loadouts so cached cold-start renders show complete badges
       // v6.33: bundle customAccessories into the same cache entry. Schema-on-demand:
       // {loadouts: {...}, customAccessories: [...]}; legacy plain-object cache
@@ -1250,20 +1355,42 @@ function loadOverrides() {
 function saveOverrides() {
   try { localStorage.setItem(OVERRIDES_KEY, JSON.stringify(_overrides)); } catch {}
 }
-// Walk S.figs once and merge any override fields. Idempotent — pure assignment.
+// Walk S.figs once and merge any override fields. Idempotent.
+// v8.23 (review #9): each overridden figure remembers the catalog values it
+// replaced (_ovOrig). Before, the override was simply assigned over the
+// figure, and the catalog cache was written FROM those figures — so
+// clearing an edit (one field, or "Revert to original") kept showing the
+// edited value until the next full sync. Now every pass first puts the
+// remembered values back, then applies whatever overrides exist now;
+// rawFig() gives the catalog row for the cache.
+function _restoreOrig(f) {
+  if (!f._ovOrig) return f;
+  const out = { ...f };
+  for (const [k, o] of Object.entries(f._ovOrig)) { if (o.had) out[k] = o.v; else delete out[k]; }
+  delete out._ovOrig; delete out._overridden;
+  return out;
+}
+function rawFig(f) { return f && f._ovOrig ? _restoreOrig(f) : f; }
 function applyOverrides() {
-  if (!_overrides || !Object.keys(_overrides).length) return;
+  const any = _overrides && Object.keys(_overrides).length;
   for (let i = 0; i < S.figs.length; i++) {
-    const ov = _overrides[S.figs[i].id];
-    if (!ov || !ov.fields) continue;
-    // v6.82: coerce numeric fields so an override that persisted year/retail
-    // as a STRING (older edit paths, imported data) doesn't reintroduce the
-    // type mismatch that split the year-grouped list into duplicate headers.
-    const fields = { ...ov.fields };
-    if (fields.year != null && fields.year !== '') fields.year = Number(fields.year);
-    if (fields.retail != null && fields.retail !== '') fields.retail = Number(fields.retail);
-    // Mark with _overridden so future audits/UI can show "this entry has local edits"
-    S.figs[i] = { ...S.figs[i], ...fields, _overridden: true };
+    let f = S.figs[i];
+    const ov = any ? _overrides[f.id] : null;
+    if (!f._ovOrig && !(ov && ov.fields)) continue;
+    f = _restoreOrig(f);
+    if (ov && ov.fields && Object.keys(ov.fields).length) {
+      // v6.82: coerce numeric fields so an override that persisted year/retail
+      // as a STRING (older edit paths, imported data) doesn't reintroduce the
+      // type mismatch that split the year-grouped list into duplicate headers.
+      const fields = { ...ov.fields };
+      if (fields.year != null && fields.year !== '') fields.year = Number(fields.year);
+      if (fields.retail != null && fields.retail !== '') fields.retail = Number(fields.retail);
+      const orig = {};
+      for (const k of Object.keys(fields)) orig[k] = { had: Object.prototype.hasOwnProperty.call(f, k), v: f[k] };
+      // Mark with _overridden so the UI can show "this entry has local edits"
+      f = { ...f, ...fields, _overridden: true, _ovOrig: orig };
+    }
+    S.figs[i] = f;
   }
 }
 // Get a single field's override value (or undefined).
@@ -1291,16 +1418,15 @@ function setOverrideField(figId, key, val) {
   saveOverrides();
   // Re-apply so figById reflects the change immediately
   rebuildFigIndex();
+  _derived.invalidate();   // v8.23 (#9): sorted lists / stats depend on year, line, group…
 }
 // Clear all overrides for a figure (revert to AF411 source data).
 function clearOverrides(figId) {
   delete _overrides[figId];
   saveOverrides();
-  // Reload figs from cache to wipe the in-memory overridden values
-  const cached = bigGet(CACHE_KEY);
-  if (cached?.rows?.length) {
-    S.figs = cached.rows.map(f => ({...f, image: f.image || (f.slug ? `${IMG}/${f.slug}.jpg` : '')}));
-  }
+  // v8.23 (#9): applyOverrides restores the remembered catalog values. The
+  // old reload-from-cache didn't revert anything once a sync had cached
+  // the edited rows, and dropped figures added since the cache was written.
   rebuildFigIndex();
   _derived.invalidate();
 }
@@ -2490,6 +2616,17 @@ function progressRing(pct, size=48, color='var(--acc)') {
 // v4.86: restored missing `function exportCSV(filter) {` declaration. The
 // body remained as orphan code in v4.77 (never shipped) — header was lost
 // in a refactor. Matches the v4.73 production signature.
+// v8.23 (review #32): a cell starting with = + - @ (or tab/CR) is run as a
+// formula by Excel/Sheets — a figure name or note from a pack could carry
+// one. Such text cells get a leading apostrophe (numbers like -5 stay).
+// The CSV import strips that apostrophe again, so round-trips are lossless.
+function _csvCell(v) {
+  let t = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(t) && !/^[-+]?\d+(\.\d+)?$/.test(t)) t = "'" + t;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+function _csvUncell(t) { return /^'[=+\-@\t\r]/.test(t) ? t.slice(1) : t; }
+
 function exportCSV(filter) {
   // v7.90: 'Acquired' added — the main export omitted the one date field
   // collectors actually record. Import maps columns BY NAME (col('Acquired')
@@ -2508,10 +2645,11 @@ function exportCSV(filter) {
     const c = S.coll[f.id] || {};
     const base = [f.name, ln(f.line), f.group, f.wave, f.year, f.retail, f.faction, c.status || ''];
     if (isMigrated(c) && c.copies.length > 0) {
-      // One row per copy. Copy # is 1-indexed.
+      // One row per copy.
       c.copies.forEach((cp, i) => {
         const acc = Array.isArray(cp.accessories) ? cp.accessories.join('; ') : '';
-        rows.push([...base, i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.notes || '']);
+        // v8.23 (#4): Copy # is the copy id, so a gap-fill re-import patches the right copy.
+        rows.push([...base, cp.id || i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.notes || '']);
         totalRowCount++;
       });
     } else if (!isMigrated(c) && (c.condition || c.paid || c.notes || c.variants)) {
@@ -2524,7 +2662,7 @@ function exportCSV(filter) {
       totalRowCount++;
     }
   }
-  const csv = [h, ...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const csv = [h, ...rows].map(r => r.map(v => _csvCell(v || '')).join(',')).join('\n');   // v8.23 (#32)
   const suffix = filter ? '-' + filter : '';
   _downloadBlobSafe(new Blob([csv],{type:'text/csv'}), 'motu-collector' + suffix + '.csv');   // v7.50: delayed revoke
   const summary = totalRowCount === list.length
@@ -2597,14 +2735,14 @@ function exportGaps() {
       const acc = Array.isArray(cp.accessories) ? cp.accessories.join('; ') : '';
       const missing = gaps.map(g => GAP_FIELD_LABEL[g]).join(', ');
       rows.push([
-        f.id, f.name, ln(f.line), f.group || '', f.wave || '', c.status, i + 1,
+        f.id, f.name, ln(f.line), f.group || '', f.wave || '', c.status, cp.id || i + 1,   // v8.23 (#4): copy id
         cp.condition || '', cp.acquired || '', cp.paid || '', cp.location || '',
         cp.variant || '', acc, cp.notes || '', missing,
       ]);
     });
   }
   if (!rows.length) { toast('✓ No gaps — every owned figure has its data'); return; }
-  const csv = [h, ...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const csv = [h, ...rows].map(r => r.map(v => _csvCell(v || '')).join(',')).join('\n');   // v8.23 (#32)
   _downloadBlobSafe(new Blob([csv],{type:'text/csv'}), 'motu-gaps.csv');   // v7.50: delayed revoke, see helper
   toast(`✓ Exported ${rows.length} rows · ${figCount} figures need data`);
 }
@@ -2812,10 +2950,10 @@ window.buildInsuranceReport = async () => {
     }).join('');
     rowParts.push(`<div class="fig">
       <div class="fig-head">
-        ${img ? `<img src="${img}" alt="">` : ''}
+        ${img ? `<img src="${escH(img)}" alt="">` : ''}
         <div>
           <div class="fig-name">${escH(f.name)}</div>
-          <div class="fig-meta">${escH(ln(f.line))}${f.wave ? ` · Wave ${escH(f.wave)}` : ''}${f.year ? ` · ${f.year}` : ''}${c.status === 'for-sale' ? ' · FOR SALE' : ''}</div>
+          <div class="fig-meta">${escH(ln(f.line))}${f.wave ? ` · Wave ${escH(f.wave)}` : ''}${f.year ? ` · ${escH(f.year)}` : ''}${c.status === 'for-sale' ? ' · FOR SALE' : ''}</div>
           <div class="fig-val">${market != null ? `Market: $${market.toFixed(2)}${copies.length > 1 ? ` × ${copies.length} = $${(market * copies.length).toFixed(2)}` : ''}` : 'Market: not priced'}${f.retail ? ` · Retail: $${(+f.retail).toFixed(2)}` : ''}</div>
         </div>
       </div>
@@ -2951,8 +3089,11 @@ async function applyImportedBackup(backup) {
     // is idempotent so it's safe to run on either.
     Object.entries(backup.collection).forEach(([id, entry]) => {
       if (RESERVED_KEYS.has(id)) return;
+      if (typeof id !== 'string' || !id || id.length > 200) return;   // v8.23 (#36)
+      const clean = sanitizeEntry(entry);                              // v8.23 (#36)
+      if (!clean) return;
       if (!overwrite && S.coll[id]?.status) { skipped++; return; }
-      const incoming = migrateEntry(entry);
+      const incoming = migrateEntry(clean);
       if (overwrite) {
         S.coll[id] = incoming;
       } else {
@@ -3008,12 +3149,12 @@ async function applyImportedBackup(backup) {
         _overrides = {};
         for (const [figId, m] of Object.entries(backup.overrides)) {
           if (RESERVED_KEYS.has(figId)) continue;
-          _overrides[figId] = m;
+          _overrides[figId] = { fields: sanitizeFigFields(m?.fields) };   // v8.23 (#36)
         }
       } else {
         for (const [figId, m] of Object.entries(backup.overrides)) {
           if (RESERVED_KEYS.has(figId)) continue;
-          const incoming = m?.fields || {};
+          const incoming = sanitizeFigFields(m?.fields);   // v8.23 (#36)
           const existing = _overrides[figId]?.fields || {};
           _overrides[figId] = { fields: { ...existing, ...incoming } };
         }
@@ -3021,11 +3162,13 @@ async function applyImportedBackup(backup) {
       saveOverrides();
       // Re-apply against current S.figs so the view updates without a reload
       rebuildFigIndex();
+      _derived.invalidate();   // v8.23 (#9)
     }
     // v5 (v6.68): restore sold log + user-added custom figures/variants.
     let salesRestored = 0, customsRestored = 0;
     if (Array.isArray(backup.soldLog)) {
-      const clean = backup.soldLog.filter(x => x && typeof x === 'object' && Number.isFinite(+x.price));
+      const clean = backup.soldLog.filter(x => x && typeof x === 'object' && Number.isFinite(+x.price))
+        .map(x => { const o = _cleanPrims(x, { copy: v => (v && typeof v === 'object' && !Array.isArray(v)) ? _cleanPrims(v, { accessories: _strArr }) : undefined }); o.price = +x.price; _numOrDrop(o, 'paid'); return o; });   // v8.23 (#36)
       if (overwrite) {
         store.set(SOLD_LOG_KEY, clean);
         salesRestored = clean.length;
@@ -3047,8 +3190,9 @@ async function applyImportedBackup(backup) {
       const existing = store.get(CUSTOM_FIGS_KEY) || [];
       const ids = new Set(existing.map(x => x.id));
       const inFigs = new Set(S.figs.map(f => f.id));
-      for (const cf of backup.customFigs) {
-        if (!cf || typeof cf !== 'object' || !cf.id || !cf.name) continue;
+      for (const cf0 of backup.customFigs) {
+        const cf = sanitizeFigFields(cf0);   // v8.23 (#36)
+        if (!cf.id || !cf.name || typeof cf.id !== 'string') continue;
         if (RESERVED_KEYS.has(cf.id) || ids.has(cf.id)) continue;
         existing.push(cf);
         ids.add(cf.id);
@@ -3157,11 +3301,10 @@ const SETTINGS_KEYS = [
   'motu-hidden', 'motu-recent', 'motu-default-photo', 'motu-onboarded',
   'motu-celebrated', 'motu-acc-avail', 'motu-custom-figs',
   'motu-tutorial-seen',
-  // v6.88: the pricing backend URL (+ optional key) was NOT in the settings
-  // backup, so clearing browser storage wiped it permanently with no way to
-  // restore — which silently removed the market-value section from Collection
-  // Stats. Now it rides the settings export/import like every other pref.
-  'motu-pricing-backend',
+  // v8.23 (review #27): 'motu-pricing-backend' (v6.88) is OUT again. A
+  // settings file is something people pass around; importing one silently
+  // pointed the app's pricing calls at whatever server the file named, and
+  // exporting one leaked the key. Re-enter it in Pricing settings instead.
 ];
 window.exportSettings = () => {
   const settings = {};
@@ -3178,16 +3321,24 @@ window.exportSettings = () => {
 // v6.27: split into apply-from-parsed-object + file wrapper so handleImportFile
 // can route after a single read. Keeps the public window.importSettings(file)
 // API for any external caller (and the older code path that passes a File).
-function applyImportedSettings(payload) {
-  if (!payload || payload.version !== 'motu-vault-settings-v1' || !payload.settings) {
+async function applyImportedSettings(payload) {
+  if (!payload || payload.version !== 'motu-vault-settings-v1' || !payload.settings || typeof payload.settings !== 'object') {
     toast('✗ Not a settings file'); return;
   }
+  // v8.23 (review #27): say what will change and ask first — it overwrites
+  // theme, hidden lines, custom figures etc. and reloads the app.
+  const keys = SETTINGS_KEYS.filter(k => payload.settings[k] != null);
+  if (!keys.length) { toast('✗ No settings in this file'); return; }
+  const ok = await appConfirm(`Replace ${keys.length} setting${keys.length === 1 ? '' : 's'} (theme, sort, hidden lines, custom figures…) with this file's? Your collection isn't touched. The app reloads afterwards.`, { ok: 'Replace' });
+  if (!ok) { toast('Settings import cancelled'); return; }
   let restored = 0;
-  for (const k of SETTINGS_KEYS) {
-    if (payload.settings[k] != null) {
-      store.set(k, payload.settings[k]);
-      restored++;
+  for (const k of keys) {
+    let v = payload.settings[k];
+    if (k === 'motu-custom-figs') {   // v8.23 (#36): same coercion as backups
+      if (!Array.isArray(v)) continue;
+      v = v.map(sanitizeFigFields).filter(cf => typeof cf.id === 'string' && cf.id && cf.name);
     }
+    if (store.set(k, v) !== false) restored++;
   }
   toast(`✓ Restored ${restored} settings — reloading…`);
   setTimeout(() => location.reload(), 800);
@@ -3471,7 +3622,38 @@ function doImportVault(csvText, overwrite) {
     // already in the collection, inherit its current status so the row patches
     // the existing copy instead of being dropped by the `if (status)` gate.
     const rowHasFieldData = cond || paid || variant || notes || accRaw || location || acquired;
-    let status = c[iStatus]?.trim() || '';
+    // v8.23 (review #36): only known statuses ("For Sale" / "for-sale" both work).
+    let status = (c[iStatus]?.trim() || '').toLowerCase().replace(/\s+/g, '-');
+    if (status && !VALID_STATUS.has(status)) status = '';
+    // v8.23 (review #4): a row naming a copy that already exists PATCHES that
+    // copy (gap-fill CSV: fill the blanks, re-import). Copy # is the copy's
+    // id — both CSV exports now write cp.id (it was the 1-based position,
+    // which is the same number unless copies were removed). It used to be
+    // read and ignored, so every gap-fill row was skipped (status set) or
+    // appended a duplicate copy. Only BLANK fields are filled. Merge mode
+    // only — Replace rebuilds from the file.
+    const copyNum = iCopyNum >= 0 ? parseInt(c[iCopyNum], 10) : NaN;
+    const ex = S.coll[fig.id];
+    if (!overwrite && Number.isInteger(copyNum) && copyNum >= 1 && ex && rowHasFieldData) {
+      const entry = isMigrated(ex) ? { ...ex, copies: [...ex.copies] } : migrateEntry(ex);
+      const ti = (entry.copies || []).findIndex(cp => Number(cp.id) === copyNum);
+      const target = ti >= 0 ? entry.copies[ti] : null;
+      if (target) {
+        const patch = {};
+        const blank = k => target[k] == null || target[k] === '' || (Array.isArray(target[k]) && !target[k].length);
+        if (cond && blank('condition')) patch.condition = cond;
+        if (paid && blank('paid')) patch.paid = paid;
+        if (variant && blank('variant')) patch.variant = variant;
+        if (notes && blank('notes')) patch.notes = notes;
+        if (location && blank('location')) patch.location = location;
+        if (accRaw && blank('accessories')) patch.accessories = accRaw.split(/\s*;\s*/).filter(Boolean);
+        if (acquired && blank('acquired') && /^(0[1-9]|1[0-2])\/\d{4}$/.test(acquired)) patch.acquired = acquired;
+        entry.copies[ti] = { ...target, ...patch };
+        S.coll[fig.id] = entry;
+        matchedIds.add(fig.id);
+        return;
+      }
+    }
     if (!status && rowHasFieldData && S.coll[fig.id]?.status) {
       status = S.coll[fig.id].status;
     }
