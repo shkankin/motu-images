@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.111
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.112
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -29,6 +29,27 @@
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
 //
+// v6.112 — HARDENING (hostile review #6, #22, #23, #31, #37):
+//   • With APP_KEY set, a request WITHOUT the key is answered from the cache
+//     only — it can no longer trigger live eBay calls or KV writes (cycling
+//     random ids used to burn the eBay quota and the free plan's 1,000 KV
+//     writes/day). ?debug=1 needs the key too.
+//   • Without APP_KEY, live lookups (cache misses) are rate-limited per IP.
+//   • The cache key includes the line: results depend on ?line= (search terms
+//     and filters), and whoever asked first used to set the answer for
+//     everyone for 24 h. "No data" answers are cached for an hour, errors for
+//     5 minutes, so repeating a bad id no longer calls eBay every time.
+//   • Concurrent lookups share ONE eBay token request; a bulk request makes at
+//     most BULK_LIVE_MAX live lookups and returns the rest as pending.
+//   • Watch list: one small KV key per figure (trk:i:<id>) instead of one
+//     shared index the hourly run rewrote from a stale copy (figures added
+//     during a run were lost). The run's own bookkeeping rides on the
+//     trk:<id> record it already writes. The old trk:index migrates once.
+//   • Two-character products ("Skeletor and Panthor") no longer reject their
+//     own listings as bundles.
+//   • /health without the key says only ok/keyOk; error notes no longer echo
+//     internal messages.
+//
 // v6.111 — APP KEY (v8.17 audit D1/D2):
 //   The read endpoints had no authentication, so anyone who learned the worker
 //   URL could start a paid sold lookup (?sold=1), force live eBay calls
@@ -42,8 +63,8 @@
 //   same as single lookups since v6.109.
 //
 // v6.110 — WATCHED SALES (AF411-style sold history, free):
-//   Every figure the app looks up is added to a watch list (trk:index, newest
-//   150). A scheduled run (Cron Trigger, hourly) searches eBay for each
+//   Every figure the app looks up is added to a watch list (v6.112: one
+//   trk:i:<id> key per figure; was trk:index), newest 150. A scheduled run (Cron Trigger, hourly) searches eBay for each
 //   watched figure's auctions and Buy It Now listings and remembers them
 //   (trk:<id>). Once an auction's end time passes, or a Buy It Now listing
 //   drops out of the results, the run asks eBay's Trading API GetItem — the
@@ -86,6 +107,13 @@ const CACHE_TTL_SECONDS = 24 * 60 * 60;
 const MIN_SAMPLES_DEFAULT = 1;          // v6.56: keep low-sample data, flag confidence
 const DEFAULT_CHAIN = 'community,ebay-active';
 const BULK_MAX = 50;
+const BULK_LIVE_MAX = 20;               // v6.112 (#22): live provider lookups per bulk request (Free plan: 50 subrequests)
+const NEG_TTL_SECONDS = 60 * 60;        // v6.112 (#6): "no data" answers
+const ERR_TTL_SECONDS = 5 * 60;         // v6.112 (#6): provider errors
+const MISS_RATE_LIMIT = 60;             // v6.112 (#6): live lookups per IP per window, when APP_KEY is not set
+const MISS_RATE_WINDOW = 60 * 60;
+// v6.112 (#6): the answer depends on ?line=, so the line is part of the key.
+const cacheKey = (figId, line) => line ? `${figId}|${line}` : figId;
 
 // v6.103 (M-3): per-IP rate limit on cache-bypass paths (?fresh=1 / bulk fresh:true).
 // Standard (cached) lookups are NOT rate-limited — they're cheap KV reads.
@@ -107,10 +135,12 @@ export default {
 
     if (url.pathname === '/health') {
       // v6.110: watched-sales status, so setup can be checked from a browser.
-      const last = await env.PRICING_CACHE.get('trk:lastrun', { type: 'json' }).catch(() => null);
       // v6.111: appKey = the check is on; keyOk = the key sent with THIS request
       // matches (null when the check is off), so "Save & test" can tell.
       const keyOk = env.APP_KEY ? await hasAppKey(request, env) : null;
+      // v6.112 (#37): configuration is shown only to the key holder.
+      if (keyOk === false) return json({ status: 'ok', appKey: true, keyOk }, 200, cors);
+      const last = await env.PRICING_CACHE.get('trk:lastrun', { type: 'json' }).catch(() => null);
       return json({ status: 'ok', chain: getChain(env), appKey: !!env.APP_KEY, keyOk, watchedSales: {
         resolving: !!env.EBAY_AUTH_TOKEN, lastRun: last?.at || null, lastResult: last?.stats || null,
       } }, 200, cors);
@@ -129,17 +159,21 @@ export default {
       const rawMeta = (body.meta && typeof body.meta === 'object') ? body.meta : {};
       const meta = { line: cleanLine(rawMeta.line), wave: rawMeta.wave, year: rawMeta.year };
       const fresh = body.fresh === true;
+      const keyed = await hasAppKey(request, env);
+      // v6.112: live lookups are shared out — at most BULK_LIVE_MAX per request;
+      // without the key (APP_KEY set) none at all, cache only.
+      const live = { left: (env.APP_KEY && !keyed) ? 0 : BULK_LIVE_MAX };
       // v6.103 (M-3): rate-limit bulk fresh calls — each bulk-fresh fans out to
       // up to 50 live eBay API calls. Count the whole batch as one rate-limit hit.
       if (fresh) {
-        if (!(await hasAppKey(request, env))) return json({ error: 'key_required' }, 401, cors);   // v6.111
+        if (!keyed) return json({ error: 'key_required' }, 401, cors);   // v6.111
         const limited = await checkFreshRateLimit(request, env, ctx);
         if (limited) return json({ error: 'rate_limited', retryAfter: FRESH_RATE_WINDOW }, 429, cors);
       }
       const results = await Promise.all(
         // v6.105: bulk never starts paid sold runs (noStart) — it only reads
         // sold results that single-figure lookups already paid for.
-        ids.map(id => getPricing(id, env, ctx, meta, { fresh, noStart: true })
+        ids.map(id => getPricing(id, env, ctx, meta, { fresh, noStart: true, live, request, keyed })
           .then(d => addMarketDetail(id, d, env, ctx, meta, { bulk: true }))   // v6.110
           .catch(e => {
           // v6.111: log the upstream text, don't hand it to the caller.
@@ -177,12 +211,18 @@ export default {
       }
       // v6.60: ?debug=1 returns up to 8 sample rejected titles per bucket so
       // we can see exactly what the filters caught.
-      if (url.searchParams.get('debug') === '1') meta._debug = true;
+      // v6.112 (#6): only for the key holder.
+      if (url.searchParams.get('debug') === '1' && keyed) meta._debug = true;
       try {
-        const data = await getPricing(figId, env, ctx, meta, { fresh, wantSold, noStart: !wantSold });
+        // v6.112 (#6): with APP_KEY set, no key = cached answers only.
+        const live = { left: (env.APP_KEY && !keyed) ? 0 : 1 };
+        const data = await getPricing(figId, env, ctx, meta, { fresh, wantSold, noStart: !wantSold, live, request, keyed });
         // v6.110: a figure you look at gets watched for sales from now on.
         if (!meta._debug && keyed) ctx.waitUntil(trackFigure(figId, meta, env).catch(e => console.log('track add failed', String(e))));
-        return json(await addMarketDetail(figId, data, env, ctx, meta), 200, cors);
+        // v6.112: the extra asking-price lookup obeys the same rules — none
+        // without the key or after a rate-limit, and counted when APP_KEY is unset.
+        const noAsk = !!(env.APP_KEY && !keyed) || !!data?.rateLimited;
+        return json(await addMarketDetail(figId, data, env, ctx, meta, { bulk: noAsk, request: env.APP_KEY ? null : request }), 200, cors);
       } catch (e) {
         console.log('pricing error', figId, String(e?.stack || e));
         return json({ error: 'upstream' }, 502, cors);
@@ -201,7 +241,7 @@ export default {
       if (!cleaned.sealed && !cleaned.loose) return json({ error: 'no buckets' }, 400, cors);
       cleaned.updatedAt = new Date().toISOString();
       await env.COMMUNITY_PRICES.put(figId, JSON.stringify(cleaned));
-      await env.PRICING_CACHE.delete(figId);   // bust cache so next read sees fresh
+      await env.PRICING_CACHE.delete(figId);   // bust cache so next read sees fresh (v6.112: line-less key; line-keyed answers expire within 24 h)
       return json({ ok: true, figId }, 200, cors);
     }
 
@@ -231,10 +271,23 @@ function getChain(env) {
 }
 
 async function getPricing(figId, env, ctx, meta = {}, opts = {}) {
+  const ck = cacheKey(figId, meta.line);
   // 1. Cache (skipped when opts.fresh — used by the in-app Refresh button via ?fresh=1)
   if (!opts.fresh) {
-    const cached = await env.PRICING_CACHE.get(figId, { type: 'json' });
-    if (cached) return cached;
+    const cached = await env.PRICING_CACHE.get(ck, { type: 'json' });
+    if (cached) { const { neg, ...c } = cached; return c; }
+  }
+  // v6.112 (#6/#22): may this request make a live lookup?
+  if (opts.live) {
+    if (opts.live.left <= 0) {
+      const keyless = !!(env.APP_KEY && !opts.keyed);
+      return { figId, sealed: null, loose: null, asof: new Date().toISOString(), source: 'unavailable', currency: 'USD',
+        note: keyless ? 'Not in the cache yet' : 'Busy — try again shortly', ...(keyless ? {} : { pending: true }) };
+    }
+    opts.live.left--;
+    if (!env.APP_KEY && opts.request && await checkMissRateLimit(opts.request, env, ctx)) {
+      return { figId, sealed: null, loose: null, asof: new Date().toISOString(), source: 'unavailable', currency: 'USD', note: 'Too many lookups — try again later', rateLimited: true };
+    }
   }
 
   // 2. Try each provider in chain until one returns positive data
@@ -267,7 +320,7 @@ async function getPricing(figId, env, ctx, meta = {}, opts = {}) {
         // hit (defensive — debug responses aren't supposed to be cached at all).
         if (!meta._debug) {
           const { _debug, ...cacheable } = out;
-          ctx.waitUntil(env.PRICING_CACHE.put(figId, JSON.stringify(cacheable), { expirationTtl: CACHE_TTL_SECONDS }));
+          ctx.waitUntil(env.PRICING_CACHE.put(ck, JSON.stringify(cacheable), { expirationTtl: CACHE_TTL_SECONDS }));
         }
         return out;
       }
@@ -278,16 +331,24 @@ async function getPricing(figId, env, ctx, meta = {}, opts = {}) {
     }
   }
 
-  // 3. All providers exhausted — return graceful no-data shape (NOT cached)
-  return {
+  // 3. All providers exhausted — return graceful no-data shape.
+  // v6.112 (#6): cached briefly (an hour for "no data", 5 minutes for an
+  // error) so repeating the same id doesn't call eBay every time; the error
+  // text is logged, not returned (#37).
+  if (lastErr) console.log('providers failed', figId, String(lastErr?.message || lastErr));
+  const none = {
     figId, sealed: null, loose: null,
     asof: new Date().toISOString(),
     source: 'unavailable',
     currency: 'USD',
-    note: pendingNote || (lastErr ? `Pricing temporarily unavailable: ${lastErr.message}` : 'No market data found'),
+    note: pendingNote || (lastErr ? 'Pricing temporarily unavailable' : 'No market data found'),
     ...(pendingNote ? { pending: true } : {}),
     ...(soldUnavailable && opts.wantSold ? { soldUnavailable } : {}),
   };
+  if (!pendingNote && !(soldUnavailable && opts.wantSold) && !meta._debug) {
+    ctx.waitUntil(env.PRICING_CACHE.put(ck, JSON.stringify({ ...none, neg: true }), { expirationTtl: lastErr ? ERR_TTL_SECONDS : NEG_TTL_SECONDS }).catch(() => {}));
+  }
+  return none;
 }
 
 function shapeResult(figId, raw, providerName, env) {
@@ -555,7 +616,10 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   // figure" (franchise word). v6.110: the per-character regexes are built
   // once per call instead of once per title (same matches, ~100× less CPU —
   // the scheduled tracker classifies several searches per run).
-  const otherCharRes = MOTU_CHARACTERS.filter(c => c !== figName).map(c =>
+  // v6.112 (#31): every character named in the figure's OWN name is exempt —
+  // "Skeletor and Panthor" listings name Panthor, and were all rejected.
+  const ownName = ' ' + figName.replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const otherCharRes = MOTU_CHARACTERS.filter(c => c !== figName && !ownName.includes(' ' + c.replace(/[^a-z0-9]+/g, ' ') + ' ')).map(c =>
     new RegExp(SEP_CTX + c.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&') + '(?=[\\s,+&|/\\\\]|$|\\bwith\\b)', 'i'));
   const countOtherCharacters = (title) => {
     let count = 0;
@@ -646,9 +710,18 @@ function figNameTokens(figId) {
 }
 
 // ── eBay OAuth token (client-credentials, KV-cached 2h) ─────────────
+// v6.112 (#22): one token request at a time per isolate — a cold bulk
+// lookup used to send up to 50 concurrent OAuth requests.
+let _tokenMem = null, _tokenInflight = null;
 async function getEbayToken(env) {
+  if (_tokenMem && _tokenMem.expires > Date.now()) return _tokenMem.token;
+  if (_tokenInflight) return _tokenInflight;
+  _tokenInflight = _getEbayToken(env).finally(() => { _tokenInflight = null; });
+  return _tokenInflight;
+}
+async function _getEbayToken(env) {
   const cached = await env.PRICING_CACHE.get('int:ebay-token', { type: 'json' }).catch(() => null);
-  if (cached && cached.expires > Date.now()) return cached.token;
+  if (cached && cached.expires > Date.now()) { _tokenMem = cached; return cached.token; }
 
   if (!env.EBAY_APP_ID || !env.EBAY_CERT_ID) throw new Error('EBAY_APP_ID / EBAY_CERT_ID not configured');
   const creds = btoa(env.EBAY_APP_ID + ':' + env.EBAY_CERT_ID);
@@ -668,6 +741,7 @@ async function getEbayToken(env) {
   const data = await res.json();
   const token = data.access_token;
   const expires = Date.now() + (data.expires_in - 300) * 1000;   // 5-min buffer
+  _tokenMem = { token, expires };
   // Fire-and-forget write. Concurrent cold requests may double-fetch, accepted.
   env.PRICING_CACHE.put('int:ebay-token', JSON.stringify({ token, expires }), { expirationTtl: 7200 }).catch(() => {});
   return token;
@@ -908,6 +982,19 @@ async function checkFreshRateLimit(request, env, ctx) {
   }
 }
 
+// v6.112 (#6): live lookups (cache misses) per IP, used when APP_KEY is not set.
+async function checkMissRateLimit(request, env, ctx) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const key = `int:rm:${ip}`;
+  try {
+    const raw = await env.PRICING_CACHE.get(key);
+    const count = raw ? parseInt(raw, 10) : 0;
+    if (count >= MISS_RATE_LIMIT) return true;
+    ctx.waitUntil(env.PRICING_CACHE.put(key, String(count + 1), { expirationTtl: MISS_RATE_WINDOW }));
+    return false;
+  } catch { return false; }
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get('origin') || '';
   const allowList = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -963,21 +1050,58 @@ const TRADING_API   = 'https://api.ebay.com/ws/api.dll';
 
 // Add (or refresh) a figure on the watch list. One small write at most per
 // figure per day, so browsing the app doesn't eat the KV write allowance.
+// v6.112 (review #23): one KV key per watched figure, 'trk:i:<id>', holding
+// {line, seen} as metadata. The shared 'trk:index' it replaces was rewritten
+// by the hourly run from the copy it read at its start, so figures added
+// during a run (and concurrent adds) were lost. This function only ever
+// writes its own figure's key; the run keeps snap/due as metadata on the
+// 'trk:<id>' record it writes anyway, so neither overwrites the other.
 async function trackFigure(figId, meta, env) {
   if (!env.EBAY_APP_ID || !env.EBAY_CERT_ID) return;
   const kv = env.PRICING_CACHE;
-  const idx = (await kv.get('trk:index', { type: 'json' })) || [];
   const now = Date.now();
-  const e = idx.find(x => x.id === figId);
-  if (e) {
-    if (now - (e.seen || 0) < 86400000 && (!meta.line || e.line === meta.line)) return;
-    e.seen = now;
-    if (meta.line) e.line = meta.line;
-  } else {
-    idx.push({ id: figId, line: meta.line || null, seen: now, snap: 0, due: 0 });
+  const cur = await kv.getWithMetadata('trk:i:' + figId).catch(() => null);
+  const m = cur && cur.metadata;
+  if (m && now - (m.seen || 0) < 86400000 && (!meta.line || m.line === meta.line)) return;
+  await kv.put('trk:i:' + figId, '1', { metadata: { line: meta.line || (m && m.line) || null, seen: now } });
+}
+
+async function _listAll(kv, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await kv.list({ prefix, cursor });
+    out.push(...page.keys);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+// The watch list as the run sees it: [{id, line, seen, snap, due}], newest first.
+// Migrates a pre-v6.112 'trk:index' once.
+async function loadWatchList(kv) {
+  const legacy = await kv.get('trk:index', { type: 'json' }).catch(() => null);
+  if (Array.isArray(legacy)) {
+    for (const e of legacy) {
+      if (!e || typeof e.id !== 'string') continue;
+      await kv.put('trk:i:' + e.id, '1', { metadata: { line: e.line || null, seen: e.seen || 0, snap0: e.snap || 0, due0: e.due || 0 } });
+    }
+    await kv.delete('trk:index');
   }
-  idx.sort((a, b) => (b.seen || 0) - (a.seen || 0));
-  await kv.put('trk:index', JSON.stringify(idx.slice(0, TRACK_MAX_FIGS)));
+  const idxKeys = await _listAll(kv, 'trk:i:');
+  const recMeta = new Map();
+  for (const k of await _listAll(kv, 'trk:')) if (!k.name.startsWith('trk:i:') && k.metadata) recMeta.set(k.name.slice(4), k.metadata);
+  let list = idxKeys.map(k => {
+    const id = k.name.slice(6), m = k.metadata || {}, r = recMeta.get(id) || {};
+    return { id, line: m.line || null, seen: m.seen || 0, snap: r.snap ?? m.snap0 ?? 0, due: r.due ?? m.due0 ?? 0 };
+  }).sort((a, b) => (b.seen || 0) - (a.seen || 0));
+  // Keep the most recently looked-up figures; forget the rest.
+  for (const e of list.slice(TRACK_MAX_FIGS)) await kv.delete('trk:i:' + e.id);
+  return list.slice(0, TRACK_MAX_FIGS);
+}
+// Write a figure's record together with the run's bookkeeping for it.
+function putTrack(kv, e, rec) {
+  return kv.put('trk:' + e.id, JSON.stringify(rec), { metadata: { snap: e.snap || 0, due: e.due || 0 } });
 }
 
 async function loadTrack(kv, figId) {
@@ -998,7 +1122,7 @@ function nextDue(rec) {
 // The scheduled run. nowMs is injectable for tests.
 async function runTracker(env, nowMs = Date.now()) {
   const kv = env.PRICING_CACHE;
-  const idx = (await kv.get('trk:index', { type: 'json' })) || [];
+  const idx = await loadWatchList(kv);   // v6.112 (#23)
   const stats = { figures: idx.length, refreshed: 0, checked: 0, sold: 0, errors: 0 };
   if (idx.length) {
     const canResolve = !!env.EBAY_AUTH_TOKEN;
@@ -1011,8 +1135,10 @@ async function runTracker(env, nowMs = Date.now()) {
       const res = await resolveFigure(rec, env, nowMs, canResolve ? budget : 0, stats);
       budget -= res.used;
       if (res.authBroken) authBroken = true;
-      e.due = nextDue(rec);
-      if (res.changed) await kv.put('trk:' + e.id, JSON.stringify(rec));
+      const due = nextDue(rec);
+      const dueChanged = due !== e.due;
+      e.due = due;
+      if (res.changed || dueChanged) await putTrack(kv, e, rec);   // v6.112: bookkeeping rides on the record
     }
     // B. Re-search the figures that haven't been looked at for longest.
     const stale = idx.filter(x => nowMs - (x.snap || 0) > TRACK_REFRESH_AGE_MS)
@@ -1022,16 +1148,18 @@ async function runTracker(env, nowMs = Date.now()) {
         const rec = await loadTrack(kv, e.id);
         await snapshotFigure(rec, e, env);
         e.due = nextDue(rec);
-        await kv.put('trk:' + e.id, JSON.stringify(rec));
+        e.snap = nowMs;
+        await putTrack(kv, e, rec);
         stats.refreshed++;
       } catch (err) {
         stats.errors++;
         console.log('watched-sales search failed', e.id, String(err?.message || err));
+        // a failing figure waits its turn instead of blocking the queue
+        e.snap = nowMs;
+        try { await putTrack(kv, e, await loadTrack(kv, e.id)); } catch {}
       }
-      e.snap = nowMs;   // a failing figure waits its turn instead of blocking the queue
     }
     if (authBroken) stats.authError = true;
-    await kv.put('trk:index', JSON.stringify(idx));
   }
   await kv.put('trk:lastrun', JSON.stringify({ at: new Date(nowMs).toISOString(), stats }));
   return stats;
@@ -1216,7 +1344,7 @@ async function addMarketDetail(figId, out, env, ctx, meta = {}, opts = {}) {
       if (out.sealed || out.loose) res.asking = { sealed: out.sealed, loose: out.loose, asof: out.asof };
     } else {
       let ask = await env.PRICING_CACHE.get('ask:' + figId, { type: 'json' });
-      if (!ask && !opts.bulk && env.EBAY_APP_ID && !meta._debug) {
+      if (!ask && !opts.bulk && env.EBAY_APP_ID && !meta._debug && !(opts.request && await checkMissRateLimit(opts.request, env, ctx))) {
         const raw = await ebayActiveProvider(figId, env, meta);
         const shaped = shapeResult(figId, raw, 'ebay-active', env);
         ask = { sealed: shaped.sealed, loose: shaped.loose, asof: shaped.asof };

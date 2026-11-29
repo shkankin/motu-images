@@ -17,8 +17,8 @@ positive lookup for 24h, so most days it barely works at all.
 | Route | Purpose |
 | --- | --- |
 | `GET /pricing/<figId>` | Price data for one figure, in the shape the app expects |
-| `POST /pricing/bulk` | Batch lookup, 1–50 figure ids (used by "Fetch prices") |
-| `GET /health` | Status + which provider chain is active |
+| `POST /pricing/bulk` | Batch lookup, 1–50 figure ids; at most 20 live lookups per request, the rest come back `pending` |
+| `GET /health` | Status; the provider chain and watched-sales stats only with the app key |
 | `POST /admin/community/<figId>` | Write a curated price (requires `ADMIN_TOKEN`) |
 
 Prices come from a **provider chain** (`PROVIDER_CHAIN` env var), tried in
@@ -85,9 +85,10 @@ add the secret `APIFY_TOKEN` (your Apify API token) and set
   address can start a paid sold lookup, force live eBay calls or add figures
   to the watch list. Add the secret `APP_KEY` (any long random string), then
   enter the same value in the app under Menu → Pricing Backend → API key.
-  Sold lookups, refreshes and watch-list adds then need that key; ordinary
-  cached lookups do not. Open `<your worker>/health` — `"appKey": true`
-  means the check is on. Leave `APP_KEY` unset and nothing changes.
+  Sold lookups, refreshes, watch-list adds and any live eBay lookup then need
+  that key; a request without it gets only answers that are already cached.
+  Open `<your worker>/health` — `"appKey": true` means the check is on. With
+  `APP_KEY` unset, live lookups are limited per visitor (60 an hour).
 
 - **Caching:** positive results cache in KV for 24h; the app caches
   on-device for 24h (usable for 7 days). Negative results are never
