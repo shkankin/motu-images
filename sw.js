@@ -3,6 +3,26 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.22 changelog:
+//   • CACHE bumped to v8.22. Data-loss blockers from the hostile review (numbers are its findings).
+//   • #59 desktop.html v1.14: opening a shared want-list link and closing the tab no longer writes
+//     an empty collection over the real one. The page writes only after a clean load, a failed
+//     read makes it read-only, each change patches just its own entry onto what is stored now (the
+//     app's changes in another tab survive), and the journal is written only after a change.
+//   • #75 Tour: its demo edits (an owned copy, the status-dot cycle) are never saved. Saving is
+//     suspended for the tour; killing the app mid-tour leaves the collection as it was.
+//   • #3 IndexedDB that won't open (on a phone that has used it) is a failed read, not "empty":
+//     the read-failed banner shows and nothing is saved over the real collection.
+//   • #18 A confirmed write now clears the rescue marker (bigFlush never did), with per-write
+//     sequence numbers so an older failed write can't outrank a newer saved one.
+//   • #62 One status change for the detail pills, the list dot and batch select
+//     (data.js applyStatusChange): the dot now logs history, stamps the acquired date and drops
+//     empty copies on clear. Batch status changes (incl. Clear) get Undo.
+//   • #5 Background renders (sync, online/offline) wait until focus leaves a text field.
+//   • #19 One debounce registry (data.js debounceSave); closing the app flushes all of it —
+//     Wishlist/Ordered notes and history events typed just before closing were lost.
+//   • #77 The boot-failure rescue file copies an allow-list of keys: no GitHub tokens, no pricing
+//     backend.
 // v8.21 changelog:
 //   • CACHE bumped to v8.21.
 //   • Origins ↔ vintage links: an Origins figure's screen shows its "Vintage original"; a vintage
@@ -2336,7 +2356,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.21';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.22';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -9,6 +9,14 @@
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
+     desktop.html  v1.14
+       • v1.14 (app v8.22, review #59): no data loss from this page.
+         Writes only after a clean load; a failed read makes the page
+         read-only; each change patches only its own entry onto what is
+         stored right now; the journal is written only after a change;
+         the shared want-list view never writes or clears anything.
+-->
+<!-- ════════════════════════════════════════════════════════════════
      desktop.html  v1.13
        • v1.13: the v1.12 mobile→app handoff is REVERTED — after real use
          the user's verdict was clear: this page's shared view (big cards,
@@ -315,7 +323,7 @@
 <body>
 <div class="wrap" id="normalView">
   <header>
-    <div class="brand"><b>MOTU</b> COLLECTOR <small>DESKTOP · v1.13</small></div>
+    <div class="brand"><b>MOTU</b> COLLECTOR <small>DESKTOP · v1.14</small></div>
     <a href="motu-vault.html?m=1" style="font-size:12px;color:var(--acc);text-decoration:none;margin-left:12px" title="Open the full app in this browser (remembered for next time)">Use the full app →</a>
     <div class="summary" id="summary"></div>
   </header>
@@ -357,7 +365,7 @@
 <div class="shared-wrap" id="sharedView" style="display:none"></div>
 
 <script type="module">
-import { hydrate, bigGet, bigSet, bigFlush, idbAvailable } from './js/idb-store.js';
+import { hydrate, bigGet, bigSet, bigFlush, idbAvailable, readFailed, readFresh } from './js/idb-store.js';
 import { SUBLINES } from './js/state.js';
 
 // ── Constants (mirror state.js) ──────────────────────────────────────
@@ -401,9 +409,22 @@ let sort = { key:'name', dir:1 };
 const $ = id => document.getElementById(id);
 
 // ── Persistence (same store + journal semantics as the app) ──────────
+// v1.14 (app v8.22, review #59): this page used to save the WHOLE collection
+// it loaded at open, and flushed it plus a journal on every pagehide — even
+// from the shared want-list view, where it had never loaded anything, so
+// opening a share link and closing the tab wrote {} over the collection.
+// Now: nothing is written unless the collection loaded cleanly here (_loaded),
+// a failed read makes the page read-only, each change patches only its own
+// entry onto what is in storage right now (so the app's changes in another
+// tab survive), and the journal is written only after a load AND a change.
+let _loaded = false, _readOnly = false, _touched = false;
+let _saveChain = Promise.resolve();
+const _pendingOps = new Map();   // id → entry snapshot (null = delete) not yet handed to bigSet
+const _clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
 async function loadCollection(){
   // migrate:true on the collection mirrors what the mobile app does at boot.
   await hydrate([COLL_KEY], { migrate:true });
+  if (readFailed(COLL_KEY)) { _readOnly = true; return bigGet(COLL_KEY) || {}; }
   let c = bigGet(COLL_KEY) || {};
   // Honor a crash journal exactly like app.js boot: a non-empty journal still
   // present means the app was killed before its IDB write committed.
@@ -412,25 +433,55 @@ async function loadCollection(){
     if (j && typeof j === 'object' && Object.keys(j).length){ c = j; bigSet(COLL_KEY, c); }
   } catch {}
   try { localStorage.removeItem(JOURNAL_KEY); } catch {}   // reconciled
+  _loaded = true;
   return c;
 }
-function saveCollection(){
-  bigSet(COLL_KEY, coll);                                   // → IndexedDB mirror (what the app reads)
-  try { localStorage.removeItem(JOURNAL_KEY); } catch {}    // we're the latest writer; void stale journal
+// Shared view: look, never touch. No journal consumption, no writes.
+async function peekCollection(){
+  await hydrate([COLL_KEY], { migrate:false });
+  let c = bigGet(COLL_KEY) || {};
+  try {
+    const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null');
+    if (j && typeof j === 'object' && Object.keys(j).length) c = j;
+  } catch {}
+  return c;
+}
+function setReadOnly(){
+  _readOnly = true;
+  $('store').innerHTML = '<b style="color:var(--sale)">Couldn’t read your saved collection — changes on this page are turned off so nothing is overwritten. Reload to try again.</b>';
+}
+function saveEntry(id){
+  if (!_loaded || _readOnly) return;
+  _touched = true;
+  _pendingOps.set(id, _clone(coll[id]));
+  _saveChain = _saveChain.then(async () => {
+    if (!_pendingOps.has(id)) return;              // already folded into an earlier write
+    const r = await readFresh(COLL_KEY);
+    if (!r.ok) { setReadOnly(); return; }
+    const fresh = (r.val && typeof r.val === 'object') ? { ...r.val } : {};
+    for (const [k, snap] of _pendingOps) { if (snap) fresh[k] = snap; else delete fresh[k]; }
+    _pendingOps.clear();
+    bigSet(COLL_KEY, fresh);                                  // → IndexedDB (what the app reads)
+    try { localStorage.removeItem(JOURNAL_KEY); } catch {}    // we're the latest writer; void stale journal
+  }).catch(() => {});
 }
 // Crash-safety on close, consistent with the app's flushSaveColl/visibilitychange.
 window.addEventListener('pagehide', () => {
-  bigFlush(COLL_KEY, coll);
-  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(coll)); } catch {}
+  if (!_loaded || _readOnly || !_touched) return;
+  const out = { ...(bigGet(COLL_KEY) || {}) };
+  for (const [k, snap] of _pendingOps) { if (snap) out[k] = snap; else delete out[k]; }
+  bigFlush(COLL_KEY, out);
+  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(out)); } catch {}
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { try { localStorage.removeItem(JOURNAL_KEY); } catch {} }
+  if (document.visibilityState === 'visible' && _loaded && !_readOnly) { try { localStorage.removeItem(JOURNAL_KEY); } catch {} }
 });
 
 // ── Status mutation (faithful to data.js setStatus, minus the toggle —
 //    the checkbox/select express explicit intent, so null clears) ──────
 const todayMMYYYY = () => { const d=new Date(); return String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); };
 function applyStatus(id, status){            // status ∈ STATUSES or null
+  if (!_loaded || _readOnly){ updateRow(id); return; }   // v1.14: read-only — put the control back
   const was = coll[id] ? coll[id].status : undefined;
   const rec = coll[id] ? {...coll[id]} : {};
   if (!Array.isArray(rec.copies)) rec.copies = rec.copies || [];
@@ -450,7 +501,7 @@ function applyStatus(id, status){            // status ∈ STATUSES or null
     }
     coll[id] = rec;
   }
-  saveCollection();
+  saveEntry(id);
   updateRow(id);
   renderSummary();
 }
@@ -758,7 +809,7 @@ async function initSharedView(ids){
   // in-app want-list view gave. Harmless and empty for a first-time
   // visitor with no local data at all.
   let localColl = {};
-  try { localColl = await loadCollection(); } catch {}
+  try { localColl = await peekCollection(); } catch {}   // v1.14: read-only
   const isOwned = f => { const s = localColl[f.id] && localColl[f.id].status; return s === 'owned' || s === 'for-sale'; };
 
   // v1.12: click a card thumbnail for a full-size view (user request).
@@ -853,7 +904,8 @@ async function initSharedView(ids){
   if (sharedIds && sharedIds.length) { await initSharedView(sharedIds); return; }
 
   coll = await loadCollection();
-  $('store').innerHTML = idbAvailable()
+  if (_readOnly) setReadOnly();
+  else $('store').innerHTML = idbAvailable()
     ? '<b>Storage:</b> IndexedDB (shared with the app)'
     : '<b>Storage:</b> localStorage fallback';
   let figs;

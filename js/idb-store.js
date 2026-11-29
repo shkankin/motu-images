@@ -35,22 +35,32 @@ const DB_VERSION = 1;
 
 // ── Low-level IndexedDB open (memoized) ──────────────────────────────
 let _dbPromise = null;
+// v8.22 (review #3): an open that FAILS is not the same as a browser with no
+// IndexedDB. Both used to resolve null, so a one-off open error on a phone
+// whose collection lives in IndexedDB fell back to localStorage, found
+// nothing there, and the app started with an empty collection it was free to
+// save. _openFailed records the failure; hydrate() then treats every key as
+// a failed read once this origin is known to keep its data in IndexedDB
+// (IDB_OK_KEY, set after the first successful open).
+let _openFailed = false;
+const IDB_OK_KEY = 'motu-idb-ok';
 function _openDB() {
   if (_dbPromise) return _dbPromise;
   _dbPromise = new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') { resolve(null); return; }
+    const fail = () => { _openFailed = true; resolve(null); };
     let req;
     try { req = indexedDB.open(DB_NAME, DB_VERSION); }
-    catch { resolve(null); return; }
+    catch { fail(); return; }
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(null);
+    req.onerror = fail;
     // Another tab holding an older DB version open blocks the upgrade; rather
-    // than hang, fall back to localStorage for this session.
-    req.onblocked = () => resolve(null);
+    // than hang, give up on IndexedDB for this session (as a failure).
+    req.onblocked = fail;
   });
   return _dbPromise;
 }
@@ -133,20 +143,39 @@ function _rescueMark(key) {
   m[key] = Date.now();
   _lsSet(RESCUE_KEY, m);
 }
+// v8.22 (review #18): write sequence numbers. bigFlush used to mark a rescue
+// copy on failure but never clear it on success, so one failed flush left a
+// stale copy marked "newer" for good, and the next launch loaded it over the
+// real data. Writes can also finish out of order. Every write now takes a
+// number; a confirmed write clears the marker unless a LATER write failed,
+// and a failure is ignored once a later write has been confirmed.
+let _seq = 0;
+const _okSeq = new Map();       // key → highest confirmed write
+const _failSeq = new Map();     // key → highest failed write this session
+function _writeDone(key, val, s, ok, notify) {
+  if (ok) {
+    if (s > (_okSeq.get(key) || 0)) _okSeq.set(key, s);
+    if (s >= (_failSeq.get(key) || 0)) _rescueClear(key);
+    return;
+  }
+  if (s < (_okSeq.get(key) || 0)) return;          // a newer value already landed
+  if (s > (_failSeq.get(key) || 0)) _failSeq.set(key, s);
+  const saved = _lsSet(key, val);
+  if (saved) _rescueMark(key);
+  if (notify) _notifyFail(saved);
+}
+function _write(key, val, notify) {
+  const s = ++_seq;
+  _openDB().then(db => db ? _idbSet(db, key, val) : false)
+           .then(ok => _writeDone(key, val, s, ok, notify))
+           .catch(() => _writeDone(key, val, s, false, notify));
+}
 function _rescueClear(key) {
   const m = _rescueMap();
   if (!m[key]) return;
   delete m[key];
   if (Object.keys(m).length) _lsSet(RESCUE_KEY, m); else _lsRemove(RESCUE_KEY);
   _lsRemove(key);
-}
-// One place for "the IndexedDB write failed": keep the value in localStorage,
-// mark it as the newer copy, and tell the app. `saved` is false when even the
-// localStorage copy could not be written (both stores full).
-function _rescueWrite(key, val) {
-  const saved = _lsSet(key, val);
-  if (saved) _rescueMark(key);
-  _notifyFail(saved);
 }
 
 // ── Synchronous in-memory mirror ─────────────────────────────────────
@@ -171,8 +200,19 @@ export async function hydrate(keys, opts = {}) {
   const migrate = opts.migrate !== false;
   const db = await _openDB();
   _useIdb = !!db;
+  if (db) _lsSet(IDB_OK_KEY, 1);
+  // v8.22 (review #3): IndexedDB exists but would not open, and this origin
+  // has used it before, so the real values are in there. Every key counts as
+  // a failed read (the app refuses to save the collection over it), and a
+  // localStorage copy is used only as a read-only stand-in.
+  const openFailedHere = !db && _openFailed && !!_lsGet(IDB_OK_KEY);
 
   for (const key of keys) {
+    if (openFailedHere) {
+      _readFailed.add(key);
+      _mem.set(key, _lsGet(key));
+      continue;
+    }
     if (_useIdb) {
       let got = await _idbGet(db, key);
       if (got === READ_ERR) got = await _idbGet(db, key);     // v8.14: one retry for a transient error
@@ -223,19 +263,8 @@ export function bigGet(key) {
  *  (or localStorage when IDB is unavailable). Returns immediately. */
 export function bigSet(key, val) {
   _mem.set(key, val);
-  if (_useIdb) {
-    _openDB().then(db => db ? _idbSet(db, key, val) : false)
-             .then(ok => {
-               // v8.19: a write that lands makes any earlier rescue copy stale.
-               // Only when the mirror still holds THIS value — a newer bigSet
-               // may be in flight and may yet fail.
-               if (ok) { if (_mem.get(key) === val) _rescueClear(key); }
-               else _rescueWrite(key, val);
-             })
-             .catch(() => _rescueWrite(key, val));
-  } else {
-    _lsSet(key, val);
-  }
+  if (_useIdb) _write(key, val, true);   // v8.22: sequenced, see _writeDone
+  else if (!_readFailed.has(key)) _lsSet(key, val);   // v8.22: never over an unreadable store
   return true;
 }
 
@@ -253,19 +282,29 @@ export function bigRemove(key) {
  *  every change (the mirror/IDB are already near-current). Returns nothing. */
 export function bigFlush(key, val) {
   _mem.set(key, val);
-  if (_useIdb) {
-    // v8.19: same rescue path as bigSet. The tab is being hidden, so the app
-    // is not told (no banner to show) — the copy is simply there next launch.
-    _openDB().then(db => db ? _idbSet(db, key, val) : false)
-             .then(ok => { if (!ok && _lsSet(key, val)) _rescueMark(key); })
-             .catch(() => { if (_lsSet(key, val)) _rescueMark(key); });
-  }
-  else { _lsSet(key, val); }
+  // v8.19: same rescue path as bigSet. The tab is being hidden, so the app is
+  // not told (no banner to show) — the copy is simply there next launch.
+  // v8.22: a confirmed flush now clears the marker too (review #18).
+  if (_useIdb) _write(key, val, false);
+  else if (!_readFailed.has(key)) _lsSet(key, val);
 }
 
 export function idbAvailable() { return _useIdb; }
 /** v8.14: true when hydrate could not READ this key (not merely absent). */
 export function readFailed(key) { return _readFailed.has(key); }
+/** v8.22: read a key straight from storage, skipping the mirror, so a page
+ *  can patch one entry onto what another tab (the app) last saved.
+ *  Resolves {ok:true, val} (val null when absent) or {ok:false} on a failed read. */
+export async function readFresh(key) {
+  if (_readFailed.has(key)) return { ok: false };
+  const db = await _openDB();
+  if (!db) return { ok: true, val: _lsGet(key) };
+  const got = await _idbGet(db, key);
+  if (got === READ_ERR) return { ok: false };
+  return { ok: true, val: got === undefined ? null : got };
+}
+/** v8.22: true when IndexedDB exists but would not open this session. */
+export function openFailed() { return _openFailed; }
 export function isHydrated() { return _hydrated; }
 /** Subscribe to "an IndexedDB write failed and we fell back to localStorage".
  *  The listener gets one argument: true when the fallback copy was saved,

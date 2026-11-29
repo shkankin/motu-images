@@ -39,7 +39,7 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import { S, store, STATUS_LABEL } from './state.js';
-import { getLoadout } from './data.js';
+import { getLoadout, suspendCollSaves } from './data.js';
 
 // ── Configuration ────────────────────────────────────────────────────
 
@@ -311,6 +311,10 @@ function selectorString(key) {
 function startTutorial() {
   if (tour.active) return;
   tour.active = true;
+  // v8.22 (review #75): the demo edits below stay in memory. Nothing the
+  // tour does to the collection is saved; endTutorial restores the
+  // snapshots and only then turns saving back on.
+  suspendCollSaves(true);
   tour.stepIdx = 0;
   tour.triggerEl = document.activeElement && document.activeElement !== document.body
     ? document.activeElement : null;
@@ -342,6 +346,7 @@ function endTutorial(reason /* 'completed' | 'skipped' | 'failed' */) {
 
   runStepCleanup();
   runGlobalCleanup();
+  suspendCollSaves(false);   // v8.22: demo state is gone from S.coll now
 
   document.getElementById('tutorialOverlay')?.remove();
   document.getElementById('tutorialTooltip')?.remove();

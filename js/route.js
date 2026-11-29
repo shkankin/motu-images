@@ -48,6 +48,16 @@
 // Classic script, ES5, CSP-safe: listeners only, no inline handlers.
 (function () {
   var shown = false;
+  // v8.22: collection data and harmless preferences only. Never tokens
+  // (motu-*-gh-token), the pricing backend, or caches.
+  var RESCUE_KEYS = [
+    'motu-c2', 'motu-overrides', 'motu-sold-log', 'motu-custom-figs', 'motu-photo-copy',
+    'motu-photo-labels', 'motu-events', 'motu-wl-history', 'motu-line-packs', 'motu-backup-meta',
+    'motu-value-history', 'motu-fig-added', 'motu-new-figs', 'motu-shared-found', 'motu-kids-core',
+    'motu-giants', 'motu-acc-avail', 'motu-recent', 'motu-default-photo', 'motu-hidden',
+    'motu-theme', 'motu-sort', 'motu-view', 'motu-lines-view', 'motu-line-order',
+    'motu-subline-order', 'motu-onboarded', 'motu-celebrated', 'motu-tutorial-seen'
+  ];
 
   function lsGet(k) {
     try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
@@ -80,11 +90,13 @@
     btn.disabled = true;
     btn.textContent = 'Saving…';
     idbGetAll(['motu-c2', 'motu-line-packs']).then(function (idb) {
+      // v8.22 (review #77): an ALLOW-list. The old "every motu-* key except
+      // photos" rule swept in the deploy/editor GitHub tokens and the pricing
+      // backend URL + key, so a rescue file shared for help leaked them.
       var raw = {};
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (!k || k.indexOf('motu-') !== 0 || k.indexOf('motu-photo-') === 0) continue;
-        raw[k] = lsGet(k);
+      for (var i = 0; i < RESCUE_KEYS.length; i++) {
+        var v = lsGet(RESCUE_KEYS[i]);
+        if (v !== null) raw[RESCUE_KEYS[i]] = v;
       }
       var journal = lsGet('motu-c2-journal');
       var coll = (journal && typeof journal === 'object' && Object.keys(journal).length) ? journal

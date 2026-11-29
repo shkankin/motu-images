@@ -27,7 +27,7 @@ import {
   rebuildFigIndex, applyOverrides, fetchFigs,
   clearOverrides, _derived, getSortedFigs,
   isMigrated, migrateEntry, migrateOrderedToOwned, autofillCopyAccessories,
-  recordSale, getSoldLog, nextCopyId,
+  recordSale, getSoldLog, nextCopyId, applyStatusChange, saveRecent,
 } from './data.js';
 import { render, toast, haptic, appConfirm, appPromptText, patchFigRow, toastUndo, triggerPulse, renderContent, renderSelectActionbar } from './render.js';
 import { checkCompletion } from './eggs.js';
@@ -1481,54 +1481,18 @@ window.selectAllVisible = () => {
 window.batchSetStatus = status => {
   const ids = Array.from(S.selected);
   if (!ids.length) return;
-  // v6.39: helper. Matches setStatus version.
-  function _todayMMYYYY() {
-    const d = new Date();
-    return String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  }
-  const stamp = _todayMMYYYY();
-  let changed = 0;
-  ids.forEach(id => {
-    const cur = S.coll[id];
-    const wasStatus = cur?.status;
-    let next = cur ? (isMigrated(cur) ? {...cur, copies: [...cur.copies]} : migrateEntry(cur)) : { copies: [] };
-    if (status === '') {
-      delete next.status;
-      // Drop the entry entirely only if no remaining ownership signal
-      if (!next.status && (!next.copies || next.copies.length === 0)) {
-        delete S.coll[id];
-      } else {
-        S.coll[id] = next;
-      }
-    } else {
-      next.status = status;
-      // Owned/for-sale always need at least one copy slot
-      if ((status === 'owned' || status === 'for-sale') && (!next.copies || next.copies.length === 0)) {
-        next.copies = [{ id: 1 }];
-      }
-      // v6.39: auto-stamp acquired on copy[0] when first becoming owned.
-      // Skips entries that already have a date (e.g. transitioning from
-      // ordered → owned where the date may have been set during ordering).
-      if (status === 'owned' && wasStatus !== 'owned' && next.copies && next.copies[0] && !next.copies[0].acquired) {
-        next.copies[0] = { ...next.copies[0], acquired: stamp };
-      }
-      S.coll[id] = next;
-      // v4.87: same ordered→owned migration setStatus/cycleStatus do.
-      if (wasStatus === 'ordered' && status === 'owned') migrateOrderedToOwned(id);
-    }
-    // v6.31: log event for stat history. Same logic as setStatus —
-    // captures the transition for the monthly-activity chart.
-    if (wasStatus !== (S.coll[id]?.status)) {
-      try { window.logStatusEvent?.(id, wasStatus, S.coll[id]?.status); } catch {}
-    }
-    changed++;
-    S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
-  });
+  // v8.22 (review #62): same status change as a single tap (applyStatusChange
+  // in data.js), and one Undo for the whole batch — a batch Clear deletes
+  // every Wishlist/Ordered entry it touches, with no way back before.
+  const _snap = {};
+  ids.forEach(id => { _snap[id] = S.coll[id] ? JSON.parse(JSON.stringify(S.coll[id])) : null; });
+  ids.forEach(id => applyStatusChange(id, status || ''));
+  const changed = ids.length;
   saveColl();
-  store.set('motu-recent', S._recentChanges);
+  saveRecent();
   haptic && haptic(25);
   const label = status ? STATUS_LABEL[status] : 'Cleared';
-  toast(`✓ ${changed} figures → ${label}`);
+  window.toastAction(`✓ ${changed} figures → ${label}`, 'Undo', () => _batchUndo(_snap));
   render();
 };
 
@@ -1764,30 +1728,15 @@ window.cycleStatus = (e, id) => {
   e.stopPropagation();
   const prevColl = _clone(S.coll[id] || {});
   const cur = S.coll[id]?.status || '';
-  let next;
-  // v6.01: removed ordered→owned shortcut so all 4 statuses cycle (owned
-  // → wishlist → ordered → for-sale → cleared). User report: 'cycle only
-  // hits wishlist+ordered'. The migration of orderedFrom→ownedPaid still runs
-  // on the detail-screen Owned button (setStatus path).
+  // v6.01: all 4 statuses cycle (owned → wishlist → ordered → for-sale →
+  // cleared). v8.22 (review #62): the change itself is applyStatusChange —
+  // the same one the detail pills use (copies, order details, acquired
+  // date, history event, bare-copy cleanup on clear).
   const idx = STATUS_CYCLE.indexOf(cur);
-  next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
-  if (next) {
-    if (!S.coll[id]) S.coll[id] = {};
-    S.coll[id].status = next;
-    // v4.87: same ordered→owned migration setStatus() does. Previously the
-    // quick-tap dot silently dropped orderedFrom/orderedPaid on transition.
-    if (cur === 'ordered' && next === 'owned') migrateOrderedToOwned(id);
-    // v4.90 parity: auto-create copies[0] for owned/for-sale (matches setStatus).
-    if ((next === 'owned' || next === 'for-sale') &&
-        (!S.coll[id].copies || S.coll[id].copies.length === 0)) {
-      S.coll[id].copies = [{ id: 1 }];
-    }
-  } else {
-    if (S.coll[id]) { delete S.coll[id].status; if (!Object.keys(S.coll[id]).length) delete S.coll[id]; }
-  }
+  const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+  applyStatusChange(id, next);
   saveColl(); haptic();
-  S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
-  store.set('motu-recent', S._recentChanges);
+  saveRecent();
   const fig = figById(id);
   const name = fig ? fig.name : id;
   const newStatus = S.coll[id]?.status;

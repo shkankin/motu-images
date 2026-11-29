@@ -36,7 +36,7 @@ import {
   loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap,
   getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap,
 } from './photos.js';
-import { render, toast, haptic, appConfirm, patchFigRow, patchDetailStatus, triggerPulse, toastUndo } from './render.js';
+import { render, renderBackground, toast, haptic, appConfirm, patchFigRow, patchDetailStatus, triggerPulse, toastUndo } from './render.js';
 import { checkCompletion } from './eggs.js';
 
 // v6.40: merge custom subline arrays into SUBLINES without clobbering existing
@@ -720,7 +720,7 @@ let _fetchInFlight = null;
 async function fetchFigs(manual = false, firstLoad = false) {
   if (_fetchInFlight) return _fetchInFlight;
   _fetchInFlight = (async () => {
-    S.syncStatus = 'syncing'; render();
+    S.syncStatus = 'syncing'; renderBackground();   // v8.22: not under a focused field
     S.fetchError = false;
     // v6.30: bound the catalog fetch with an AbortController. Without this,
     // a slow/stalled connection (2G, captive portal, throttled mobile) leaves
@@ -874,8 +874,8 @@ async function fetchFigs(manual = false, firstLoad = false) {
       if (firstLoad) { S.loaded = true; }
       const newCount = S.newFigIds.size;
       if (manual || newCount) toast(`✓ Synced ${S.figs.length} figures${newCount ? ` · ${newCount} new` : ''}`);
-      render();
-      setTimeout(() => { S.syncStatus = 'idle'; render(); }, 3000);
+      renderBackground();   // v8.22
+      setTimeout(() => { S.syncStatus = 'idle'; renderBackground(); }, 3000);
     } catch(e) {
       clearTimeout(timeoutId);
       console.error('Fetch failed:', e);
@@ -913,7 +913,7 @@ async function fetchFigs(manual = false, firstLoad = false) {
       // retry actually succeeds, since the underlying problem (stale data)
       // persists too. _retryFetchOnReconnect() below clears it on success.
       if (firstLoad) { S.fetchError = true; render(); }
-      else render();
+      else renderBackground();   // v8.22
     } finally {
       _fetchInFlight = null;
     }
@@ -939,24 +939,65 @@ function getEvents() {
   } catch { _events = []; }
   return _events;
 }
+// v8.22 (review #19): ONE registry for every debounced write. Before, the
+// collection, copy fields, entry notes, the event log and backup meta each
+// had their own timer, and the unload flush drained only two of them — a
+// note typed on the Wishlist tab, or a status change's history event, made
+// within ~400 ms of closing the app was lost. flushAllPending() now drains
+// everything here (fields first, so their writes land in S.coll, then the
+// collection itself).
+const _debounced = new Map();   // key → { timer, fn }
+function debounceSave(key, fn, ms) {
+  const prev = _debounced.get(key);
+  if (prev) clearTimeout(prev.timer);
+  const job = { fn };
+  job.timer = setTimeout(() => { if (_debounced.get(key) === job) _debounced.delete(key); fn(); }, ms);
+  _debounced.set(key, job);
+}
+function cancelDebounced(key) {
+  const job = _debounced.get(key);
+  if (job) { clearTimeout(job.timer); _debounced.delete(key); }
+}
+function flushDebounced(match = () => true) {
+  // A flushed job can queue another (a field write calls saveColl), so loop.
+  for (let pass = 0; pass < 5; pass++) {
+    const due = [..._debounced].filter(([k]) => match(k));
+    if (!due.length) return;
+    for (const [k, job] of due) {
+      clearTimeout(job.timer);
+      if (_debounced.get(k) === job) _debounced.delete(k);
+      try { job.fn(); } catch (err) { console.warn('[flush]', k, err); }
+    }
+  }
+}
+
+// v8.22 (review #75): the tour puts demo data on a real figure (owned, a
+// Loose Complete copy, a status cycle). It used to save that with saveColl(),
+// so a phone that killed the app mid-tour kept the demo as real data and the
+// "restore" only ever happened in memory. While the tour runs, collection
+// writes, the history log and recents are suspended; anything already queued
+// is written first, so the stored collection is exactly the pre-tour one.
+let _savesSuspended = false;
+function suspendCollSaves(on) {
+  if (on && !_savesSuspended) flushDebounced();
+  _savesSuspended = !!on;
+}
+function saveRecent() { if (!_savesSuspended) store.set('motu-recent', S._recentChanges); }
+
 function logStatusEvent(id, from, to) {
   // Skip no-ops and identical writes (defensive — setStatus won't call
   // here in those cases, but if a future caller does we don't pollute
   // the log).
   if (from === to) return;
+  if (_savesSuspended) return;   // v8.22: tour demo
   const arr = getEvents();
   arr.push({ t: Date.now(), id, from: from || null, to: to || null });
   // Trim from the front when over cap
   if (arr.length > EVENTS_CAP) arr.splice(0, arr.length - EVENTS_CAP);
   // Use a debounced write — rapid bulk operations (batch select + status
   // change for 50 figures) shouldn't write to localStorage 50 times.
-  if (_eventsSaveTimer) clearTimeout(_eventsSaveTimer);
-  _eventsSaveTimer = setTimeout(() => {
-    store.set(EVENTS_KEY, arr);
-    _eventsSaveTimer = null;
-  }, 200);
+  debounceSave('events', () => store.set(EVENTS_KEY, arr), 200);   // v8.22: registry
 }
-let _eventsSaveTimer = null;
 // Returns events grouped by YYYY-MM, optionally filtered to a transition.
 // e.g. groupEventsByMonth({to: 'owned'}) → {'2026-04': 12, '2026-05': 8, ...}
 function groupEventsByMonth(filter = {}) {
@@ -1025,7 +1066,6 @@ const COLL_KEY = 'motu-c2';
 const COLL_JOURNAL_KEY = 'motu-c2-journal';
 let _collTouched = false;   // has the user changed the collection this session?
 
-let _saveCollTimer = null;
 // v8.16: entryNotes (Wishlist/Ordered notes) only exist while a figure has
 // no copy. Copies get created in many places (status taps, the cycle dot,
 // batch edit…), so rather than patch each one, every save folds leftover
@@ -1047,10 +1087,10 @@ function saveColl() {
   // v4.86: bump version counter so _derived cache key invalidates without
   // having to re-hash Object.keys(S.coll) on every render.
   S._collVersion++;
+  if (_savesSuspended) return;   // v8.22: tour demo — in memory only
   _collTouched = true;
   _bumpBackupChanges();
-  if (_saveCollTimer) clearTimeout(_saveCollTimer);
-  _saveCollTimer = setTimeout(() => {
+  debounceSave('coll', () => {   // v8.22: registry
     if (S._collLoaded) {
       bigSet(COLL_KEY, S.coll);              // v6.96: → IndexedDB (mirrored)
       // Fresh state is now headed to IDB, so any tab-hide journal is obsolete.
@@ -1058,7 +1098,6 @@ function saveColl() {
       // next cold boot. (No-op if none exists.)
       try { localStorage.removeItem(COLL_JOURNAL_KEY); } catch {}
     }
-    _saveCollTimer = null;
   }, 80);
 }
 
@@ -1071,7 +1110,6 @@ const BACKUP_META_KEY = 'motu-backup-meta';
 const BACKUP_NAG_CHANGES = 25;                       // nag after this many edits
 const BACKUP_NAG_AGE = 30 * 24 * 60 * 60 * 1000;     // …or 30 days with any edits
 let _backupMeta = null;
-let _backupMetaTimer = null;
 function getBackupMeta() {
   if (!_backupMeta) _backupMeta = store.get(BACKUP_META_KEY) || { changes: 0, lastBackupTs: null };
   return _backupMeta;
@@ -1080,8 +1118,7 @@ function _bumpBackupChanges() {
   const m = getBackupMeta();
   m.changes++;
   // Coalesce persistence — same rationale as the saveColl debounce.
-  if (_backupMetaTimer) clearTimeout(_backupMetaTimer);
-  _backupMetaTimer = setTimeout(() => { store.set(BACKUP_META_KEY, _backupMeta); _backupMetaTimer = null; }, 250);
+  debounceSave('backup-meta', () => store.set(BACKUP_META_KEY, _backupMeta), 250);   // v8.22: registry
 }
 function markBackupDone() {
   _backupMeta = { changes: 0, lastBackupTs: Date.now() };
@@ -1128,7 +1165,8 @@ function insertSale(idx, sale) {
   store.set(SOLD_LOG_KEY, log);
 }
 function flushSaveColl() {
-  if (_saveCollTimer) { clearTimeout(_saveCollTimer); _saveCollTimer = null; }
+  cancelDebounced('coll');
+  if (_savesSuspended) return;   // v8.22: never flush tour demo state
   // v6.72 CRITICAL: never persist before app.js has loaded the stored
   // collection into S.coll. See the _collLoaded comment in app.js — this
   // guard is what prevents a failed boot from wiping motu-c2 on tab-hide.
@@ -1153,15 +1191,16 @@ function flushSaveColl() {
 // against did NOT happen, so discard the journal — otherwise it could go stale
 // relative to subsequent in-session IDB writes and mislead the next cold boot.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
+  if (document.visibilityState === 'visible' && S._collLoaded) {   // v8.22: not while the read failed
     try { localStorage.removeItem(COLL_JOURNAL_KEY); } catch {}
   }
 });
 // Unload: apply pending field debounces first, then persist collection.
 // Order matters — field flushes write into S.coll, saveColl flushes S.coll to localStorage.
 function flushAllPending() {
-  // flushFieldDebounces is defined later in the script; guard in case of early unload.
-  if (typeof flushFieldDebounces === 'function') flushFieldDebounces();
+  // v8.22: every registered debounce, fields first (they write into S.coll).
+  flushDebounced(k => k.startsWith('field:'));
+  flushDebounced(k => k !== 'coll');
   flushSaveColl();
 }
 window.addEventListener('pagehide', flushAllPending);
@@ -1547,69 +1586,67 @@ function _dropBareCopies(id) {
   if (kept.length !== e.copies.length) S.coll[id] = { ...e, copies: kept };
 }
 
-function setStatus(id, status) {
-  // v6.39: helper for auto-stamping the 'acquired' field. MM/YYYY matches
-  // the AF411 export format and the user's preferred granularity.
-  function _todayMMYYYY() {
-    const d = new Date();
-    return String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  }
-  if (!S.coll[id]) S.coll[id] = {};
-  // Ensure migrated shape
-  if (!isMigrated(S.coll[id])) S.coll[id] = migrateEntry(S.coll[id]);
-  if (!S.coll[id].copies) S.coll[id].copies = [];
-
-  const wasStatus = S.coll[id].status;
-  const prevColl = _clone(S.coll[id] || {});
-  if (S.coll[id].status === status) {
-    // Toggle off: clear status. If there's no remaining ownership signal
-    // (no status and no copies), drop the entry entirely.
-    delete S.coll[id].status;
-    _dropBareCopies(id);   // v8.19: see _isBareCopy
-    if (!S.coll[id].status && (!S.coll[id].copies || S.coll[id].copies.length === 0)) {
-      delete S.coll[id];
+// v8.22 (review #62): ONE status change for every path — the detail pills
+// (setStatus), the list dot (cycleStatus) and batch select (batchSetStatus).
+// The dot and batch kept their own copies of this logic; the dot's "clear"
+// left placeholder copies behind and logged no history event, so Stats →
+// activity missed it and re-owning kept a months-old acquired date.
+// status '' / null clears. Mutates S.coll, logs the event and the recents
+// list in memory; the caller saves, persists recents and handles the UI.
+function _todayMMYYYY() {
+  const d = new Date();
+  return String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+}
+function applyStatusChange(id, status) {
+  const wasStatus = S.coll[id]?.status;
+  if (!status) {
+    if (S.coll[id]) {
+      if (!isMigrated(S.coll[id])) S.coll[id] = migrateEntry(S.coll[id]);
+      const e = { ...S.coll[id] };
+      delete e.status;
+      S.coll[id] = e;
+      _dropBareCopies(id);   // v8.19: see _isBareCopy
+      // No remaining ownership signal (no status, no copies) → drop the entry.
+      if (!S.coll[id].copies || S.coll[id].copies.length === 0) delete S.coll[id];
     }
   } else {
+    if (!S.coll[id]) S.coll[id] = {};
+    if (!isMigrated(S.coll[id])) S.coll[id] = migrateEntry(S.coll[id]);
+    if (!S.coll[id].copies) S.coll[id].copies = [];
     // v8.19: an entry with no status can still carry a placeholder copy left
     // by an older version's un-own. Drop it so the date below is stamped fresh
     // and a Wishlist/Ordered entry doesn't start life with a copy.
     if (!wasStatus) _dropBareCopies(id);
-    S.coll[id] = {...S.coll[id], status};
-    // v4.90: ensure owned/for-sale always has at least one copy slot.
-    // Previously setStatus left `copies: []` for newly-owned figures, while
-    // batchSetStatus/batchAddCopy auto-populated copies[0]. The detail-screen
-    // renderer masked this by defensively injecting copy #1 for display, so
-    // users didn't see a blank — but operations that touch cp.copies[0]
-    // directly (addAccessory, addLocation via the picker, etc.) would fail
-    // silently until the user edited a scalar field and triggered updateCopy.
+    S.coll[id] = { ...S.coll[id], status };
+    // v4.90: owned/for-sale always has at least one copy slot.
     if ((status === 'owned' || status === 'for-sale') &&
         (!S.coll[id].copies || S.coll[id].copies.length === 0)) {
-      S.coll[id] = {...S.coll[id], copies: [{ id: 1 }]};
+      S.coll[id] = { ...S.coll[id], copies: [{ id: 1 }] };
     }
-    // When transitioning from ordered → owned, migrate order details into
-    // the copy fields so the data isn't lost.
+    // Ordered → owned carries the order details into the copy.
     if (wasStatus === 'ordered' && status === 'owned') migrateOrderedToOwned(id);
-    // v6.39: auto-stamp 'acquired' (MM/YYYY) on every copy that doesn't
-    // already have one when the figure first becomes owned. Skips if the
-    // copy already has a date (manual edit, AF411 import, etc.) — never
-    // overwrites. Multi-copy figures: stamps copy[0] only here; new
-    // copies get their own stamp via batchAddCopy / addCopy paths.
+    // v6.39: auto-stamp 'acquired' (MM/YYYY) on copy 1 when the figure first
+    // becomes owned. Never overwrites an existing date.
     if (status === 'owned' && wasStatus !== 'owned') {
-      const stamp = _todayMMYYYY();
       const cps = S.coll[id]?.copies || [];
       if (cps.length > 0 && !cps[0].acquired) {
-        cps[0] = { ...cps[0], acquired: stamp };
+        cps[0] = { ...cps[0], acquired: _todayMMYYYY() };
         S.coll[id] = { ...S.coll[id], copies: [...cps] };
       }
     }
   }
-  saveColl(); haptic();
-  // v6.31: log to the event ring for the stat-history chart. Captured
-  // after the mutation so newStatus reflects the final state (may be
-  // undefined if the change cleared the status entirely).
-  logStatusEvent(id, wasStatus, S.coll[id]?.status);
+  const newStatus = S.coll[id]?.status;
+  logStatusEvent(id, wasStatus, newStatus);   // v6.31: stat-history chart
   S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
-  store.set('motu-recent', S._recentChanges);
+  return { wasStatus, newStatus };
+}
+
+function setStatus(id, status) {
+  const prevColl = _clone(S.coll[id] || {});
+  // Tapping the active status toggles it off.
+  applyStatusChange(id, S.coll[id]?.status === status ? '' : status);
+  saveColl(); haptic();
+  saveRecent();
   const fig = figById(id);
   const name = fig ? fig.name : id;
   const newStatus = S.coll[id]?.status;
@@ -1824,17 +1861,8 @@ window.updateCopy = (id, copyId, key, val, opts) => {
 };
 
 // Copy-field debounce. See flushFieldDebounces().
-const _copyDebounces = {};  // { dk: {timer, args: [id,copyId,key,val]} }
 window.updateCopyDebounced = (id, copyId, key, val) => {
-  const dk = id + ':' + copyId + ':' + key;
-  if (_copyDebounces[dk]) clearTimeout(_copyDebounces[dk].timer);
-  _copyDebounces[dk] = {
-    args: [id, copyId, key, val],
-    timer: setTimeout(() => {
-      window.updateCopy(id, copyId, key, val);
-      delete _copyDebounces[dk];
-    }, 400),
-  };
+  debounceSave('field:copy:' + id + ':' + copyId + ':' + key, () => window.updateCopy(id, copyId, key, val), 400);   // v8.22: registry
 };
 
 // Update ordered-status fields (orderedFrom, orderedDate, orderedPaid).
@@ -1853,9 +1881,8 @@ window.updateOrderedField = (id, key, val) => {
 // copy they live on the entry (entryNotes, carried into copy 1 when it
 // becomes Owned); once a copy exists they ARE copy 1's notes, so every tab
 // shows and edits the same text.
-const _entryNoteT = {};
 window.updateEntryNotes = (id, val) => {
-  clearTimeout(_entryNoteT[id]); delete _entryNoteT[id];
+  cancelDebounced('field:entry:' + id);
   const c = S.coll[id];
   if (!c) return;
   const cp0 = isMigrated(c) && c.copies && c.copies[0];
@@ -1863,8 +1890,7 @@ window.updateEntryNotes = (id, val) => {
   else window.updateOrderedField(id, 'entryNotes', String(val || '').trim() ? val : '');
 };
 window.updateEntryNotesDebounced = (id, val) => {
-  clearTimeout(_entryNoteT[id]);
-  _entryNoteT[id] = setTimeout(() => window.updateEntryNotes(id, val), 400);
+  debounceSave('field:entry:' + id, () => window.updateEntryNotes(id, val), 400);   // v8.22: registry (was not flushed on close)
 };
 
 // ─── Accessories + Location (v4.87) ──────────────────────────────
@@ -2220,13 +2246,7 @@ function getCopyCompleteness(figId, cp) {
 // Must run BEFORE flushSaveColl so the writes land in S.coll, then get
 // persisted by the collection flush.
 function flushFieldDebounces() {
-  for (const dk in _copyDebounces) {
-    const entry = _copyDebounces[dk];
-    if (!entry) continue;
-    clearTimeout(entry.timer);
-    try { window.updateCopy(...entry.args); } catch {}
-    delete _copyDebounces[dk];
-  }
+  flushDebounced(k => k.startsWith('field:'));   // v8.22: registry
 }
 
 // § Derived-state cache — invalidates when inputs change, saves re-computing
@@ -3650,5 +3670,5 @@ function originsVersionsOf(f) { return f ? (_vintageIndex().toOrigins.get(f.id) 
 export {
   vintageOriginalOf, originsVersionsOf,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

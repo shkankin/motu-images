@@ -16,7 +16,7 @@ import { S, store, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, CACHE_T
 // back to IDB, and the journal file was deleted on the next line — so if
 // the session ended without another collection write, the journaled
 // changes were silently lost. Found by the new eslint no-undef gate.
-import { hydrate as idbHydrate, bigGet, bigSet, readFailed, onPersistFail } from './idb-store.js';
+import { hydrate as idbHydrate, bigGet, bigSet, readFailed, openFailed, onPersistFail } from './idb-store.js';
 import {
   initOPFS, loadPhotoLabels, loadPhotoCopyMap,
   photoStore, _opfsReady,
@@ -146,7 +146,9 @@ async function init() {
       bigSet('motu-c2', c);
     }
   } catch {}
-  try { localStorage.removeItem('motu-c2-journal'); } catch {}
+  // v8.22: keep the journal while the stored collection can't be read — the
+  // write-through above is refused then, so the journal is the only copy.
+  if (!readFailed('motu-c2')) { try { localStorage.removeItem('motu-c2-journal'); } catch {} }
   if (c) {
     let loaded = Object.fromEntries(Object.entries(c).map(([id, entry]) => {
       if (entry?.variants !== undefined && !/\w/.test(entry.variants)) {
@@ -175,7 +177,9 @@ async function init() {
   // v8.14: if the stored collection could not be READ (not just absent), keep
   // _collLoaded false — that blocks every collection save this session, so the
   // empty stand-in can never overwrite the real one — and say so on screen.
-  if (!c && readFailed('motu-c2')) {
+  // v8.22 (review #3): when IndexedDB would not open at all, a localStorage
+  // copy is at best an old rescue copy — show it, but block saving all the same.
+  if (readFailed('motu-c2') && (!c || openFailed())) {
     S._collReadFailed = true;
   } else {
     S._collLoaded = true;
@@ -447,13 +451,13 @@ window.addEventListener('online', () => {
   S.imgErrors = {};
   toast('✓ Back online');
   haptic && haptic();
-  render();
+  renderMod.renderBackground();   // v8.22 (review #5): not under a focused field
 });
 window.addEventListener('offline', () => {
   S.isOffline = true;
   toast('⚠ Offline — your collection still works');   // v8.03: a state, not an error
   haptic && haptic();
-  render();
+  renderMod.renderBackground();   // v8.22
 });
 
 // v8.03: a throw before the first render used to leave a blank page (the

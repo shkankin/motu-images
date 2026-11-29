@@ -485,6 +485,30 @@ function updateNavBadge() {
 const $ = id => document.getElementById(id);
 const app = () => document.getElementById('app');
 
+// v8.22 (review #5): renders nobody asked for — a background sync finishing,
+// the phone going on/offline — rebuilt the page under whatever field was
+// being typed in, dropping focus and the keyboard mid-note. They now wait
+// until focus leaves the field.
+let _bgRenderQueued = false;
+function _typingInField() {
+  const a = document.activeElement;
+  if (!a || a === document.body) return false;
+  if (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
+  return a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(a.type || '');
+}
+function renderBackground() {
+  if (!_typingInField()) { render(); return; }
+  if (_bgRenderQueued) return;
+  _bgRenderQueued = true;
+  const onOut = () => setTimeout(() => {
+    if (_typingInField()) return;      // moved to another field: keep waiting
+    document.removeEventListener('focusout', onOut, true);
+    _bgRenderQueued = false;
+    render();
+  }, 0);
+  document.addEventListener('focusout', onOut, true);
+}
+
 function render() {
   // v6.73: a rebuild mid-touch orphans the long-press cancel path — see
   // cancelLongPress in handlers.js. Clearing here is always safe: any
@@ -658,7 +682,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.21</span></div>
+          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.22</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2443,7 +2467,7 @@ window.renderContent = renderContent;
 // defined and used within render.js, just no longer part of the public
 // surface, which keeps the module boundary honest.
 export {
-  toast, haptic, appConfirm, appPromptText, triggerPulse, renderVendorPicker, toastUndo, toastAction, showUpdateBanner, patchFigRow, updateNavBadge, render, renderLoading, renderMain, renderSelectActionbar, renderNavBtn, renderBreadcrumb, renderKidsCoreAdminSheet, renderContent, renderLinesGrid, renderSublines, renderFigList, patchDetailStatus, renderDetail, renderPhotoViewer
+  toast, haptic, appConfirm, appPromptText, triggerPulse, renderVendorPicker, toastUndo, toastAction, showUpdateBanner, patchFigRow, updateNavBadge, render, renderBackground, renderLoading, renderMain, renderSelectActionbar, renderNavBtn, renderBreadcrumb, renderKidsCoreAdminSheet, renderContent, renderLinesGrid, renderSublines, renderFigList, patchDetailStatus, renderDetail, renderPhotoViewer
 };
 
 
