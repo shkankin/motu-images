@@ -683,7 +683,7 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.38.0';   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
+const EDITOR_VERSION = 'v1.39.0';   // v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
 document.addEventListener('DOMContentLoaded', async () => {
   const b = document.getElementById('editorVersionBadge');
   if (b) b.textContent = EDITOR_VERSION;
@@ -977,7 +977,7 @@ function renderCustomSublineList() {
       <code style="color:var(--accent);font-size:12px;min-width:80px">${esc(e.key)}</code>
       <span style="flex:1">${esc(e.label)}</span>
       <span style="color:var(--t3);font-size:11px">[${e.groups.map(esc).join(', ')}]</span>
-      <button class="secondary" style="padding:3px 8px;font-size:11px" onclick="removeCustomSubline('${esc(e.lineId)}','${esc(e.key)}')">✕</button>
+      <button class="secondary" style="padding:3px 8px;font-size:11px" onclick="removeCustomSubline(${jsArg(e.lineId)},${jsArg(e.key)})">✕</button>
     </div>`
   ).join('');
 }
@@ -1176,7 +1176,7 @@ function figImgBlock(f) {
   return `
       <img id="cardimg-${id}"${src ? ` src="${esc(src)}"` : ' style="display:none"'} onerror="this.style.display='none';var p=document.getElementById('noimg-${id}');if(p)p.style.display='';var c=document.getElementById('cropbtn-${id}');if(c)c.style.display='none'">
       <span id="noimg-${id}" class="noimg"${src ? ' style="display:none"' : ''}>no image</span>
-      ${src && canUpload ? `<button type="button" class="cropbtn" id="cropbtn-${id}" title="Crop / trim the white border" onclick="openCropForFig('${id}')">\u2702</button>` : ''}
+      ${src && canUpload ? `<button type="button" class="cropbtn" id="cropbtn-${id}" title="Crop / trim the white border" onclick="openCropForFig(${jsArg(f.id)})">\u2702</button>` : ''}
       ${canUpload ? `<label class="imgbtn" title="Set or replace photo — commits as ${esc(f.slug)}.jpg">
         <input type="file" accept="image/*" onchange="cardImageChange(event,'${id}')">
         <span id="imgbtnlbl-${id}">${staged ? '\u2713 staged' : '\uD83D\uDCF7 photo'}</span></label>` : ''}`;
@@ -1747,8 +1747,8 @@ function renderSublineReorderList() {
     `<div style="display:flex;gap:8px;align-items:center;padding:6px 10px;background:var(--bg3);border-radius:6px;border:1px solid var(--bd)">
       <span style="flex:1;font-size:13px">${esc(s.label)}</span>
       <code style="color:var(--t3);font-size:11px">${esc(s.key)}</code>
-      <button class="secondary" style="padding:3px 8px;font-size:13px" onclick="moveSubline('${lineId}','${s.key}',-1)" ${i===0?'disabled':''}>↑</button>
-      <button class="secondary" style="padding:3px 8px;font-size:13px" onclick="moveSubline('${lineId}','${s.key}',1)" ${i===subs.length-1?'disabled':''}>↓</button>
+      <button class="secondary" style="padding:3px 8px;font-size:13px" onclick="moveSubline(${jsArg(lineId)},${jsArg(s.key)},-1)" ${i===0?'disabled':''}>↑</button>
+      <button class="secondary" style="padding:3px 8px;font-size:13px" onclick="moveSubline(${jsArg(lineId)},${jsArg(s.key)},1)" ${i===subs.length-1?'disabled':''}>↓</button>
     </div>`
   ).join('');
 }
@@ -2390,7 +2390,7 @@ function renderCard(f) {
           <div class="fig-name">${esc(eff('name'))}</div>
           <div class="fig-id">${esc(f.id)}</div>
           ${(() => { const g = catalogGaps(f); return g.length ? `<div class="fig-missing">${g.map(k => `<span class="mtag">${k}</span>`).join('')}</div>` : ''; })()}
-          <div class="fig-meta-orig">AF411 said: line=<strong>${esc(f.sourceLine || f.line)}</strong>, group=<strong>${esc(f.group || '—')}</strong>, year=${f.year ?? '—'}, wave=${esc(f.wave || '—')}</div>
+          <div class="fig-meta-orig">AF411 said: line=<strong>${esc(f.sourceLine || f.line)}</strong>, group=<strong>${esc(f.group || '—')}</strong>, year=${esc(f.year ?? '—')}, wave=${esc(f.wave || '—')}</div>
         </div>
         <div class="actions" style="border:none;padding:0">
           <button class="success" onclick="decide(${jsArg(f.id)},'approved')" ${dec==='approved'?'disabled':''}>Approve</button>
@@ -2421,19 +2421,19 @@ function renderCard(f) {
           <input type="text" value="${esc(eff('name'))}" oninput="setEdit(${jsArg(f.id)},'name',this.value)">
         </div>
         <div class="field${e.year!==undefined?' changed':''}"><label>Year</label>
-          <input type="number" value="${eff('year') ?? ''}" oninput="setEdit(${jsArg(f.id)},'year',this.value?Number(this.value):null)">
+          <input type="number" value="${esc(eff('year') ?? '')}" oninput="setEdit(${jsArg(f.id)},'year',this.value?Number(this.value):null)">
         </div>
         <div class="field${e.wave!==undefined?' changed':''}"><label>Wave</label>
           <input type="text" value="${esc(eff('wave'))}" oninput="setEdit(${jsArg(f.id)},'wave',this.value)">
         </div>
         <div class="field${e.retail!==undefined?' changed':''}"><label>Retail $</label>
-          <input type="number" step="0.01" value="${eff('retail') ?? ''}" oninput="setEdit(${jsArg(f.id)},'retail',this.value?Number(this.value):0)">
+          <input type="number" step="0.01" value="${esc(eff('retail') ?? '')}" oninput="setEdit(${jsArg(f.id)},'retail',this.value?Number(this.value):0)">
         </div>
         <div class="field${e.upc!==undefined?' changed':''}"><label>UPC / barcode</label>
           <input type="text" inputmode="numeric" value="${esc(eff('upc') ?? '')}" placeholder="scan or type digits" oninput="setEdit(${jsArg(f.id)},'upc',this.value.replace(/[^0-9]/g,''))">
         </div>
         ${f.id.startsWith('manual-') ? `<div class="field${e.af411!==undefined?' changed':''}"><label>AF411 # <span style="font-weight:400;color:var(--t3)">(claim — sync merges their data into this entry)</span></label>
-          <input type="text" inputmode="numeric" value="${eff('af411') ?? ''}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
+          <input type="text" inputmode="numeric" value="${esc(eff('af411') ?? '')}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
         </div>` : ''}
         <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
           <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
@@ -2593,19 +2593,19 @@ function renderExistingCard(f) {
           <input type="text" value="${esc(eff('name'))}" oninput="setEdit(${jsArg(f.id)},'name',this.value)">
         </div>
         <div class="field${e.year!==undefined?' changed':''}"><label>Year</label>
-          <input type="number" value="${eff('year') ?? ''}" oninput="setEdit(${jsArg(f.id)},'year',this.value?Number(this.value):null)">
+          <input type="number" value="${esc(eff('year') ?? '')}" oninput="setEdit(${jsArg(f.id)},'year',this.value?Number(this.value):null)">
         </div>
         <div class="field${e.wave!==undefined?' changed':''}"><label>Wave</label>
           <input type="text" value="${esc(eff('wave'))}" oninput="setEdit(${jsArg(f.id)},'wave',this.value)">
         </div>
         <div class="field${e.retail!==undefined?' changed':''}"><label>Retail $</label>
-          <input type="number" step="0.01" value="${eff('retail') ?? ''}" oninput="setEdit(${jsArg(f.id)},'retail',this.value?Number(this.value):0)">
+          <input type="number" step="0.01" value="${esc(eff('retail') ?? '')}" oninput="setEdit(${jsArg(f.id)},'retail',this.value?Number(this.value):0)">
         </div>
         <div class="field${e.upc!==undefined?' changed':''}"><label>UPC / barcode</label>
           <input type="text" inputmode="numeric" value="${esc(eff('upc') ?? '')}" placeholder="scan or type digits" oninput="setEdit(${jsArg(f.id)},'upc',this.value.replace(/[^0-9]/g,''))">
         </div>
         ${f.id.startsWith('manual-') ? `<div class="field${e.af411!==undefined?' changed':''}"><label>AF411 # <span style="font-weight:400;color:var(--t3)">(claim — sync merges their data into this entry)</span></label>
-          <input type="text" inputmode="numeric" value="${eff('af411') ?? ''}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
+          <input type="text" inputmode="numeric" value="${esc(eff('af411') ?? '')}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
         </div>` : ''}
         <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
           <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
@@ -3129,16 +3129,34 @@ async function _doCommit(token) {
     // new figures; (b) another device/workflow committed since we loaded, so our
     // base is stale. Legitimate deletions (deletedFigs) are allowed to shrink it.
     if (Array.isArray(files['figures.json'])) {
+      // v1.39.0 (review #66): read through the git trees + blobs API. The
+      // contents API returns no inline content for files over 1 MB, so once
+      // figures.json grew past that the guard silently switched itself off.
+      // A guard that can't run now BLOCKS the commit instead of skipping.
+      let curArr = null, guardErr = null;
       try {
-        const curRes = await fetch(`${api}/contents/figures.json?ref=${headSha}`, { headers });
-        if (curRes.ok) {
-          const cur = await curRes.json();
-          let curArr = null;
-          if (cur && typeof cur.content === 'string' && cur.content) {
-            const bin = atob(cur.content.replace(/\s/g, ''));
-            const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
-            curArr = JSON.parse(new TextDecoder('utf-8').decode(bytes));
-          }
+        const treeRes = await fetch(`${api}/git/trees/${baseTreeSha}`, { headers });
+        if (!treeRes.ok) throw new Error('tree read ' + treeRes.status);
+        const entry = ((await treeRes.json()).tree || []).find(t => t.path === 'figures.json' && t.type === 'blob');
+        if (entry) {
+          const blobRes0 = await fetch(`${api}/git/blobs/${entry.sha}`, { headers });
+          if (!blobRes0.ok) throw new Error('blob read ' + blobRes0.status);
+          const blob = await blobRes0.json();
+          if (!blob || blob.encoding !== 'base64' || typeof blob.content !== 'string') throw new Error('unexpected blob format');
+          const bin = atob(blob.content.replace(/\s/g, ''));
+          const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+          curArr = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+          if (!Array.isArray(curArr)) throw new Error('server figures.json is not a list');
+        } else curArr = [];   // no figures.json on the server yet
+      } catch (e) { guardErr = e; }
+      if (guardErr) {
+        _commitLog('err', `✗ Overwrite guard couldn't check the server copy (${guardErr.message}). Aborted — nothing written.`);
+        if (btn) { btn.textContent = origLabel; btn.disabled = false; }
+        alert(`Commit blocked: the safety check couldn't read the current figures.json from GitHub (${guardErr.message}).\n\nNothing was written. Check your connection and try again.`);
+        return;
+      }
+      {
+        {
           if (Array.isArray(curArr)) {
             const curCount = curArr.length;
             const writing  = files['figures.json'].length;
@@ -3157,10 +3175,6 @@ async function _doCommit(token) {
             }
           }
         }
-      } catch (guardErr) {
-        // Couldn't read/parse the current file (network, >1MB inline limit, …).
-        // Don't hard-block the commit on the guard itself — just note it.
-        _commitLog('dim', `  (overwrite guard skipped — ${guardErr.message})`);
       }
     }
 
