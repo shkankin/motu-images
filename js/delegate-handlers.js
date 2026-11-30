@@ -133,6 +133,11 @@ registerAll({
 
   // Search clear / filter clear (used by empty-state CTAs and search bar)
   'clear-search': () => window.onSearch?.('', true),   // v8.01: keep the cursor in the field
+  'apply-search-suggestion': (e, el, d) => {   // v8.28 (UI review #2)
+    const inp = document.getElementById('searchInput');
+    if (inp) inp.value = d.q || '';
+    window.onSearch?.(d.q || '');
+  },
   'clear-filters': () => window.patchFilter?.('clear'),
   'clear-search-and-filters': () => {
     window.onSearch?.('');
@@ -639,6 +644,7 @@ registerAll({
 
   // Copy card field changes — commit to store
   'update-copy-field': (e, el, d) => {
+    if (el.tagName === 'SELECT') el.classList.toggle('is-empty', !el.value);   // v8.28 (UI review #7)
     // v7.90: refuse a future/invalid acquired date and put the old value back,
     // so the field never shows a value that was not saved.
     if (d.field === 'acquired' && !window.acquiredIsValid?.(el.value)) {

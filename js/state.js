@@ -294,7 +294,7 @@ const GROUP_MAP = {
   'Thundercats Crossover':'Crossovers','Transformers Collaboration':'Crossovers',
   'Revelation Action Figures':'Revelation','Revelation Deluxe Figures':'Revelation Deluxe',
   'Eternia Action Figures':'Action Figures','Eternia Vehicles and Playsets':'Vehicles & Playsets',
-  'Original Action Figures':'Action Figures','Original Vehicles and Playsets':'Vehicles and Playsets',
+  'Original Action Figures':'Action Figures','Original Vehicles and Playsets':'Vehicles & Playsets',
 };
 
 const ln = id => LINES.find(l => l.id === id)?.name || id;

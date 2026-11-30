@@ -3,6 +3,23 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.28 changelog:
+//   • CACHE bumped to v8.28. No service-worker logic change. From the UI/UX review (its numbers).
+//   • #1 Marking a figure from a list updates every count at once: the header "N Owned", the
+//     Collection badge and the All badge (which used to show the owned count — 1363 → 1).
+//   • #2 A search typo that wipes out the results offers the fix: "did you mean skeletor (23)?",
+//     counted with the list's own filters; tap to apply.
+//   • #10 Backup reminder: a neutral "N changes since backup" until it is due; red, the menu dot
+//     and the reminder toast only after 25 changes or 14 days (was: one change, if never backed up).
+//   • #20 Rows inside a subline no longer repeat its name.
+//   • #7 Copy card: hints are dim italic ("retail 19.99 — not saved"); an empty Condition reads
+//     "Not set" in dim text instead of a bold "Select…".
+//   • #4 Desktop browsers go to the table view only at 1024 px wide or more; desktop.html v1.17
+//     pins the Status column in narrow windows. #13 It says "Table view" (no separate version),
+//     links to "Open the app view", has brighter/larger small text and a Clear filters button
+//     when nothing matches.
+//   • state.js: AF411 "Original Vehicles and Playsets" maps to "Vehicles & Playsets" (one spelling;
+//     figures.json fixed in the same cycle).
 // v8.27 changelog:
 //   • CACHE bumped to v8.27. No service-worker logic change.
 //   • #25 Community-pack images: only raw.githubusercontent.com URLs are kept (on import and for
@@ -2440,7 +2457,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.27';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.28';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -407,9 +407,11 @@ window.setOfflineScope = sc => { if (S._offline) return; S._offlineScope = sc ==
 
 function renderMenuSheet() {
   const nLoc = getAllLocations().length;
-  const unsaved = backupDue()
-    ? `<span style="padding:3px 8px;border-radius:999px;background:var(--rd);color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px">${getBackupMeta().changes} UNSAVED</span>`
-    : '';
+  // v8.28 (UI review #10): neutral "N changes since backup"; red only when due.
+  const nCh = getBackupMeta().changes || 0;
+  const unsaved = !nCh ? '' : backupDue()
+    ? `<span style="padding:3px 8px;border-radius:999px;background:var(--rd);color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px">Back up · ${nCh} change${nCh === 1 ? '' : 's'}</span>`
+    : `<span style="padding:3px 8px;border-radius:999px;background:var(--bg3);border:1px solid var(--bd);color:var(--t2);font-size:10px;font-weight:600">${nCh} change${nCh === 1 ? '' : 's'} since backup</span>`;
   const tState = (typeof window.tutorialState === 'function') ? window.tutorialState() : { seen: false };
 
   let html = '';

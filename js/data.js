@@ -1282,7 +1282,7 @@ function saveColl() {
 // motu-backup-meta = { changes: n, lastBackupTs: ms|null }
 const BACKUP_META_KEY = 'motu-backup-meta';
 const BACKUP_NAG_CHANGES = 25;                       // nag after this many edits
-const BACKUP_NAG_AGE = 30 * 24 * 60 * 60 * 1000;     // …or 30 days with any edits
+const BACKUP_NAG_AGE = 14 * 24 * 60 * 60 * 1000;     // …or 14 days with any edits (v8.28: was 30)
 let _backupMeta = null;
 function getBackupMeta() {
   if (!_backupMeta) _backupMeta = store.get(BACKUP_META_KEY) || { changes: 0, lastBackupTs: null };
@@ -1291,6 +1291,7 @@ function getBackupMeta() {
 function _bumpBackupChanges() {
   const m = getBackupMeta();
   m.changes++;
+  if (!m.firstChangeTs) m.firstChangeTs = Date.now();   // v8.28: age of the oldest unbacked-up change
   // Coalesce persistence — same rationale as the saveColl debounce.
   debounceSave('backup-meta', () => store.set(BACKUP_META_KEY, _backupMeta), 250);   // v8.22: registry
 }
@@ -1298,12 +1299,19 @@ function markBackupDone() {
   _backupMeta = { changes: 0, lastBackupTs: Date.now() };
   store.set(BACKUP_META_KEY, _backupMeta);
 }
+// v8.28 (UI review #10): "due" (red badge, menu dot, reminder) only after
+// 25 changes or 14 days. It used to be due after ONE change for anyone who
+// had never backed up, so a new user's first tap lit a red "1 UNSAVED" —
+// alarming in an app that saves everything on the device anyway. Fewer
+// changes show as a neutral count (backupPending).
 function backupDue() {
   const m = getBackupMeta();
   if (!m.changes) return false;
   if (m.changes >= BACKUP_NAG_CHANGES) return true;
-  return !m.lastBackupTs || (Date.now() - m.lastBackupTs) > BACKUP_NAG_AGE;
+  const since = m.lastBackupTs || m.firstChangeTs;
+  return !!since && (Date.now() - since) > BACKUP_NAG_AGE;
 }
+function backupPending() { return getBackupMeta().changes || 0; }
 
 // ── v6.67: sold log ───────────────────────────────────────────────
 // Completed sales live outside S.coll: the copy is gone from the collection
@@ -2573,7 +2581,14 @@ function _computeSortedFigs() {
       return S.filterLoadout === 'complete' ? allComplete : !allComplete;
     });
   }
-  if (S.search) {
+  if (S.search) list = _searchFilter(list, S.search, S.searchScope || 'all');
+  const sb = S.sortBy;
+  return _sortFigs(list, sb);
+}
+// v8.28: the search matcher on its own, so the "did you mean" suggestion can
+// count results for a corrected query with exactly the same rules.
+function _searchFilter(list, query, scope) {
+  {
     // v8.03: word-based, punctuation-blind matching. The v6.27 fold stripped
     // only hyphens/apostrophes and needed the WHOLE query as one substring of
     // ONE field, so "he man" found 0 of 133 He-Man figures, "man at arms" 1 of
@@ -2589,14 +2604,13 @@ function _computeSortedFigs() {
       .toLowerCase();
     const compact = str => fold(str).replace(/[^a-z0-9]/g, '');
     const words = str => fold(str).split(/[^a-z0-9]+/).filter(Boolean);
-    const qCompact = compact(S.search);
-    const qWords = words(S.search);
-    const scope = S.searchScope || 'all';
+    const qCompact = compact(query);
+    const qWords = words(query);
     // v6.83: barcode search. When the query is all digits (e.g. typed or
     // scanned from a UPC), match it against the figure's upc as a substring.
     // This works regardless of scope — a scanned barcode is an unambiguous
     // lookup, so we don't want the name-only scope to suppress it.
-    const digitQuery = /^\d{3,}$/.test(S.search.trim()) ? S.search.trim() : null;
+    const digitQuery = /^\d{3,}$/.test(String(query).trim()) ? String(query).trim() : null;
     const tokenHit = (tok, hayWords, hayCompact) => tok.length < 3
       ? hayWords.some(w => w.startsWith(tok))
       : hayCompact.includes(tok);
@@ -2612,7 +2626,61 @@ function _computeSortedFigs() {
       return qWords.every(t => tokenHit(t, hayWords, hayCompact));
     });
   }
-  const sb = S.sortBy;
+  return list;
+}
+
+// v8.28 (UI review #2): one typo used to lose almost every result silently
+// ("skeletorr" → 2 of 125, no hint). When a word of the query is one or two
+// letters away from a catalog word and the corrected query finds far more,
+// the list offers it: "did you mean skeletor (125)?".
+let _vocab = null, _vocabKey = '';
+function _catalogWords() {
+  const key = S.figs.length + '|' + (S.figs[0]?.id || '');
+  if (_vocab && _vocabKey === key) return _vocab;
+  const set = new Set();
+  for (const f of S.figs) for (const w of String(f.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/)) if (w.length >= 3) set.add(w);
+  _vocab = [...set]; _vocabKey = key;
+  return _vocab;
+}
+function _editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);   // swapped letters
+      cur.push(v); if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+function searchSuggestion(currentCount) {
+  const q = String(S.search || '').trim();
+  if (q.length < 4 || /^\d+$/.test(q)) return null;
+  // Count with EXACTLY the list's own filters (line, tab, status…), so the
+  // number offered is the number the user gets.
+  const countFor = cand => { const saved = S.search; try { S.search = cand; return _computeSortedFigs().length; } finally { S.search = saved; } };
+  const qWords = q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const vocab = _catalogWords();
+  let best = null;
+  qWords.forEach((w, i) => {
+    if (w.length < 4 || vocab.includes(w)) return;
+    const max = w.length >= 7 ? 2 : 1;
+    for (const v of vocab) {
+      if (v === w || _editDistance(w, v, max) > max) continue;
+      const cand = qWords.map((x, k) => k === i ? v : x).join(' ');
+      const n = countFor(cand);
+      if (n >= Math.max(5, currentCount * 3) && (!best || n > best.count)) best = { query: cand, count: n };
+    }
+  });
+  return best;
+}
+
+function _sortFigs(list, sb) {
   if (sb === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
   else if (sb === 'name-desc') list.sort((a,b) => b.name.localeCompare(a.name));
   else if (sb === 'year') list.sort((a,b) => (a.year||9999)-(b.year||9999));
@@ -4029,5 +4097,5 @@ function originsVersionsOf(f) { return f ? (_vintageIndex().toOrigins.get(f.id) 
 export {
   vintageOriginalOf, originsVersionsOf,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

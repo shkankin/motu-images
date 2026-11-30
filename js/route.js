@@ -29,6 +29,9 @@
     if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return;
     if (!(window.matchMedia && matchMedia('(pointer: fine)').matches && matchMedia('(hover: hover)').matches)) return;
     if (Math.min(screen.width, screen.height) < 700) return;
+    // v8.28 (UI review #4): the table needs room — under 1024 px wide its Status
+    // column (the one you edit) sat off-screen. Narrower windows keep the app.
+    if (window.innerWidth < 1024) return;
     location.replace('desktop.html' + location.search + location.hash);
   } catch (e) { /* any doubt → stay on the app */ }
 })();

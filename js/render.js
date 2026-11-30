@@ -41,7 +41,7 @@ import {
 import {
   figById, figVariants, figIsHidden, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, entryCopyCount,
-  getStats, getSortedFigs, getLineStats, hasFilters, progressRing,
+  getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
   getLoadout, getCopyCompleteness, getAllVendors,
@@ -481,12 +481,19 @@ function patchFigRow(id) {
   return false;
 }
 
+// v8.28 (UI review #1): after a status change made in place (row dot, detail
+// pill) every count on screen updates together. This used to write the OWNED
+// count into the FIRST badge it found — the "All" catalog badge (1363 → 1) —
+// while the header's "N Owned" and the Collection badge stayed stale until the
+// next full render.
 function updateNavBadge() {
-  const badge = document.querySelector('.bottom-nav .badge');
-  if (badge) {
-    const owned = S.figs.filter(f => !figIsHidden(f) && S.coll[f.id]?.status === 'owned').length;
-    badge.textContent = owned;
-  }
+  const st = getStats();
+  const all = document.querySelector('.bottom-nav [data-badge="all"]');
+  const col = document.querySelector('.bottom-nav [data-badge="collection"]');
+  if (all) all.textContent = st.total;
+  if (col) col.textContent = st.owned + st.ord + st.sale;
+  const hdr = document.getElementById('hdrStats');
+  if (hdr) hdr.textContent = `${st.total} Figures · ${st.owned} Owned`;
 }
 // § RENDER-CORE ── render(), renderLoading(), renderMain(), renderContent() ──
 const $ = id => document.getElementById(id);
@@ -689,7 +696,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.27</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.28</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -724,8 +731,8 @@ function renderMain() {
 
   <div class="bottom-nav${S.selectMode ? ' hidden' : ''}" id="bottomNav">
     ${renderNavBtn('lines', ICO.lines, 'Lines')}
-    ${renderNavBtn('all', ICO.list, 'All', `<span class="badge">${stats.total}</span>`)}
-    ${renderNavBtn('collection', ICO.heart, 'Collection', `<span class="badge">${stats.owned + stats.ord + stats.sale}</span>`)}
+    ${renderNavBtn('all', ICO.list, 'All', `<span class="badge" data-badge="all">${stats.total}</span>`)}
+    ${renderNavBtn('collection', ICO.heart, 'Collection', `<span class="badge" data-badge="collection">${stats.owned + stats.ord + stats.sale}</span>`)}
   </div>`;
 
   if (isSelecting()) html += renderSelectActionbar();
@@ -1423,10 +1430,18 @@ function renderFigRow(f, standalone = false) {
         return n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '';
       })()}${loadoutTick}</div>
       <div class="fig-meta">
-        ${S.search ? `<span class="line-name">${esc(ln(f.line))}</span>` : ''}
-        ${f.group ? `<span>${S.search?'· ':''}${esc(f.group)}</span>` : ''}
-        ${f.wave ? `<span>· W${esc(f.wave)}</span>` : ''}
-        ${f.year ? `<span>· ${esc(f.year)}</span>` : ''}
+        ${(() => {
+          // v8.28 (UI review #20): inside a subline every row repeated its
+          // name ("Action Figures"); the breadcrumb already says it.
+          const inSub = !S.search && S.activeLine && S.activeSubline && S.activeSubline !== '__all__'
+            && (SUBLINES[S.activeLine] || []).some(sl => sl.key === S.activeSubline && sl.groups.includes(f.group));
+          const parts = [];
+          if (S.search) parts.push(`<span class="line-name">${esc(ln(f.line))}</span>`);
+          if (f.group && !inSub) parts.push(`<span>${esc(f.group)}</span>`);
+          if (f.wave) parts.push(`<span>W${esc(f.wave)}</span>`);
+          if (f.year) parts.push(`<span>${esc(f.year)}</span>`);
+          return parts.join('<span> · </span>');
+        })()}
         ${(() => {
           // v8.04: an Ordered figure's expected month, right in the row.
           const due = orderDue(c);
@@ -1640,6 +1655,11 @@ function renderFigList() {
       const avg = (spent / paidCount).toFixed(2);
       spentInfo = ` · <span style="color:var(--gold)">$${spent.toFixed(2)} spent</span> · <span style="color:var(--t2)">$${avg} avg</span>`;
     }
+  }
+  // v8.28 (UI review #2): a typo that wipes out the results offers the fix.
+  if (S.search && figs.length < 5) {
+    const sug = searchSuggestion(figs.length);
+    if (sug) html += `<button class="search-suggest" data-action="apply-search-suggestion" data-q="${esc(sug.query)}">Showing matches for “${esc(S.search.trim())}” — did you mean <b>${esc(sug.query)}</b> (${sug.count})?</button>`;
   }
   // View toggle + count row
   const listActive = !isGrid ? 'active' : '';
@@ -1997,14 +2017,14 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   h += `<div class="ghost-grid">
     <div class="input-group">
       <label>Condition</label>
-      <select class="ghost-input" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="condition">
-        <option value="">Select...</option>
+      <select class="ghost-input${cond ? '' : ' is-empty'}" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="condition">
+        <option value="">Not set</option>
         ${CONDITIONS.map(x => `<option value="${esc(x)}" ${cond===x?'selected':''}>${esc(x)}</option>`).join('')}
       </select>
     </div>
     <div class="input-group">
       <label>Price Paid</label>
-      <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(paid || '')}" placeholder="${f.retail != null ? esc(f.retail.toFixed(2)) : '0.00'}" data-focus-action="select-all" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="paid">
+      <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(paid || '')}" placeholder="${f.retail != null ? `retail ${esc(Number(f.retail).toFixed(2))} — not saved` : '0.00'}" data-focus-action="select-all" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="paid">
     </div>
     ${isForSale ? `<div class="input-group">
       <label>Asking Price</label>

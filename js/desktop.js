@@ -261,7 +261,7 @@ function renderBody(){
   if (!view.length){
     body.innerHTML = '';
     $('state').style.display = 'block';
-    $('state').innerHTML = `<h2>No matches</h2><div>Nothing fits these filters. Clear them to see the full catalog.</div>`;
+    $('state').innerHTML = `<h2>No figures match</h2><div>Nothing fits these filters.</div><button class="ghost" type="button" data-clear-filters style="margin-top:12px">Clear filters</button>`;   // v1.17
     return;
   }
   $('state').style.display = 'none';
@@ -313,6 +313,7 @@ $('q').addEventListener('input', e => { filters.q = e.target.value; applyFilters
 $('fline').addEventListener('change', e => { filters.line = e.target.value; applyFilters(); });
 $('fstatus').addEventListener('change', e => { filters.status = e.target.value; applyFilters(); });
 $('toggleImg').addEventListener('change', e => { $('scroll').classList.toggle('hide-img', !e.target.checked); });
+$('state').addEventListener('click', e => { if (e.target.closest('[data-clear-filters]')) $('clear').click(); });   // v1.17
 $('clear').addEventListener('click', () => {
   filters.q=''; filters.line=''; filters.status='';
   $('q').value=''; $('fline').value=''; $('fstatus').value='';

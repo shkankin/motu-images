@@ -10,6 +10,14 @@
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
+     desktop.html  v1.17
+       • v1.17 (UI review #4, #13): header says "Table view" (no separate
+         version number) and links to "Open the app view"; dim text raised
+         to ≥ 5:1 and 12 px; Status column pinned in narrow windows; the
+         no-matches state has a Clear filters button. The app only routes
+         here at 1024 px wide or more (js/route.js).
+-->
+<!-- ════════════════════════════════════════════════════════════════
      desktop.html  v1.16
        • v1.16 (review #60): strict Content-Security-Policy (script-src
          'self', no inline script or handlers) — the script moved to
@@ -178,7 +186,7 @@
 <style>
   :root{
     --bg:#0e1014; --panel:#161922; --panel2:#1b1f2a; --row:#13161d; --rowalt:#15181f;
-    --bd:#272c38; --bd2:#323847; --t1:#e8ebf1; --t2:#aeb6c4; --t3:#727b8c;
+    --bd:#272c38; --bd2:#323847; --t1:#e8ebf1; --t2:#aeb6c4; --t3:#8a93a3;   /* v1.17: was #727b8c (≈4.4:1 on --bg) */
     --owned:#34d399; --wishlist:#60a5fa; --ordered:#fb923c; --sale:#f87171;
     --acc:#e0a23c; --focus:#7aa2ff;
   }
@@ -203,7 +211,7 @@
   .summary{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;align-items:baseline}
   .sm{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
   .sm .n{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
-  .sm .l{color:var(--t3);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .sm .l{color:var(--t3);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
   .dot{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:2px;transform:translateY(0)}
   .pct{color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
 
@@ -232,12 +240,12 @@
   table{border-collapse:separate;border-spacing:0;width:100%;min-width:760px}
   thead th{
     position:sticky;top:0;z-index:2;background:var(--panel);
-    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--t2);
+    text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--t2);
     padding:0;border-bottom:1px solid var(--bd2);white-space:nowrap;
   }
   thead th button{
     all:unset;display:flex;align-items:center;gap:5px;width:100%;
-    padding:9px 12px;cursor:pointer;font:inherit;font-size:11px;text-transform:uppercase;
+    padding:9px 12px;cursor:pointer;font:inherit;font-size:12px;text-transform:uppercase;
     letter-spacing:.07em;color:var(--t2);box-sizing:border-box;
   }
   thead th button:hover{color:var(--t1)}
@@ -245,6 +253,8 @@
   thead th .arr{color:var(--acc);font-size:10px;opacity:0;transition:opacity .12s}
   thead th[aria-sort] .arr{opacity:1}
   tbody td{padding:7px 12px;border-bottom:1px solid var(--bd);vertical-align:middle}
+  /* v1.17 (UI review #4): in a narrow window the Status column (the one you edit) stays in view */
+  @media (max-width:1180px){ th.col-status, td.col-status{position:sticky;right:0;z-index:1;background:var(--panel2)} }
   tbody tr{background:var(--row)}
   tbody tr:nth-child(even){background:var(--rowalt)}
   tbody tr:hover{background:var(--panel2)}
@@ -262,7 +272,7 @@
   .col-wave{color:var(--t2);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .col-line,.col-faction{color:var(--t2);white-space:nowrap}
   .name{font-weight:600;color:var(--t1)}
-  .name .src{display:block;font-weight:400;color:var(--t3);font-size:11px;margin-top:1px}
+  .name .src{display:block;font-weight:400;color:var(--t3);font-size:12px;margin-top:1px}
   td.col-status{width:128px}
 
   .thumb{width:34px;height:34px;border-radius:5px;object-fit:cover;background:#000;display:block;border:1px solid var(--bd)}
@@ -339,8 +349,8 @@
 <body>
 <div class="wrap" id="normalView">
   <header>
-    <div class="brand"><b>MOTU</b> COLLECTOR <small>DESKTOP · v1.16</small></div>
-    <a href="motu-vault.html?m=1" style="font-size:12px;color:var(--acc);text-decoration:none;margin-left:12px" title="Open the full app in this browser (remembered for next time)">Use the full app →</a>
+    <div class="brand"><b>MOTU</b> COLLECTOR <small>TABLE VIEW</small></div>
+    <a href="motu-vault.html?m=1" style="font-size:13px;color:var(--acc);text-decoration:none;margin-left:12px" title="Open the app view in this browser (remembered for next time)">Open the app view →</a>
     <div class="summary" id="summary"></div>
   </header>
 

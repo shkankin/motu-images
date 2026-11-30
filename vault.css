@@ -4105,3 +4105,16 @@ select.ghost-input.vendor-select {
 [data-theme="light"] .action-btn.primary { color: color-mix(in srgb, var(--gold) 75%, #000); }
 /* v8.27: Grayskull's blue "gold" (#3b82f6) as button text on its dark tint was 3.9:1 */
 [data-theme="eternia"] .action-btn.primary { color: color-mix(in srgb, var(--gold) 65%, #fff); }
+
+/* v8.28 (UI review #2): "did you mean" bar above search results */
+.search-suggest { display: block; width: 100%; text-align: left; margin: 0 0 10px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--bd));
+  background: color-mix(in srgb, var(--acc) 10%, var(--bg2)); color: var(--t1); font-size: 13px; line-height: 1.4; cursor: pointer; }
+.search-suggest b { color: var(--acc-ink, var(--acc)); }
+
+/* v8.28 (UI review #7): a saved value is full-brightness text; a hint is dim
+   italic. The retail price showed as a grey "14.99" that looked saved, and the
+   empty Condition read "Select…" in bold white — brighter than real values. */
+.ghost-input::placeholder { color: var(--t3); font-style: italic; font-weight: 400; opacity: 1; }
+select.ghost-input.is-empty { color: var(--t3); font-style: italic; font-weight: 400; }
+select.ghost-input option { color: var(--t1); font-style: normal; }
