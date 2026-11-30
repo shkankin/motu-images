@@ -542,9 +542,10 @@
 <div id="ghTokenModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center">
   <div style="background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:24px;max-width:420px;width:90%;display:flex;flex-direction:column;gap:14px">
     <strong style="font-size:15px">GitHub Personal Access Token</strong>
-    <p style="color:var(--t2);font-size:13px;margin:0">Required once. Create a fine-grained token at <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer" style="color:var(--acc)">github.com/settings/tokens</a> scoped to <code>motu-images</code> with <code>contents: write</code>. Stored in localStorage.</p>
+    <p style="color:var(--t2);font-size:13px;margin:0">Required once. Create a fine-grained token at <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer" style="color:var(--acc)">github.com/settings/tokens</a> scoped to <code>motu-images</code> with <code>contents: write</code>. Stored on this device (or only until the tab closes, below).</p>
     <input id="ghTokenInput" type="password" placeholder="ghp_xxxxxxxxxxxx"
       style="font-size:13px;padding:8px 10px;border-radius:6px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1);width:100%;box-sizing:border-box">
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="tokenSessionOnly" onchange="tokStore.setSessionOnly(this.checked, [GH_TOKEN_KEY])"> Forget the token when this tab closes (safer; you'll paste it again next time)</label>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="secondary" onclick="document.getElementById('ghTokenModal').style.display='none'">Cancel</button>
       <button onclick="saveGhToken()">Save & Commit</button>
@@ -683,7 +684,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.39.0';   // v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
+const EDITOR_VERSION = 'v1.40.0';   // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
+// v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
 document.addEventListener('DOMContentLoaded', async () => {
   const b = document.getElementById('editorVersionBadge');
   if (b) b.textContent = EDITOR_VERSION;
@@ -2865,6 +2867,26 @@ const GH_BRANCH = 'main';
 // used to own this constant; unrelated to that removal otherwise.
 const RAW_BASE  = `https://raw.githubusercontent.com/${GH_REPO}`;
 const GH_TOKEN_KEY = 'motu-editor-gh-token';
+// v1.27 / editor v1.40.0 (review #60): optional session-only token. Both admin
+// tools share this origin's localStorage with the public pages; with the
+// setting on, the token lives in sessionStorage and is gone when the tab
+// closes. Off by default (unchanged behaviour). Shared pref for both tools.
+const TOKEN_SESSION_PREF = 'motu-token-session';
+const tokStore = {
+  sessionOnly() { try { return localStorage.getItem(TOKEN_SESSION_PREF) === '1'; } catch { return false; } },
+  get(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch { return null; } },
+  set(k, v) {
+    try {
+      if (tokStore.sessionOnly()) { sessionStorage.setItem(k, v); localStorage.removeItem(k); }
+      else { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
+    } catch {}
+  },
+  remove(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+  setSessionOnly(on, keys) {
+    try { if (on) localStorage.setItem(TOKEN_SESSION_PREF, '1'); else localStorage.removeItem(TOKEN_SESSION_PREF); } catch {}
+    for (const k of keys) { const v = tokStore.get(k); if (v) tokStore.set(k, v); }   // move it to the right store now
+  },
+};
 const RAW_IMG = `https://raw.githubusercontent.com/${GH_REPO}/${GH_BRANCH}/images`;
 
 // Shared payload builder used by both download and commit flows.
@@ -2932,7 +2954,7 @@ function buildPayloads() {
 function saveGhToken() {
   const token = document.getElementById('ghTokenInput').value.trim();
   if (!token) { alert('Please enter a token.'); return; }
-  localStorage.setItem(GH_TOKEN_KEY, token);
+  tokStore.set(GH_TOKEN_KEY, token);
   document.getElementById('ghTokenModal').style.display = 'none';
   _doCommit(token);
 }
@@ -2953,7 +2975,7 @@ function commitToGitHub() {
       && deletedFigs.size === 0 && manualFigs.length === 0 && _stagedImageCount(merged) === 0) {
     alert('No decisions or edits to commit.'); return;
   }
-  const token = localStorage.getItem(GH_TOKEN_KEY);
+  const token = tokStore.get(GH_TOKEN_KEY);
   if (!token) {
     document.getElementById('ghTokenModal').style.display = 'flex';
     return;
@@ -3008,7 +3030,7 @@ function setLiveStatus(seq, color, text, detail) {
 }
 
 async function checkDataLive() {
-  const token = localStorage.getItem(GH_TOKEN_KEY);
+  const token = tokStore.get(GH_TOKEN_KEY);
   if (!token) { setLiveStatus(_liveSeq, 'grey', 'No token — save one first'); return; }
   const seq = ++_liveSeq;
   const headers = { 'Authorization': `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' };
@@ -3279,7 +3301,7 @@ async function _doCommit(token) {
     if (btn) { btn.textContent = origLabel; btn.disabled = false; }
     _commitLog('err', `✗ ${err.message}`);
     if (err.message.includes('401') || err.message.includes('Bad credentials')) {
-      localStorage.removeItem(GH_TOKEN_KEY);
+      tokStore.remove(GH_TOKEN_KEY);
       _commitLog('err', '  Token rejected — re-enter in the prompt');
       document.getElementById('ghTokenModal').style.display = 'flex';
     }
@@ -3394,6 +3416,8 @@ async function syncConstantsFromStateJs() {
 // v1.25: syncConstantsFromStateJs() is now invoked from the DOMContentLoaded
 // handler (above), immediately before loadFromFetch(), so constants are synced
 // before the live catalog/loadouts/queues are ingested.
+
+try { const cb = document.getElementById('tokenSessionOnly'); if (cb) cb.checked = tokStore.sessionOnly(); } catch {}
 </script>
 </body>
 </html>

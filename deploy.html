@@ -13,6 +13,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'">
 <title>MOTU Collector — Deploy</title>
 <!-- ════════════════════════════════════════════════════════════════
+     deploy.html  v1.27
+       • v1.27: "Forget the token when this tab closes" option (token in
+         sessionStorage, review #60).
+       • v1.27: PATH_MAP + desktop.js (desktop.html's script, moved out of
+         the page for its strict CSP — review #60).
      deploy.html  v1.26
        • v1.26: Identify-by-Photo cleanup (handoff9 open item 1). PATH_MAP
          drops 'identify.js' and 'identify-worker.js'. Ships with a
@@ -445,7 +450,7 @@
 <body>
 
 <header>
-  <h1>⚔ MOTU Collector — Deploy <span style="font-size:12px;font-weight:400;color:var(--t3);vertical-align:middle;margin-left:6px">v1.26</span></h1>
+  <h1>⚔ MOTU Collector — Deploy <span style="font-size:12px;font-weight:400;color:var(--t3);vertical-align:middle;margin-left:6px">v1.27</span></h1>
   <p>Drop updated files to commit them directly to <code>shkankin/motu-images</code>. Backend files (<code>pricing-worker.js</code>, <code>wrangler.toml</code>) deploy to <code>backend/</code>. Scripts (<code>.py</code>) to <code>scripts/</code>. Workflows (<code>.yml</code>) to <code>.github/workflows/</code>. Images (<code>.jpg</code>/<code>.png</code>) to <code>images/</code>.</p>
 </header>
 
@@ -457,6 +462,7 @@
     <button onclick="saveToken()">Save</button>
     <button class="danger" onclick="clearToken()">Clear</button>
   </div>
+  <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" id="tokenSessionOnly" onchange="tokStore.setSessionOnly(this.checked, [TOKEN_KEY])"> Forget the token when this tab closes (safer; you'll paste it again next time)</label>
   <div class="token-status" id="tokenStatus">No token saved</div>
 </div>
 
@@ -505,6 +511,26 @@
 const REPO   = 'shkankin/motu-images';
 const BRANCH = 'main';
 const TOKEN_KEY = 'motu-deploy-gh-token';
+// v1.27 / editor v1.40.0 (review #60): optional session-only token. Both admin
+// tools share this origin's localStorage with the public pages; with the
+// setting on, the token lives in sessionStorage and is gone when the tab
+// closes. Off by default (unchanged behaviour). Shared pref for both tools.
+const TOKEN_SESSION_PREF = 'motu-token-session';
+const tokStore = {
+  sessionOnly() { try { return localStorage.getItem(TOKEN_SESSION_PREF) === '1'; } catch { return false; } },
+  get(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch { return null; } },
+  set(k, v) {
+    try {
+      if (tokStore.sessionOnly()) { sessionStorage.setItem(k, v); localStorage.removeItem(k); }
+      else { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
+    } catch {}
+  },
+  remove(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+  setSessionOnly(on, keys) {
+    try { if (on) localStorage.setItem(TOKEN_SESSION_PREF, '1'); else localStorage.removeItem(TOKEN_SESSION_PREF); } catch {}
+    for (const k of keys) { const v = tokStore.get(k); if (v) tokStore.set(k, v); }   // move it to the right store now
+  },
+};
 
 // ── File → repo path mapping ──────────────────────────────────────
 const PATH_MAP = {
@@ -524,6 +550,7 @@ const PATH_MAP = {
   'stats.js':             'js/stats.js',
   'share.js':             'js/share.js',
   'tutorial.js':          'js/tutorial.js',
+  'desktop.js':           'js/desktop.js',     // v1.27: desktop.html's script, moved out for its CSP (review #60)
   'pricing-worker.js':    'backend/pricing-worker.js',
   'wrangler.toml':        'backend/wrangler.toml',
   // root
@@ -582,7 +609,7 @@ const PROTECTED_DELETE = new Set([
 
 // ── Token ──────────────────────────────────────────────────────────
 function loadToken() {
-  const t = localStorage.getItem(TOKEN_KEY);
+  const t = tokStore.get(TOKEN_KEY);
   if (t) {
     document.getElementById('tokenInput').value = t;
     setTokenStatus('ok', '✓ Token saved');
@@ -596,7 +623,7 @@ function onTokenInput() { updateDeployBtn(); }
 function saveToken() {
   const t = document.getElementById('tokenInput').value.trim();
   if (!t) { alert('Enter a token first.'); return; }
-  localStorage.setItem(TOKEN_KEY, t);
+  tokStore.set(TOKEN_KEY, t);
   setTokenStatus('ok', '✓ Token saved — verifying…');
   updateDeployBtn();
   verifyToken(t);                   // v1.2: confirm scope/repo on save
@@ -631,7 +658,7 @@ async function verifyToken(token) {
 
 function clearToken() {
   _verifySeq++;                     // cancel any in-flight verify
-  localStorage.removeItem(TOKEN_KEY);
+  tokStore.remove(TOKEN_KEY);
   document.getElementById('tokenInput').value = '';
   setTokenStatus('', 'No token saved');
   updateDeployBtn();
@@ -644,7 +671,7 @@ function setTokenStatus(cls, msg) {
 }
 
 function getToken() {
-  return document.getElementById('tokenInput').value.trim() || localStorage.getItem(TOKEN_KEY) || '';
+  return document.getElementById('tokenInput').value.trim() || tokStore.get(TOKEN_KEY) || '';
 }
 
 // ── Drop zone ──────────────────────────────────────────────────────
@@ -947,7 +974,7 @@ async function deploy() {
     btn.disabled = false;
     updateDeployBtn();
     if (err.message.includes('401') || err.message.includes('Bad credentials')) {
-      localStorage.removeItem(TOKEN_KEY);
+      tokStore.remove(TOKEN_KEY);
       setTokenStatus('bad', '✗ Token rejected — please re-enter');
     }
   }
@@ -1283,7 +1310,7 @@ function stopPolling() {
 
 // Check Pages status on load so the card shows current state immediately
 window.addEventListener('load', () => {
-  const t = localStorage.getItem(TOKEN_KEY);
+  const t = tokStore.get(TOKEN_KEY);
   if (t) setTimeout(checkPagesStatus, 500);
 });
 
@@ -1340,6 +1367,8 @@ async function downloadFromRepo() {
   btn.disabled = false;
   btn.textContent = '⬇ Download from repo';
 }
+
+try { const cb = document.getElementById('tokenSessionOnly'); if (cb) cb.checked = tokStore.sessionOnly(); } catch {}
 </script>
 </body>
 </html>
