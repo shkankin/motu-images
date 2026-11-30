@@ -12,6 +12,7 @@
   --bg3: #232736;       /* Input / elevated */
   --bd:  #363c52;       /* Subtle borders */
   --acc: #a855f7;       /* Serpent violet */
+  --acc-ink: #c084fc;   /* v8.27: accent as TEXT on the dark bg (#a855f7 is 4.2:1 there; this is ≥ 6:1) */
   --gold:#3b82f6;       /* Cobalt highlight (the "gold" accent slot) */
   --t1:  #f8fafc;
   --t2:  #94a3b8;
@@ -30,11 +31,13 @@
 }
 
 [data-theme="skeletor"] {
+  --acc-ink: var(--acc);   /* v8.27: already passes */
   --bg: #090212; --bg2: #16062b; --bg3: #220b40; --bd: #361850;
   --acc: #b14eff; --gold: #f2e162; --rd: #d63a76;
   --t1: #faf5ff; --t2: #c0a8e6; --t3: #9a83c2; --btn-t: #ffffff;   /* v8.19: t3 was #8a71b5 (4.3:1 on bg3), now 5.4:1 */
 }
 [data-theme="heman"] {
+  --acc-ink: var(--acc);   /* v8.27: already passes */
   --bg: #140803; --bg2: #241107; --bg3: #351c0e; --bd: #4a2916;
   --acc: #cbd5e1; --gold: #ff8a1f; --rd: #c43d2a;
   --t1: #fff7ed; --t2: #d6c5b3; --t3: #ab9683; --btn-t: #000000;   /* v8.19: t3 was #a38d7a, now 5.6:1 on bg3 */
@@ -61,6 +64,8 @@
   --bg3: #f1f5f9;       /* inputs / elevated */
   --bd:  #cbd5e1;       /* light slate borders */
   --acc: #0284c7;       /* sky-600 — Sorceress falcon blue */
+  --acc-ink: #0369a1;   /* v8.27: sky-700 — accent as TEXT (4.1:1 → ≥ 5.5:1 on the pale panels) */
+  --acc-fill: #0369a1;  /* v8.27: accent behind light text (tour button: 3.8:1 → ≥ 5.5:1) */
   --gold:#c2410c;       /* orange-700 — falcon plumage accent (the "gold" slot). v8.19: was #ea580c (3.6:1 on white), now 5.2:1 */
   --t1:  #0f172a;       /* slate-900 primary text */
   --t2:  #334155;       /* slate-700 secondary */
@@ -4086,3 +4091,17 @@ select.ghost-input.vendor-select {
   #printArea .pc-name em { font-style: normal; font-size: 8.5pt; color: #444; border: 1px solid #888; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
   #printArea .pc-meta { flex: 0 0 auto; font-size: 9pt; color: #333; }
 }
+
+/* v8.27 (review #82): "(1 listing)" note on a price from a single eBay listing */
+.market-line .mk-one, .mv-inline .mv-one { font-style: normal; font-size: 12px; font-weight: 500; color: var(--t3); }
+
+/* ── v8.27: remaining contrast failures (handoff11), measured in all four themes ── */
+.bottom-nav button.active { color: var(--acc-ink, var(--acc)); }
+.bottom-nav button.active .badge { background: var(--acc-fill, var(--acc)); }
+/* Light theme: the status pastels, the hard-coded #a78bfa of Add Copy and the
+   gold of Add Variant are text on a near-white tint there (1.6–4.35:1). */
+[data-theme="light"] .status-pill.active { color: color-mix(in srgb, var(--status-color) 45%, #000); }
+[data-theme="light"] .action-btn.purple-btn { color: #6d28d9; }
+[data-theme="light"] .action-btn.primary { color: color-mix(in srgb, var(--gold) 75%, #000); }
+/* v8.27: Grayskull's blue "gold" (#3b82f6) as button text on its dark tint was 3.9:1 */
+[data-theme="eternia"] .action-btn.primary { color: color-mix(in srgb, var(--gold) 65%, #fff); }

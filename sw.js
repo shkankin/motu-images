@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.27 changelog:
+//   • CACHE bumped to v8.27. No service-worker logic change.
+//   • #25 Community-pack images: only raw.githubusercontent.com URLs are kept (on import and for
+//     packs already installed) — any other host would see who opens those figures.
+//   • #26 Offline Images: before a download that would leave under ~50 MB of this app's storage,
+//     say how much it needs and how much is left, and ask. (The picture cache itself is bounded
+//     by the catalog, ~92 MB for everything, so no eviction was added.)
+//   • #82 A price taken from a single eBay listing or sale says "(1 listing)" / "(1 sale)".
+//   • Contrast (handoff11 list, measured in all four themes, now ≥ 4.5:1 each): active tab
+//     (light 4.1, Grayskull 4.2), tour button (light 3.8), Owned pill (light 1.6), Add Copy
+//     (light 2.3 — hard-coded #a78bfa), Add Variant (light 4.35, Grayskull 3.9).
 // v8.26 changelog:
 //   • CACHE bumped to v8.26. Service worker, from the hostile review (numbers are its findings).
 //   • #1 Install is all-or-nothing: every SHELL file must arrive before any is written; a failed
@@ -2429,7 +2440,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.26';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.27';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

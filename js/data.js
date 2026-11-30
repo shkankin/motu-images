@@ -162,6 +162,7 @@ function sanitizeFigFields(f) {
   return out;
 }
 
+const PACK_IMG_RE = /^https:\/\/raw\.githubusercontent\.com\/[^?#\s]+\.(?:jpe?g|png|webp)$/i;   // v8.27 (#25)
 function sanitizePack(raw) {
   if (!raw || typeof raw !== 'object' || raw.format !== PACK_FORMAT) return null;
   const packId = _packSlug(raw.packId);
@@ -200,7 +201,10 @@ function sanitizePack(raw) {
     if (f.year) { const y = Number(f.year); if (Number.isFinite(y)) out.year = y; }
     if (f.retail) { const r = Number(f.retail); if (Number.isFinite(r) && r > 0) out.retail = r; }
     if (f.upc) out.upc = String(f.upc).slice(0, 20);
-    if (f.imageUrl && /^https:\/\//.test(String(f.imageUrl))) out.imageUrl = String(f.imageUrl).slice(0, 300);
+    // v8.27 (review #25): pack art from the image repo's host only. Any other
+    // https host would learn the IP address and timing of everyone who opens
+    // the pack's figures (the page CSP also blocks it, so it only broke).
+    if (f.imageUrl && PACK_IMG_RE.test(String(f.imageUrl))) out.imageUrl = String(f.imageUrl).slice(0, 300);
     // v7.80: repo art for curated packs. A figure may carry a slug; its
     // art then resolves as images/<slug>.jpg from the image repo, same
     // pipeline (and same SW image cache) as official figures. The slug
@@ -274,7 +278,7 @@ function applyPacks() {
       // re-import. Art: explicit imageUrl wins, else repo art via slug.
       const { variantOf, variantName, ...pf } = f;
       added.push({ ...pf, source: 'pack:' + packId, slug: pf.slug || '',
-                   image: pf.imageUrl || (pf.slug ? `${IMG}/${pf.slug}.jpg` : '') });
+                   image: (pf.imageUrl && PACK_IMG_RE.test(pf.imageUrl) ? pf.imageUrl : '') || (pf.slug ? `${IMG}/${pf.slug}.jpg` : '') });   // v8.27 (#25): packs installed earlier too
     }
   }
   if (added.length || kept.length !== S.figs.length) {

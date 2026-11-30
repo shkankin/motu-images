@@ -339,6 +339,22 @@ async function startOfflineSave() {
   const todo = _offlineUrls(scope).filter(u => !have.has(u));
   const pTodo = _offlinePriceFigs();
   if (!todo.length && !pTodo.length) return;
+  // v8.27 (review #26): pictures share this app's storage allowance with the
+  // collection, photos and journal. Before a big download, check there is
+  // room for it with plenty to spare; if not, say so and let the user choose.
+  if (todo.length && navigator.storage?.estimate) {
+    try {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      const need = todo.length * 70 * 1024;                 // ~63 KB per catalog picture, rounded up
+      const free = quota - usage;
+      const reserve = 50 * 1024 * 1024;                     // keep room for the collection, photos and backups
+      if (quota && free - need < reserve) {
+        const mb = n => Math.max(0, Math.round(n / 1048576));
+        const ok = await appConfirm(`This saves about ${mb(need)} MB of pictures, but this app has only about ${mb(free)} MB of storage left on this device. Filling it up could stop your collection changes and photos from saving. Download anyway?`, { danger: true, ok: 'Download anyway', cancel: 'Cancel' });
+        if (!ok) return;
+      }
+    } catch {}
+  }
   const run = S._offline = { total: todo.length, done: 0, failed: 0, stop: false, pTotal: pTodo.length, pDone: 0, pGot: 0 };
   refreshSheetBody();
   let cache = null;

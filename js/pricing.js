@@ -356,7 +356,9 @@ export function renderMarketLine(f) {
   const val = (label, b) => {
     if (!b) return '';
     const p = Number.isFinite(b.median) ? b.median : b.avg;
-    return `<span class="mk-val${b.confidence === 'low' ? ' mk-dim' : ''}">${label} <b>${fmt(p)}</b></span>`;
+    // v8.27 (review #82): a price from ONE listing says so — one outlier
+    // listing could otherwise pass for a market value.
+    return `<span class="mk-val${b.confidence === 'low' ? ' mk-dim' : ''}">${label} <b>${fmt(p)}</b>${b.n === 1 ? ' <i class="mk-one">(1 listing)</i>' : ''}</span>`;
   };
   const pair = b => b ? [val('Sealed', b.sealed), val('Loose', b.loose)].filter(Boolean).join('<span class="mk-dot">·</span>') : '';
   const cnt = b => (b?.sealed?.n || 0) + (b?.loose?.n || 0);
@@ -560,7 +562,8 @@ export function renderMarketValueBlock(figId, paidArr, condition) {
   const sold = d === _soldOf(dd);
   const label = sold ? 'eBay Sold' : 'eBay Asking';
   const title = sold ? `Median of ${bucket.n} eBay sales in the last 90 days` : `Median of ${bucket.n} eBay Buy It Now listings`;
-  return `<span class="mv-inline${dimClass}" title="${title}">${label}: <span class="price">${fmtMoney(price)}</span></span>`;
+  const one = bucket.n === 1 ? ` <span class="mv-one">(1 ${sold ? 'sale' : 'listing'})</span>` : '';   // v8.27 (review #82)
+  return `<span class="mv-inline${dimClass}" title="${title}">${label}: <span class="price">${fmtMoney(price)}</span>${one}</span>`;
 }
 
 // v6.67: synchronous cached asking price for a figure record. Mirrors the
