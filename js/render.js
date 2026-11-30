@@ -359,9 +359,16 @@ function showUpdateBanner(version) {
     <span style="flex:1">✦ ${version ? `Version ${String(version).replace(/[^\w.]/g, '')} is ready` : 'Update ready'} — tap to restart</span>
     <button id="updateBannerDismiss" style="background:rgba(0,0,0,.18);border:none;border-radius:8px;color:inherit;font-size:12px;font-weight:700;padding:5px 10px;cursor:pointer;flex-shrink:0">Later</button>
   `;
-  el.addEventListener('click', e => {
+  el.addEventListener('click', async e => {
     if (e.target.id === 'updateBannerDismiss') { el.remove(); return; }
-    window.location.reload();
+    // v8.26: a new version waits until asked (sw.js no longer skips waiting
+    // on its own). Activate it, then reload once it controls the page.
+    const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
+    if (reg && reg.waiting) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(() => window.location.reload(), 4000);   // fallback
+    } else window.location.reload();
   });
   document.body.appendChild(el);
 }
@@ -682,7 +689,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.25</span></div>
+          <div class="logo-subtitle text-dim text-upper">${stats.total} Figures · ${stats.owned} Owned · <span class="text-gold" style="text-transform:none">v8.26</span></div>
         </div>
       </div>
       <div class="header-actions">

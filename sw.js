@@ -3,6 +3,21 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.26 changelog:
+//   • CACHE bumped to v8.26. Service worker, from the hostile review (numbers are its findings).
+//   • #1 Install is all-or-nothing: every SHELL file must arrive before any is written; a failed
+//     install keeps the working version (it used to skip failures, skipWaiting, and let activate
+//     delete the complete old cache — an app that couldn't start offline).
+//   • #1 The shell is served cache-first from that one versioned cache, so a page never mixes
+//     modules from two versions (network-first per file with a 2.5 s deadline could). No more
+//     skipWaiting on install: the new version waits; the app's update banner activates it
+//     (SKIP_WAITING) and reloads, and closing every app window activates it too. The banner now
+//     also appears as soon as a new version has finished installing.
+//   • #39 Same-origin audio: range requests are answered from one cached copy of the whole file
+//     (a 206 can't be cached, so the theme track was re-downloaded on every play).
+//   • #40 Navigations outside the shell are cached once, without their query string.
+//   • Unchanged: the share-target POST branch and motu-share-inbox, IMG_CACHE, the .webp and
+//     figures/af411-paths/loadouts.json rules, UPDATE_AVAILABLE on activate.
 // v8.25 changelog:
 //   • CACHE bumped to v8.25. Performance, from the hostile review (numbers are its findings).
 //   • #14 Grid list: a re-render while the rest of the grid was still being added (search, filter,
@@ -2414,7 +2429,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.25';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.26';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -2445,10 +2460,13 @@ function networkFirstWithDeadline(e, cacheName) {
   const req = e.request;
   // v7.87: 'no-cache' (revalidate, allow a cheap 304) instead of 'reload'
   // (always re-transfer the full body). Same freshness, far less data.
+  // v8.26 (review #40): a navigation is stored once, without its query
+  // string (?m=1, ?action=…) — it used to be one cache entry per variant.
+  const putKey = req.mode === 'navigate' ? (u => u.origin + u.pathname)(new URL(req.url)) : req;
   const net = fetch(req, { cache: 'no-cache' }).then(res => {
     if (res.ok && req.method === 'GET') {
       const clone = res.clone();
-      caches.open(cacheName).then(c => c.put(req, clone)).catch(() => {});
+      caches.open(cacheName).then(c => c.put(putKey, clone)).catch(() => {});
     }
     return res;
   });
@@ -2570,20 +2588,30 @@ const SHELL = [
   'js/delegate-handlers.js',
 ];
 
+// v8.26 (review #1): install is all-or-nothing. It used to swallow every
+// failed fetch and then skipWaiting(), and activate deleted the old cache —
+// one dropped request left a shell cache missing a module, the complete old
+// one gone, and an app that could not start offline. Now every SHELL file is
+// fetched first; only if ALL arrive are they written, and a failure rejects
+// the install so the browser keeps the working version and retries later.
+// No skipWaiting: the new version waits until the user taps the update
+// banner (the app sends SKIP_WAITING) or every app window has closed, so a
+// running page never gets modules from two versions.
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c =>
-      // {cache:'reload'} bypasses the HTTP cache so we always seed the
-      // shell from the network on a fresh install. cache.addAll() uses the
-      // default fetch, which may pull a stale HTML copy if the server
-      // sends a long Cache-Control.
-      Promise.all(SHELL.map(url =>
-        fetch(url, {cache: 'reload'})
-          .then(res => res.ok ? c.put(url, res) : null)
-          .catch(() => null)
-      ))
-    ).then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    // {cache:'reload'} bypasses the HTTP cache so the shell is seeded from the network.
+    const responses = await Promise.all(SHELL.map(async url => {
+      const res = await fetch(url, { cache: 'reload' });
+      if (!res.ok) throw new Error(`install: ${url} → ${res.status}`);
+      return [url, res];
+    }));
+    const c = await caches.open(CACHE);
+    await Promise.all(responses.map(([url, res]) => c.put(url, res)));
+  })());
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();   // v8.26: the update banner was tapped
 });
 
 self.addEventListener('activate', e => {
@@ -2606,6 +2634,40 @@ self.addEventListener('activate', e => {
     }
   })());
 });
+
+// v8.26 (review #1): the shell is served CACHE-FIRST from the one versioned
+// cache the install filled completely. It used to be network-first per file
+// with a 2.5 s deadline, so one slow launch could load render.js fresh and
+// data.js stale — modules from two versions in one page — and every
+// network answer was written back into the cache file by file. Updates now
+// arrive as a new service worker (every release changes CACHE), installed in
+// full, then activated from the update banner.
+const SHELL_PATHS = new Set(SHELL.map(u => new URL(u, self.location).pathname));
+const SCOPE_PATH = new URL('./', self.location).pathname;
+function shellKey(url) {
+  if (url.origin !== self.location.origin) return null;
+  const p = url.pathname === SCOPE_PATH ? SCOPE_PATH + 'index.html' : url.pathname;
+  return SHELL_PATHS.has(p) ? new URL(p, self.location).href : null;
+}
+
+// v8.26 (review #39): audio elements ask for byte ranges, and a 206 can't be
+// put in a cache — the theme track was re-downloaded on every play. Fetch
+// and cache the whole file once; answer range requests from it.
+async function _rangeFrom(req, res) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+  if (!m) return res;
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  let start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+  let end = (m[1] !== '' && m[2] !== '') ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  return new Response(buf.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': res.headers.get('content-type') || 'audio/mpeg',
+    'Content-Range': `bytes ${start}-${end}/${size}`,
+    'Content-Length': String(end - start + 1),
+    'Accept-Ranges': 'bytes',
+  } });
+}
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -2670,15 +2732,18 @@ self.addEventListener('fetch', e => {
   // survives activate(), which deletes every cache except CACHE and
   // IMG_CACHE. Must sit ABOVE the catch-all network-first branch.
   if (url.origin === location.origin && /\.(mp3|ogg|m4a)$/.test(url.pathname)) {
-    e.respondWith(
-      caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-        if (res.ok) {
-          const clone = res.clone();
-          e.waitUntil(caches.open(IMG_CACHE).then(c => c.put(e.request, clone)));
-        }
-        return res;
-      }))
-    );
+    const key = url.origin + url.pathname;   // v8.26 (#39): one entry, whole file
+    e.respondWith((async () => {
+      let res = await caches.match(key);
+      if (!res) {
+        const full = await fetch(key);       // no Range header → 200 with the whole file
+        if (!full.ok) return full;
+        const clone = full.clone();
+        e.waitUntil(caches.open(IMG_CACHE).then(c => c.put(key, clone)).catch(() => {}));
+        res = full;
+      }
+      return e.request.headers.has('range') ? _rangeFrom(e.request, res) : res;
+    })());
     return;
   }
 
@@ -2736,6 +2801,14 @@ self.addEventListener('fetch', e => {
   // Network-first means a brief extra round-trip on each navigation, but for
   // a PWA installed on-device this is negligible, and the cache still
   // provides full offline support when the network is unavailable.
+  // v8.26 (review #1): app shell — cache-first from the complete versioned
+  // cache (navigations match without their query string, #40).
+  const sk = e.request.method === 'GET' ? shellKey(url) : null;
+  if (sk) {
+    e.respondWith(caches.open(CACHE).then(c => c.match(sk)).then(hit => hit || fetch(e.request)));
+    return;
+  }
+
   if (e.request.mode === 'navigate' || url.pathname.endsWith('.html')) {
     e.respondWith(networkFirstWithDeadline(e, CACHE));
     return;

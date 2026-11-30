@@ -416,7 +416,15 @@ if ('serviceWorker' in navigator) {
     // v7.94: actively look for a new version. Without this an installed app
     // that is resumed from the background (no page load) never re-checks
     // sw.js, so a fresh release could stay invisible across "restarts".
-    const check = () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); };
+    const check = () => { if (document.visibilityState === 'visible') reg?.update().catch(() => {}); };
+    // v8.26: a new version now WAITS after installing (sw.js). Offer it as
+    // soon as it is ready — at launch or whenever one finishes installing.
+    const offer = () => { if (reg?.waiting && navigator.serviceWorker.controller) showUpdateBanner(); };
+    offer();
+    reg?.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
+    });
     document.addEventListener('visibilitychange', check);
     setInterval(check, 30 * 60 * 1000);
   }).catch(() => {});
