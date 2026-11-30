@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.33 changelog:
+//   • CACHE bumped to v8.33. No service-worker logic change. Owner feedback on the figure screen.
+//   • The "I have it" / "Not yet" captions are gone: one plain row of three equal status buttons.
+//   • A figure you don't own yet has a main button beside More: "Mark as received" for an order,
+//     "Mark as owned" otherwise (More used to sit alone). The bar now refreshes with the status
+//     (renderDetailActionBar), so its main button can't go stale after a status tap.
+//   • The photo star's "Main" word (v8.31) overflowed its round button; the meaning stays in its
+//     tooltip and screen-reader label.
 // v8.32 changelog:
 //   • CACHE bumped to v8.32. No service-worker logic change. Owner-approved UI review #8 and #9.
 //   • #8 List thumbnails of catalog card art zoom onto the figure in its bubble (your own photos
@@ -2497,7 +2505,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.32';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.33';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

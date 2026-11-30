@@ -709,7 +709,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.32</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.33</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1861,10 +1861,9 @@ function renderDetailStatusBlock(f, c) {
   const had = c.status === 'owned' || c.status === 'for-sale';
   const pill = (s, label, ic, active, statusVal) =>
     `<button class="status-pill ${active?'active':''}" style="--status-color:${STATUS_HEX[s]}" data-action="set-status" data-fig-id="${eId}" data-status="${esc(statusVal)}" aria-pressed="${active}">${icon(ic, 16)}<span>${label}</span></button>`;
-  let h = `<div class="status-groups">
-    <div class="sg"><div class="sg-l">I have it</div><div class="sg-row">${pill('owned', 'Owned', ICO.check, had, c.status === 'for-sale' ? 'for-sale' : 'owned')}</div></div>
-    <div class="sg"><div class="sg-l">Not yet</div><div class="sg-row">${pill('wishlist', STATUS_LABEL.wishlist, ICO.heart, c.status === 'wishlist', 'wishlist')}${pill('ordered', STATUS_LABEL.ordered, ICO.box || ICO.cart || ICO.check, c.status === 'ordered', 'ordered')}</div></div>
-  </div>`;
+  // v8.33 (owner): the "I have it" / "Not yet" captions are gone — one plain
+  // row of three equal buttons. For Sale stays in the Owned card.
+  let h = `<div class="status-row3">${pill('owned', 'Owned', ICO.check, had, c.status === 'for-sale' ? 'for-sale' : 'owned')}${pill('wishlist', STATUS_LABEL.wishlist, ICO.heart, c.status === 'wishlist', 'wishlist')}${pill('ordered', STATUS_LABEL.ordered, ICO.box || ICO.cart || ICO.check, c.status === 'ordered', 'ordered')}</div>`;
 
   if (c.status) {
     const showsCopies = c.status === 'owned' || c.status === 'for-sale';
@@ -2150,6 +2149,33 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   return h;
 }
 
+
+// v8.33: the figure screen's bottom bar, on its own so a status change can
+// refresh it (patchDetailStatus) — it used to be built once with the screen,
+// so its main button could go stale after tapping a status.
+// v6.91: fixed bottom action bar. v8.29 (UI review #6): one main action and
+// everything else in a "More" menu with full labels.
+function renderDetailActionBar(f, c) {
+  const eId = esc(f.id);
+    const supportsVariants = f.line !== 'kids-core' && f.line !== 'custom';
+    const showsCopies = c.status === 'owned' || c.status === 'for-sale';
+    const item = (action, label, ic, cls = '') => `<button class="detail-more-item${cls}" role="menuitem" data-action="${action}" data-fig-id="${eId}">${icon(ic, 16)}<span>${label}</span></button>`;
+    const items = [item('open-figure-editor', 'Edit catalog info', ICO.edit)];
+    if (supportsVariants) {
+      items.push(item('open-af411', 'View on AF411 ↗', ICO.external));
+      items.push(item('add-variant', 'Add a variant', ICO.plus));
+    }
+    if (f.source === 'custom-local' && !f.variantOf) items.push(item('delete-custom-fig', 'Delete this figure', ICO.trash, ' danger'));
+    // v8.33 (owner): a figure you don't own yet gets a real main button too —
+    // "More" on its own looked unfinished. An order becomes "Mark as
+    // received"; anything else "Mark as owned" (same as the Owned button).
+    const main = showsCopies
+      ? `<button data-action="add-copy" data-fig-id="${eId}" class="action-btn action-main">${icon(ICO.plus, 16)}<span>Add another copy</span></button>`
+      : `<button data-action="set-status" data-fig-id="${eId}" data-status="owned" class="action-btn action-main">${icon(ICO.check, 16)}<span>${c.status === 'ordered' ? 'Mark as received' : 'Mark as owned'}</span></button>`;
+    return `<div class="detail-more-menu" id="detailMoreMenu" role="menu" hidden>${items.join('')}</div>
+      <div class="action-bar-bottom" style="grid-template-columns:1fr auto">${main}<button class="action-btn action-more" data-action="toggle-detail-more" aria-haspopup="menu" aria-expanded="false" aria-controls="detailMoreMenu" aria-label="More actions">${icon(ICO.more || ICO.menu, 18)}<span>More</span></button></div>`;
+}
+
 function patchDetailStatus() {
   if (S.screen !== 'figure' || !S.activeFig) return;
   const el = document.getElementById('detailStatusBlock');
@@ -2163,6 +2189,14 @@ function patchDetailStatus() {
   const savedTop = scroller ? scroller.scrollTop : 0;
   const c = S.coll[S.activeFig.id] || {};
   el.innerHTML = renderDetailStatusBlock(S.activeFig, c);
+  // v8.33: the bottom bar's main button depends on the status too.
+  const bar = document.querySelector('.action-bar-bottom'), menu = document.getElementById('detailMoreMenu');
+  if (bar && menu) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = renderDetailActionBar(S.activeFig, c);
+    menu.replaceWith(tmp.querySelector('#detailMoreMenu'));
+    bar.replaceWith(tmp.querySelector('.action-bar-bottom'));
+  }
   if (scroller) {
     // restore after layout settles; clamp to the new max so we never overscroll
     requestAnimationFrame(() => {
@@ -2246,7 +2280,7 @@ function renderDetail() {
             <img src="${esc(s.url)}" alt="${esc(s.label || f.name)}" ${s.stock ? `data-error-action="img-error" data-fig-id="${eId}"` : ''}>
             ${s.label ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
             ${!s.stock ? `<button class="photo-slide-remove" data-action="remove-photo" data-fig-id="${eId}" data-photo-n="${s.n}" aria-label="Remove photo" title="Remove photo">${icon(ICO.x,14)}</button>` : ''}
-            <button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}${isDef ? '<span class="photo-main-label">Main</span>' : ''}</button>
+            <button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}</button>
           </div>`;
         }).join('')}
       </div>
@@ -2364,31 +2398,7 @@ function renderDetail() {
     <div class="detail-spacer"></div>
     </div>
   </div>
-  ${(() => {
-    // v6.91: fixed bottom action bar (matches the showcase mock's structure:
-    // equal-width grid, utilities + a gold primary creation action). A
-    // collection app keeps status + data up top; AF411/Edit are utilities,
-    // Add Variant is the creation action from a figure's context (adding a
-    // brand-new unrelated figure happens from the list screen, not here).
-    // v8.29 (UI review #6): one main action — "Add another copy" when you
-    // own the figure — and everything else in a "⋯" menu with full labels.
-    // Four equal buttons ("AF411", "Edit", Add Copy, Add Variant) gave no
-    // clue which mattered or what "Edit" edited.
-    const supportsVariants = f.line !== 'kids-core' && f.line !== 'custom';
-    const showsCopies = c.status === 'owned' || c.status === 'for-sale';
-    const item = (action, label, ic, cls = '') => `<button class="detail-more-item${cls}" role="menuitem" data-action="${action}" data-fig-id="${eId}">${icon(ic, 16)}<span>${label}</span></button>`;
-    const items = [item('open-figure-editor', 'Edit catalog info', ICO.edit)];
-    if (supportsVariants) {
-      items.push(item('open-af411', 'View on AF411 ↗', ICO.external));
-      items.push(item('add-variant', 'Add a variant', ICO.plus));
-    }
-    if (f.source === 'custom-local' && !f.variantOf) items.push(item('delete-custom-fig', 'Delete this figure', ICO.trash, ' danger'));
-    const main = showsCopies
-      ? `<button data-action="add-copy" data-fig-id="${eId}" class="action-btn action-main">${icon(ICO.plus, 16)}<span>Add another copy</span></button>`
-      : '<span></span>';
-    return `<div class="detail-more-menu" id="detailMoreMenu" role="menu" hidden>${items.join('')}</div>
-      <div class="action-bar-bottom" style="grid-template-columns:1fr auto">${main}<button class="action-btn action-more" data-action="toggle-detail-more" aria-haspopup="menu" aria-expanded="false" aria-controls="detailMoreMenu" aria-label="More actions">${icon(ICO.more || ICO.menu, 18)}<span>More</span></button></div>`;
-  })()}`;
+  ${renderDetailActionBar(f, c)}`;
   if (S.photoViewer) html += renderPhotoViewer();
   if (S.sheet) html += renderSheet();
   app().innerHTML = html;
