@@ -3,6 +3,18 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.29 changelog:
+//   • CACHE bumped to v8.29. No service-worker logic change. Owner-approved UI review items.
+//   • #11 (option A) "Update figure catalog" is a Menu row that says when the catalog last
+//     updated; the unlabeled header refresh icon (read as "sync my collection") is gone — the
+//     header shows that icon only while offline, as the offline indicator.
+//   • #12 Wishlist tab: a fourth bottom tab with its count; the list has a Share button and its
+//     own empty state. Onboarding / empty-state text points to it instead of Menu → Want List.
+//   • #5 Figure screen: status buttons grouped as "I have it" (Owned) and "Not yet" (Wishlist,
+//     Ordered). For Sale is a switch in the Owned card beside Mark Sold… (first copy only — it is
+//     the figure's status). Row taps still cycle all four statuses.
+//   • #6 Figure screen bottom bar: one main "Add another copy" (when owned) and "More", a menu
+//     with Edit catalog info, View on AF411 ↗, Add a variant (and Delete for custom figures).
 // v8.28 changelog:
 //   • CACHE bumped to v8.28. No service-worker logic change. From the UI/UX review (its numbers).
 //   • #1 Marking a figure from a list updates every count at once: the header "N Owned", the
@@ -2457,7 +2469,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.28';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.29';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

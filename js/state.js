@@ -33,6 +33,7 @@ const ICO = {
   sync:    'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15',
   chevR:   'M9 18l6-6-6-6',
   menu:    'M4 6h16M4 12h16M4 18h16',
+  more:    'M5 12h.01M12 12h.01M19 12h.01',   // v8.29: "More" (three dots; round caps draw the dots)
   share:   'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13',
   qr:      'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17 14h.01M14 14h.01M14 17h.01M17 17h.01M20 14h.01M20 17h.01M20 20h.01M14 20h.01M17 20h.01',
   // v5.06: status-button icons (audit recommended visual redundancy)

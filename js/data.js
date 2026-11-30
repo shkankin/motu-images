@@ -2537,6 +2537,8 @@ function _computeSortedFigs() {
   // status chips on the tab (and the filter sheet): when ANY explicit
   // status filter is active, the base membership admits every statused
   // figure and the filterStatus pass below does the narrowing.
+  // v8.29 (UI review #12): the Wishlist tab — figures you want, one tap away.
+  if (!isSearch && S.tab === 'wishlist') list = list.filter(f => S.coll[f.id]?.status === 'wishlist');
   if (!isSearch && S.tab === 'collection') list = list.filter(f => {
     const st = S.coll[f.id]?.status;
     return !!st && (S.filterStatus ? true : st !== 'wishlist');

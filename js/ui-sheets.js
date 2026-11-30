@@ -426,6 +426,18 @@ function renderMenuSheet() {
                      hint: 'Owned figures without condition, date, price or location' });
 
   html += _menuSection('Backup');
+  // v8.29 (UI review #11, option A): the catalog refresh, named for what it
+  // does (it used to be an unlabeled header icon that read like "sync my
+  // collection"). The hint says when it last ran.
+  {
+    const ts = S.syncTs, now = Date.now();
+    const days = ts ? Math.floor((now - ts) / 86400000) : null;
+    const when = S.syncStatus === 'syncing' ? 'Updating now…'
+      : !ts ? 'Not updated yet'
+      : now - ts < 3600000 ? 'Updated just now'
+      : days === 0 ? 'Updated today' : days === 1 ? 'Updated yesterday' : `Updated ${days} days ago`;
+    html += _menuBtn({ action: 'menu-update-catalog', glyph: icon(ICO.sync, 20), label: 'Update figure catalog', hint: `${when} · ${S.figs.length.toLocaleString()} figures` });
+  }
   html += _menuBtn({ action: 'open-sheet', sheet: 'backup',  glyph: icon(ICO.export, 20), label: 'Backup &amp; Restore', badge: unsaved });
 
   html += _menuSection('Settings');

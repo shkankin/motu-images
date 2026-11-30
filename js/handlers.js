@@ -1076,7 +1076,7 @@ window.onSearch = (val, keepFocus) => {
   }, 120);
 };
 window.navTo = (key, opts = {}) => {
-  const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection' };
+  const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection', wishlist: 'Wishlist' };
   if (labels[key]) _announceRoute(labels[key]);
   S._searchFromTab = null;   // v8.01: a deliberate tab change ends "return to where the search began"
   S.tab = key;

@@ -492,6 +492,8 @@ function updateNavBadge() {
   const col = document.querySelector('.bottom-nav [data-badge="collection"]');
   if (all) all.textContent = st.total;
   if (col) col.textContent = st.owned + st.ord + st.sale;
+  const wl = document.querySelector('.bottom-nav [data-badge="wishlist"]');
+  if (wl) wl.textContent = st.wish;
   const hdr = document.getElementById('hdrStats');
   if (hdr) hdr.textContent = `${st.total} Figures · ${st.owned} Owned`;
 }
@@ -696,11 +698,13 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.28</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.29</span></div>
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn ${syncCls}" title="${syncTitle}" data-action="${syncClick}">${icon(ICO.sync,16)}</button>
+        ${S.isOffline ? `<button class="icon-btn ${syncCls}" title="${syncTitle}" aria-label="Offline" data-action="${syncClick}">${icon(ICO.sync,16)}</button>` : ''}
+        ${/* v8.29 (UI review #11, option A): refreshing the catalog moved to Menu →
+             "Update figure catalog"; the header keeps only the offline indicator. */ ''}
         <button class="icon-btn" title="Menu" aria-label="${backupDue() ? 'Menu (backup due)' : 'Menu'}" data-action="open-sheet" data-sheet="menu">${icon(ICO.menu,20)}${backupDue() ? '<span class="menu-dot" aria-hidden="true"></span>' : ''}</button>
       </div>
     </div>
@@ -733,6 +737,7 @@ function renderMain() {
     ${renderNavBtn('lines', ICO.lines, 'Lines')}
     ${renderNavBtn('all', ICO.list, 'All', `<span class="badge" data-badge="all">${stats.total}</span>`)}
     ${renderNavBtn('collection', ICO.heart, 'Collection', `<span class="badge" data-badge="collection">${stats.owned + stats.ord + stats.sale}</span>`)}
+    ${renderNavBtn('wishlist', ICO.heart, 'Wishlist', `<span class="badge" data-badge="wishlist">${stats.wish}</span>`)}
   </div>`;
 
   if (isSelecting()) html += renderSelectActionbar();
@@ -1136,7 +1141,7 @@ function renderLinesGrid() {
     const tState = (typeof window.tutorialState === 'function') ? window.tutorialState() : { seen: false };
     const tourLabel = tState.seen ? '🎓 Replay tour' : '🎓 Take a 1-minute tour';
     html += `<div class="onboard-banner">
-      <div style="flex:1;position:relative;z-index:1">👋 <strong style="color:var(--t1)">Getting started:</strong> Tap a line below to browse its figures. Tap any figure to mark it Owned, Ordered, For Sale or Wishlist. Owned, Ordered and For Sale figures appear in your Collection tab; Wishlist figures are in Menu → Want List.<br><button data-action="start-tutorial" style="margin-top:10px;background:var(--acc-fill, var(--acc));color:var(--bg);border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">${tourLabel}</button></div>
+      <div style="flex:1;position:relative;z-index:1">👋 <strong style="color:var(--t1)">Getting started:</strong> Tap a line below to browse its figures. Tap any figure to mark it Owned, Ordered, For Sale or Wishlist. Owned, Ordered and For Sale figures appear in your Collection tab; Wishlist figures in the Wishlist tab.<br><button data-action="start-tutorial" style="margin-top:10px;background:var(--acc-fill, var(--acc));color:var(--bg);border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">${tourLabel}</button></div>
       <img class="onboard-mascot" src="${IMG}/he-man-icon.png" alt="" aria-hidden="true" data-error-action="img-hide">
       <button class="onboard-dismiss" data-action="dismiss-onboard" title="Dismiss" aria-label="Dismiss">×</button>
     </div>`;
@@ -1666,6 +1671,7 @@ function renderFigList() {
   const gridActive = isGrid ? 'active' : '';
   html += `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-left:4px;gap:8px">
     <div class="fig-count" style="margin-bottom:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${figs.length} figure${figs.length!==1?'s':''}${S.search?' across all lines':hf?' (filtered)':''}${spentInfo}</div>
+    ${S.tab === 'wishlist' && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="open-sheet" data-sheet="share" title="Share your want list">${icon(ICO.share || ICO.external,13)} Share</button>` : ''}
     ${S.activeLine && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="print-checklist" title="Print a checklist of this list" aria-label="Print a checklist of this list">${icon(ICO.export,13)} Print</button>` : ''}
     <button class="select-btn${S.selectMode ? ' active' : ''}" data-action="${S.selectMode ? 'exit-select' : 'enter-select'}" title="Select mode">
       ${S.selectMode ? 'Done' : 'Select'}
@@ -1688,11 +1694,21 @@ function renderFigList() {
     // v5.01: clearer empty state on Collection tab when nothing has been
     // collected yet. Distinguish "you have nothing yet" from "your filters
     // returned nothing".
-    if (S.tab === 'collection' && !S.search && !hf) {
+    if (S.tab === 'wishlist' && !S.search && !hf) {   // v8.29 (UI review #12)
+      html += `<div class="empty-state">
+        <div class="state-ico">${icon(ICO.heart,40,1.75)}</div>
+        <div class="title">Nothing on your wishlist yet</div>
+        <div class="text-sm" style="margin-bottom:16px">Open any figure and tap <strong>Wishlist</strong>. Figures you want show up here, and you can share the list from this tab.</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button data-action="nav-to" data-target="lines" class="btn btn-soft">Browse Lines</button>
+          <button data-action="nav-to" data-target="all" class="btn">View All Figures</button>
+        </div>
+      </div>`;
+    } else if (S.tab === 'collection' && !S.search && !hf) {
       html += `<div class="empty-state">
         <div class="state-ico">${icon(ICO.box,40,1.75)}</div>
         <div class="title">Your collection is empty</div>
-        <div class="text-sm" style="margin-bottom:16px">Start tracking figures by browsing <strong>Lines</strong> or <strong>All</strong> and tapping a status. Owned, Ordered and For Sale figures show up here; Wishlist figures are in Menu → Want List.</div>
+        <div class="text-sm" style="margin-bottom:16px">Start tracking figures by browsing <strong>Lines</strong> or <strong>All</strong> and tapping a status. Owned, Ordered and For Sale figures show up here; Wishlist figures have their own tab.</div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
           <button data-action="nav-to" data-target="lines" class="btn btn-soft">Browse Lines</button>
           <button data-action="nav-to" data-target="all" class="btn">View All Figures</button>
@@ -1824,18 +1840,18 @@ function renderDetailStatusBlock(f, c) {
   // v6.91: status row is now a horizontal scrollable pill bar (matches the
   // showcase mock). Each pill is equal-flex; the active one takes its status
   // color as a tint + border. Icons sit inline before the label.
-  let h = `<div class="status-bar">`;
-  STATUSES.forEach(s => {
-    const active = c.status === s;
-    const statIcon = {
-      owned: ICO.check,
-      wishlist: ICO.heart,
-      ordered: ICO.box || ICO.cart || ICO.check,
-      'for-sale': ICO.tag || ICO.dollar || ICO.check,
-    }[s] || ICO.check;
-    h += `<button class="status-pill ${active?'active':''}" style="--status-color:${STATUS_HEX[s]}" data-action="set-status" data-fig-id="${eId}" data-status="${esc(s)}">${icon(statIcon, 16)}<span>${STATUS_LABEL[s]}</span></button>`;
-  });
-  h += `</div>`;
+  // v8.29 (UI review #5): two groups — "I have it" (Owned) and "Not yet"
+  // (Wishlist, Ordered). For Sale is no longer a fourth equal pill: it is a
+  // switch in the Owned card beside Mark Sold…, where the selling happens.
+  // A For Sale figure still counts as had, so Owned shows active; tapping it
+  // clears the status, as tapping an active pill always has.
+  const had = c.status === 'owned' || c.status === 'for-sale';
+  const pill = (s, label, ic, active, statusVal) =>
+    `<button class="status-pill ${active?'active':''}" style="--status-color:${STATUS_HEX[s]}" data-action="set-status" data-fig-id="${eId}" data-status="${esc(statusVal)}" aria-pressed="${active}">${icon(ic, 16)}<span>${label}</span></button>`;
+  let h = `<div class="status-groups">
+    <div class="sg"><div class="sg-l">I have it</div><div class="sg-row">${pill('owned', 'Owned', ICO.check, had, c.status === 'for-sale' ? 'for-sale' : 'owned')}</div></div>
+    <div class="sg"><div class="sg-l">Not yet</div><div class="sg-row">${pill('wishlist', STATUS_LABEL.wishlist, ICO.heart, c.status === 'wishlist', 'wishlist')}${pill('ordered', STATUS_LABEL.ordered, ICO.box || ICO.cart || ICO.check, c.status === 'ordered', 'ordered')}</div></div>
+  </div>`;
 
   if (c.status) {
     const showsCopies = c.status === 'owned' || c.status === 'for-sale';
@@ -2107,9 +2123,14 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   // v8.13: and Owned ones — at a show you sell what you own; switching the
   // figure to For Sale first was an extra step mid-trade.
   if (isForSale || status === 'owned') {
-    h += `<button class="mark-sold-btn" data-action="mark-copy-sold" data-fig-id="${eId}" data-copy-id="${cid}" title="Record the sale and remove this copy">
+    // v8.29 (UI review #5): the For Sale switch sits with Mark Sold… (once,
+    // on the first copy — it is the figure's status, not a copy's).
+    const saleSwitch = i === 0
+      ? `<label class="sale-toggle"><input type="checkbox" id="forSale-${eId}" data-change-action="toggle-for-sale" data-fig-id="${eId}" ${isForSale ? 'checked' : ''}> For sale</label>`
+      : '';
+    h += `<div class="sale-row">${saleSwitch}<button class="mark-sold-btn" data-action="mark-copy-sold" data-fig-id="${eId}" data-copy-id="${cid}" title="Record the sale and remove this copy">
       ${icon(ICO.tag || ICO.check, 16)} Mark Sold…
-    </button>`;
+    </button></div>`;
   }
 
   h += `</div>`;
@@ -2336,21 +2357,24 @@ function renderDetail() {
     // collection app keeps status + data up top; AF411/Edit are utilities,
     // Add Variant is the creation action from a figure's context (adding a
     // brand-new unrelated figure happens from the list screen, not here).
-    const btn = (action, label, ic, cls, extra='') => `<button data-action="${action}" ${extra} class="action-btn${cls ? ' ' + cls : ''}">${icon(ic, 16)}<span>${label}</span></button>`;
-    const btns = [];
+    // v8.29 (UI review #6): one main action — "Add another copy" when you
+    // own the figure — and everything else in a "⋯" menu with full labels.
+    // Four equal buttons ("AF411", "Edit", Add Copy, Add Variant) gave no
+    // clue which mattered or what "Edit" edited.
     const supportsVariants = f.line !== 'kids-core' && f.line !== 'custom';
-    if (supportsVariants)
-      btns.push(btn('open-af411', 'AF411', ICO.external, '', `data-fig-id="${eId}"`));
-    btns.push(btn('open-figure-editor', 'Edit', ICO.edit, '', `data-fig-id="${eId}"`));
-    if (f.source === 'custom-local' && !f.variantOf)
-      btns.push(btn('delete-custom-fig', 'Delete', ICO.trash, 'red-btn', `data-fig-id="${eId}"`));
     const showsCopies = c.status === 'owned' || c.status === 'for-sale';
-    if (showsCopies)
-      btns.push(btn('add-copy', 'Add Copy', ICO.plus, 'purple-btn', `data-fig-id="${eId}"`));
-    if (supportsVariants)
-      btns.push(btn('add-variant', 'Add Variant', ICO.plus, 'primary', `data-fig-id="${eId}"`));
-    const cols = Math.min(btns.length, 4);
-    return `<div class="action-bar-bottom" style="grid-template-columns:repeat(${cols},1fr)">${btns.join('')}</div>`;
+    const item = (action, label, ic, cls = '') => `<button class="detail-more-item${cls}" role="menuitem" data-action="${action}" data-fig-id="${eId}">${icon(ic, 16)}<span>${label}</span></button>`;
+    const items = [item('open-figure-editor', 'Edit catalog info', ICO.edit)];
+    if (supportsVariants) {
+      items.push(item('open-af411', 'View on AF411 ↗', ICO.external));
+      items.push(item('add-variant', 'Add a variant', ICO.plus));
+    }
+    if (f.source === 'custom-local' && !f.variantOf) items.push(item('delete-custom-fig', 'Delete this figure', ICO.trash, ' danger'));
+    const main = showsCopies
+      ? `<button data-action="add-copy" data-fig-id="${eId}" class="action-btn action-main">${icon(ICO.plus, 16)}<span>Add another copy</span></button>`
+      : '<span></span>';
+    return `<div class="detail-more-menu" id="detailMoreMenu" role="menu" hidden>${items.join('')}</div>
+      <div class="action-bar-bottom" style="grid-template-columns:1fr auto">${main}<button class="action-btn action-more" data-action="toggle-detail-more" aria-haspopup="menu" aria-expanded="false" aria-controls="detailMoreMenu" aria-label="More actions">${icon(ICO.more || ICO.menu, 18)}<span>More</span></button></div>`;
   })()}`;
   if (S.photoViewer) html += renderPhotoViewer();
   if (S.sheet) html += renderSheet();

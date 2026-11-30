@@ -319,6 +319,28 @@ registerAll({
   // Header / navigation
   'home-icon':        () => window.homeIconClick?.(),
   'sync-now':         () => window.fetchFigs?.(true),
+  // v8.29 (UI review #6): the figure screen's "More" menu.
+  'toggle-detail-more': (e, el) => {
+    const m = document.getElementById('detailMoreMenu');
+    if (!m) return;
+    m.hidden = !m.hidden;
+    el.setAttribute('aria-expanded', String(!m.hidden));
+    if (!m.hidden) {
+      const close = ev => {
+        if (ev.target.closest('#detailMoreMenu') && !ev.target.closest('[data-action]')) return;
+        if (ev.target.closest('[data-action="toggle-detail-more"]')) return;
+        m.hidden = true; el.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', close, true);
+      };
+      setTimeout(() => document.addEventListener('click', close, true), 0);
+      m.querySelector('[data-action]')?.focus();
+    }
+  },
+  'menu-update-catalog': () => {   // v8.29 (UI review #11): from the menu row
+    if (window.S.isOffline) { window.toast?.('✗ No connection — the catalog can update when you are back online'); return; }
+    window.closeSheet?.();
+    window.fetchFigs?.(true);
+  },
   'sync-bg':          () => window.fetchFigs?.(),
   'recover-to-main':  () => { window.S.screen = 'main'; window.S.sheet = null; window.render?.(); },
   'start-tutorial':   () => window.startTutorial?.(),
@@ -643,6 +665,8 @@ registerAll({
 registerAll({
 
   // Copy card field changes — commit to store
+  // v8.29 (UI review #5): For Sale switch in the Owned card.
+  'toggle-for-sale': (e, el, d) => { if (d.figId) window.setStatus?.(d.figId, el.checked ? 'for-sale' : 'owned'); },
   'update-copy-field': (e, el, d) => {
     if (el.tagName === 'SELECT') el.classList.toggle('is-empty', !el.value);   // v8.28 (UI review #7)
     // v7.90: refuse a future/invalid acquired date and put the old value back,
