@@ -133,7 +133,7 @@ const WINDOW_BUILTINS = new Set([
   // navigation / environment
   'location', 'history', 'navigator', 'origin', 'name', 'parent', 'top',
   'self', 'opener', 'frames', 'document', 'console', 'screen',
-  'devicePixelRatio', 'innerWidth', 'innerHeight', 'isSecureContext',
+  'devicePixelRatio', 'innerWidth', 'innerHeight', 'isSecureContext', 'stop',
   'visualViewport', 'performance', 'crypto', 'indexedDB', 'caches',
   'localStorage', 'sessionStorage', 'launchQueue',
   // events / timing

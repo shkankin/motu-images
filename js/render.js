@@ -373,13 +373,26 @@ function showUpdateBanner(version) {
   `;
   el.addEventListener('click', async e => {
     if (e.target.id === 'updateBannerDismiss') { el.remove(); return; }
+    if (el.dataset.busy) return;
+    el.dataset.busy = '1';
+    const msg = el.querySelector('span');
+    msg.textContent = '✦ Updating…';
+    el.querySelector('#updateBannerDismiss')?.remove();
     // v8.26: a new version waits until asked (sw.js no longer skips waiting
     // on its own). Activate it, then reload once it controls the page.
     const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
     if (reg && reg.waiting) {
       navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+      // v8.34 (owner-reported): the new version can't take over while the old
+      // worker still has a download open. Stop this page's loads (images still
+      // arriving — unfinished <img>s lose their src, which cancels them) so those
+      // downloads end, then ask. The old 4 s fallback just
+      // reloaded into the old version with the banner back — it looked like the
+      // tap did nothing — so now the banner says what's happening instead.
+      try { window.stop(); } catch {}
+      document.querySelectorAll('img').forEach(i => { if (!i.complete) { i.removeAttribute('srcset'); i.removeAttribute('src'); } });
       reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      setTimeout(() => window.location.reload(), 4000);   // fallback
+      setTimeout(() => { if (reg.waiting) msg.textContent = '✦ Still finishing a download — this can take a minute. It will restart on its own.'; }, 6000);
     } else window.location.reload();
   });
   document.body.appendChild(el);
@@ -709,7 +722,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.33</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.34</span></div>
         </div>
       </div>
       <div class="header-actions">

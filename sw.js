@@ -3,6 +3,15 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.34 changelog:
+//   • CACHE bumped to v8.34. Service-worker logic change.
+//   • FIX (owner-reported): tapping the update banner did nothing, and closing and reopening the
+//     app stayed on the old version. Chrome won't let a new version take over while the old one
+//     still has a download open, and the worker's downloads had no time limit — one stalled
+//     image kept every update parked. Every download the worker makes now has a limit
+//     (fetchT: 15 s images, 30 s data, 2 min audio; a timed-out image isn't retried), and ends early if the page that asked for it
+//     goes away. Takes effect for the update AFTER this one (the version being replaced is the
+//     one whose downloads have to end).
 // v8.33 changelog:
 //   • CACHE bumped to v8.33. No service-worker logic change. Owner feedback on the figure screen.
 //   • The "I have it" / "Not yet" captions are gone: one plain row of three equal status buttons.
@@ -2505,7 +2514,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.33';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.34';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -2532,6 +2541,23 @@ const IMG_CACHE = 'motu-vault-images';
 // Slow network with NO cached copy → keep waiting, since there is nothing
 // else to serve.
 const NET_TIMEOUT = 2500;
+
+// v8.34: every download the worker makes on a page's behalf has to END. Chrome
+// won't let a waiting version take over while the active one still has a fetch
+// open (its events stay pending), so one stalled image download made the update
+// banner a no-op and kept users on the old version across restarts. fetchT
+// aborts after `ms`, and also when the page's own request is aborted (the
+// banner stops the page's loads before it activates the new version). The
+// timer is left to run: aborting a finished response does nothing, and it also
+// covers a body that stalls after the headers arrive.
+const IMG_LIMIT = 15000;   // a figure image is tens of KB; 15 s without it is a dead connection
+function fetchT(input, init = {}, ms = 30000) {
+  const ac = new AbortController();
+  setTimeout(() => ac.abort(), ms);
+  const own = input instanceof Request ? input.signal : null;
+  if (own) { if (own.aborted) ac.abort(); else own.addEventListener('abort', () => ac.abort(), { once: true }); }
+  return fetch(input, { ...init, signal: ac.signal });
+}
 function networkFirstWithDeadline(e, cacheName) {
   const req = e.request;
   // v7.87: 'no-cache' (revalidate, allow a cheap 304) instead of 'reload'
@@ -2539,7 +2565,7 @@ function networkFirstWithDeadline(e, cacheName) {
   // v8.26 (review #40): a navigation is stored once, without its query
   // string (?m=1, ?action=…) — it used to be one cache entry per variant.
   const putKey = req.mode === 'navigate' ? (u => u.origin + u.pathname)(new URL(req.url)) : req;
-  const net = fetch(req, { cache: 'no-cache' }).then(res => {
+  const net = fetchT(req, { cache: 'no-cache' }).then(res => {
     if (res.ok && req.method === 'GET') {
       const clone = res.clone();
       caches.open(cacheName).then(c => c.put(putKey, clone)).catch(() => {});
@@ -2622,7 +2648,7 @@ function _imgTsSet(url) {
 // 200 replaces the cache entry, so a transient 404/error can't clobber a good
 // image. cache:'no-cache' forces a fresh conditional fetch past the HTTP cache.
 function _revalidateImage(request) {
-  return fetch(request.url, { mode: 'cors', cache: 'no-cache' }).then(res => {
+  return fetchT(request.url, { mode: 'cors', cache: 'no-cache' }, IMG_LIMIT).then(res => {
     if (!res || res.status !== 200) return;
     return caches.open(IMG_CACHE).then(c => c.put(request, res)).then(() => _imgTsSet(request.url));
   }).catch(() => {});
@@ -2790,7 +2816,7 @@ self.addEventListener('fetch', e => {
   if (url.pathname.endsWith('figures.json') || url.pathname.endsWith('af411-paths.json') || url.pathname.endsWith('/loadouts.json')) {
     const cacheKey = url.origin + url.pathname;
     e.respondWith(
-      fetch(e.request)
+      fetchT(e.request)
         .then(res => {
           if (res.ok) {
             const clone = res.clone();
@@ -2812,7 +2838,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       let res = await caches.match(key);
       if (!res) {
-        const full = await fetch(key);       // no Range header → 200 with the whole file
+        const full = await fetchT(key, {}, 120000);       // no Range header → 200 with the whole file
         if (!full.ok) return full;
         const clone = full.clone();
         e.waitUntil(caches.open(IMG_CACHE).then(c => c.put(key, clone)).catch(() => {}));
@@ -2857,13 +2883,16 @@ self.addEventListener('fetch', e => {
         // proxy), fall back to the plain request and serve it WITHOUT
         // caching, which is exactly the v7.09-era behaviour.
         const corsReq = new Request(e.request.url, { mode: 'cors', credentials: 'omit' });
-        return fetch(corsReq).then(res => {
+        return fetchT(corsReq, {}, IMG_LIMIT).then(res => {
           if (res.ok) {
             const clone = res.clone();
             e.waitUntil(caches.open(IMG_CACHE).then(c => c.put(e.request, clone)).then(() => _imgTsSet(e.request.url)));
           }
           return res;
-        }).catch(() => fetch(e.request));
+        }).catch(err => {
+          if (err && err.name === 'AbortError') throw err;   // v8.34: timed out — don't wait all over again
+          return fetchT(e.request, {}, IMG_LIMIT);
+        });
       })
     );
     return;
@@ -2881,7 +2910,7 @@ self.addEventListener('fetch', e => {
   // cache (navigations match without their query string, #40).
   const sk = e.request.method === 'GET' ? shellKey(url) : null;
   if (sk) {
-    e.respondWith(caches.open(CACHE).then(c => c.match(sk)).then(hit => hit || fetch(e.request)));
+    e.respondWith(caches.open(CACHE).then(c => c.match(sk)).then(hit => hit || fetchT(e.request)));
     return;
   }
 
