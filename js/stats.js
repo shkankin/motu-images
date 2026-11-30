@@ -105,7 +105,7 @@ window.toggleWaveExpand = (wid) => {
 
 window.fetchAllOwnedPricing = async () => {
   if (_bulkFetchRunning) { toast('Already fetching…'); return; }
-  if (!isPricingConfigured()) { toast('Configure a pricing backend first (Menu → Pricing Backend)'); return; }
+  if (!isPricingConfigured()) { toast('Set up market values first (Menu → Market values)'); return; }
   if (!navigator.onLine) { toast('✗ You\'re offline — connect and try again'); return; }   // v7.100
   const targets = S.figs.filter(f => {
     if (figIsHidden(f)) return false;

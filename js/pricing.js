@@ -222,7 +222,7 @@ export async function fetchPricing(figId, opts = {}) {
       // this the tap just did nothing. Said once per session.
       if (res.status === 401 && !_keyWarned) {
         _keyWarned = true;
-        try { window.toast?.('⚠ Pricing key missing or wrong — check Menu → Pricing Backend', { duration: 6000 }); } catch {}
+        try { window.toast?.('⚠ Pricing key missing or wrong — check Menu → Market values', { duration: 6000 }); } catch {}
       }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();

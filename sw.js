@@ -3,6 +3,20 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.31 changelog:
+//   • CACHE bumped to v8.31. No service-worker logic change.
+//   • FIX (owner-reported): the figure screen's More menu showed as soon as the screen opened
+//     and could not be closed — its display:grid beat the [hidden] attribute.
+//   • FIX (owner-reported): bottom tabs looked unevenly spaced with four of them. Each tab is now
+//     icon over label with the count as a badge on the icon, so all four share one centred
+//     shape; Collection has its own shelf icon (it had none).
+//   • UI review #14 onboarding banner: × pinned top-right; the He-Man picture no longer covers text.
+//   • #15 open-ended years read "2026–present"; line progress bar 4 px on a visible track.
+//   • #16 every subline card has the chevron (only "All Figures" had one).
+//   • #17 Year sort: within a year, wave order, then name.
+//   • #18 icons: printer for Print, heart for Want List, map pin for Locations; the photo star
+//     says "Main" / "Make this the main photo".
+//   • #19 "Pricing Backend — Advanced" is now "Market values", with a one-line description.
 // v8.30 changelog:
 //   • CACHE bumped to v8.30. No service-worker logic change.
 //   • UI review #3 (owner chose "soft tint"): list rows show one fixed-size status chip (92×44)
@@ -2475,7 +2489,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.30';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.31';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

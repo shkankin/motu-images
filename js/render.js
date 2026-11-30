@@ -709,7 +709,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.30</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.31</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -747,7 +747,7 @@ function renderMain() {
   <div class="bottom-nav${S.selectMode ? ' hidden' : ''}" id="bottomNav">
     ${renderNavBtn('lines', ICO.lines, 'Lines')}
     ${renderNavBtn('all', ICO.list, 'All', `<span class="badge" data-badge="all">${stats.total}</span>`)}
-    ${renderNavBtn('collection', ICO.heart, 'Collection', `<span class="badge" data-badge="collection">${stats.owned + stats.ord + stats.sale}</span>`)}
+    ${renderNavBtn('collection', ICO.shelf, 'Collection', `<span class="badge" data-badge="collection">${stats.owned + stats.ord + stats.sale}</span>`)}
     ${renderNavBtn('wishlist', ICO.heart, 'Wishlist', `<span class="badge" data-badge="wishlist">${stats.wish}</span>`)}
   </div>`;
 
@@ -1015,10 +1015,12 @@ function renderSelectActionbar() {
   </div>`;
 }
 
+// v8.31: icon above label, count as a badge on the icon — with four tabs the
+// side-by-side "icon label count" groups had different widths, so the gaps
+// looked uneven and Wishlist ran into the edge. Every tab now has an icon.
 function renderNavBtn(key, ico, label, extra='') {
   const active = (S.tab === key && !S.activeLine) || (key === 'lines' && S.activeLine && S.tab === 'all');
-  const showIcon = key !== 'collection';
-  return `<button class="${active?'active':''}" data-action="nav-to" data-target="${esc(key)}">${showIcon ? icon(ico,14,active?2.5:1.5) : ''}${label}${extra}</button>`;
+  return `<button class="${active?'active':''}" data-action="nav-to" data-target="${esc(key)}"${active ? ' aria-current="page"' : ''}><span class="nav-ico">${icon(ico,20,active?2.4:1.6)}${extra}</span><span class="nav-label">${label}</span></button>`;
 }
 
 function renderBreadcrumb() {
@@ -1172,7 +1174,7 @@ function renderLinesGrid() {
         <span class="reorder-move"><button class="reorder-up" data-action="reorder-move" data-dir="up" aria-label="Move ${esc(l.name)} up" title="Move up">▲</button><button class="reorder-down" data-action="reorder-move" data-dir="down" aria-label="Move ${esc(l.name)} down" title="Move down">▼</button></span>
         <div style="flex:1;min-width:0">
           <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(l.name)}</div>
-          <div class="text-sm text-dim" style="margin-top:2px">${esc(l.yr)} · ${l.total} figures · ${l.owned} owned · ${l.pct}%</div>
+          <div class="text-sm text-dim" style="margin-top:2px">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)} · ${l.total} figures · ${l.owned} owned · ${l.pct}%</div>
         </div>
         ${hasSublines ? `<button class="reorder-handle" data-action="reorder-drill-line" data-line-id="${esc(l.id)}" aria-label="Manage ${esc(l.name)} sublines" title="Manage sublines">${icon(ICO.chevR,18,3)}</button>` : ''}
         <button class="reorder-hide-btn" data-action="toggle-line-hidden" data-line-id="${esc(l.id)}" aria-label="${hidden?'Show':'Hide'} ${esc(l.name)}">
@@ -1276,7 +1278,7 @@ function renderLinesGrid() {
           <div class="line-row-thumb"><img loading="lazy" src="${IMG}/${esc(l.id)}.webp" alt="" data-error-action="img-hide"></div>
           <div class="line-row-info">
             <div class="line-row-name font-display">${esc(l.name)}</div>
-            <div class="line-row-meta">${esc(l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>
+            <div class="line-row-meta">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>   <!-- v8.31 (UI review #15): open-ended years read "2026–present" -->
             ${l.total > 0 ? `<div class="line-row-progress"><div class="line-row-progress-fill ${completeCls}" style="width:${l.pct}%"></div></div>` : ''}
           </div>
           ${newPill}
@@ -1365,6 +1367,7 @@ function renderSublines() {
         ${!hidden ? `<div class="subline-progress"><div class="subline-progress-fill ${pct===100?'complete':''}" style="width:${pct}%"></div></div>` : ''}
       </div>
       ${newInSub > 0 ? `<div class="new-count-badge new-count-badge-subline">${newInSub} NEW</div>` : ''}
+      <div class="subline-arrow">${icon(ICO.chevR,18)}</div>   <!-- v8.31 (UI review #16): every card that opens gets the chevron -->
       <!-- v7.64: per-subline Hide button removed (user request) — hiding
            now lives solely in Manage Collections (the reorder sheet keeps
            its Show/Hide, and the same toggle-subline-hidden handler
@@ -1682,7 +1685,7 @@ function renderFigList() {
   html += `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-left:4px;gap:8px">
     <div class="fig-count" style="margin-bottom:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${figs.length} figure${figs.length!==1?'s':''}${S.search?' across all lines':hf?' (filtered)':''}${spentInfo}</div>
     ${S.tab === 'wishlist' && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="open-sheet" data-sheet="share" title="Share your want list">${icon(ICO.share || ICO.external,13)} Share</button>` : ''}
-    ${S.activeLine && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="print-checklist" title="Print a checklist of this list" aria-label="Print a checklist of this list">${icon(ICO.export,13)} Print</button>` : ''}
+    ${S.activeLine && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="print-checklist" title="Print a checklist of this list" aria-label="Print a checklist of this list">${icon(ICO.printer,13)} Print</button>` : ''}
     <button class="select-btn${S.selectMode ? ' active' : ''}" data-action="${S.selectMode ? 'exit-select' : 'enter-select'}" title="Select mode">
       ${S.selectMode ? 'Done' : 'Select'}
     </button>
@@ -2243,7 +2246,7 @@ function renderDetail() {
             <img src="${esc(s.url)}" alt="${esc(s.label || f.name)}" ${s.stock ? `data-error-action="img-error" data-fig-id="${eId}"` : ''}>
             ${s.label ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
             ${!s.stock ? `<button class="photo-slide-remove" data-action="remove-photo" data-fig-id="${eId}" data-photo-n="${s.n}" aria-label="Remove photo" title="Remove photo">${icon(ICO.x,14)}</button>` : ''}
-            <button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Default photo' : 'Set as default'}" aria-label="${isDef ? 'Default photo' : 'Set as default'}">${icon(ICO.star,16)}</button>
+            <button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}${isDef ? '<span class="photo-main-label">Main</span>' : ''}</button>
           </div>`;
         }).join('')}
       </div>

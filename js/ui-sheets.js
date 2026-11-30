@@ -98,7 +98,7 @@ function refreshSheetBody() {
 window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
-  const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Pricing Backend', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
+  const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
     packEdit: 'Edit Pack', ebaySales: 'eBay Sales',
   };
   let body = buildSheetBody();
@@ -417,9 +417,9 @@ function renderMenuSheet() {
   let html = '';
   html += _menuSection('My Collection', true);
   html += _menuBtn({ action: 'open-sheet', sheet: 'stats',   glyph: icon(ICO.chart, 20), label: 'Stats' });
-  html += _menuBtn({ action: 'open-sheet', sheet: 'share',   glyph: icon(ICO.share, 20), label: 'Want List',
+  html += _menuBtn({ action: 'open-sheet', sheet: 'share',   glyph: icon(ICO.heart, 20), label: 'Want List',   // v8.31 (#18): heart, like the Wishlist tab
                      hint: 'Share yours, and revisit lists you\'ve viewed' });
-  html += _menuBtn({ action: 'menu-open-locations',          glyph: icon(ICO.box || ICO.tag, 20),
+  html += _menuBtn({ action: 'menu-open-locations',          glyph: icon(ICO.pin, 20),   // v8.31 (#18): was the Ordered box icon
                      label: nLoc ? `Locations (${nLoc})` : 'Locations' });
   html += _menuBtn({ action: 'menu-manage-collections',      glyph: icon(ICO.sort, 20), label: 'Manage Collections' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'missing', glyph: icon(ICO.question, 20), label: 'Missing Details',
@@ -444,8 +444,9 @@ function renderMenuSheet() {
   html += _menuBtn({ action: 'open-sheet', sheet: 'theme',   glyph: icon(ICO.palette, 20), label: 'Theme' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'offline', glyph: icon(ICO.img, 20), label: 'Offline Images',
                      hint: 'Save figure pictures for shows and stores with no signal' });
-  html += _menuBtn({ action: 'open-sheet', sheet: 'pricing', glyph: icon(ICO.dollar, 20), label: 'Pricing Backend',
-                     hint: 'Advanced — one-time setup for market values' });
+  // v8.31 (UI review #19): named for what it gives a collector, not the plumbing.
+  html += _menuBtn({ action: 'open-sheet', sheet: 'pricing', glyph: icon(ICO.dollar, 20), label: 'Market values',
+                     hint: isPricingConfigured() ? 'eBay prices on figures and in Stats · connected' : 'eBay prices on figures and in Stats · needs a one-time setup' });
 
   html += _menuSection('Help');
   html += _menuBtn({ action: 'menu-start-tutorial',          glyph: '<span style="font-size:18px">🎓</span>',
@@ -721,7 +722,7 @@ function renderAboutSheet() {
   <div style="padding:14px 16px;background:var(--bg3);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;font-size:12px;color:var(--t2);line-height:1.55">
     Your collection lives in your browser's local storage. Nothing is sent
     to any server unless you explicitly configure a pricing backend (see
-    Menu → Pricing Backend). Backups stay on your device.
+    Menu → Market values). Backups stay on your device.
   </div>
 
   <div style="text-align:center;padding:20px 0 8px;color:var(--t3);font-size:11px;letter-spacing:0.5px">

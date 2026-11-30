@@ -260,13 +260,14 @@ button:active { opacity: 0.7; transform: scale(0.97); }
 }
 
 .bottom-nav button {
-  padding: 7px 0 5px;
+  padding: 10px 0 4px;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;   /* v8.31: icon over label, the same shape for every tab */
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: 2px;
+  min-width: 0;
+  font-size: 11px;
   color: var(--t3);
   font-weight: 400;
   transition: color 0.15s;
@@ -285,7 +286,10 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   padding: 0 5px;
   margin-left: 0px;
 }
-.bottom-nav button.active .badge { background: var(--acc); color: var(--bg); }
+.bottom-nav button.active .badge { background: var(--acc-fill, var(--acc)); color: var(--bg); }
+.bottom-nav .nav-ico { position: relative; display: inline-flex; line-height: 0; }
+.bottom-nav .nav-ico .badge { position: absolute; top: -6px; left: calc(100% - 8px); line-height: 14px; white-space: nowrap; }
+.bottom-nav .nav-label { line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Header ──────────────────────────────────────────────────────── */
 .header-row {
@@ -656,8 +660,8 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
 .line-row-meta { font-size: 12px; color: var(--t3); margin-top: 2px; }
 .line-row-progress {
   margin-top: 6px;
-  height: 3px; border-radius: 2px;
-  background: var(--bg3);
+  height: 4px; border-radius: 2px;   /* v8.31 (UI review #15): was 3px on a near-invisible track */
+  background: color-mix(in srgb, var(--t3) 35%, transparent);
   overflow: hidden;
 }
 .line-row-progress-fill {
@@ -2422,7 +2426,7 @@ details.more-details[open] { padding-bottom: 12px; }
   position: absolute;
   right: 6px;
   bottom: -8px;
-  width: 130px;
+  width: 92px;   /* v8.31 (UI review #14): was 130px and covered the text; now sits low beside the tour button */
   height: auto;
   transform: scaleX(-1);
   opacity: 0.92;
@@ -2431,7 +2435,7 @@ details.more-details[open] { padding-bottom: 12px; }
   z-index: 0;
 }
 @media (max-width: 360px) {
-  .onboard-mascot { width: 105px; }
+  .onboard-mascot { width: 76px; }
 }
 @media (max-width: 320px) {
   .onboard-mascot { display: none; }
@@ -2439,9 +2443,14 @@ details.more-details[open] { padding-bottom: 12px; }
 .onboard-dismiss {
   flex-shrink: 0; color: var(--t3); font-size: 20px; line-height: 1;
   background: none; border: none; cursor: pointer; padding: 0 2px;
-  position: relative;
+  /* v8.31 (UI review #14): pinned to the top-right corner */
+  position: absolute; top: 2px; right: 4px; min-height: 0; width: 36px; height: 36px;
   z-index: 2;
 }
+/* the text keeps clear of the × and of the mascot below it */
+.onboard-banner > div:first-child { padding-right: 28px; padding-bottom: 4px; }
+.onboard-banner [data-action="start-tutorial"] { margin-right: 96px; }
+.photo-main-label { font-size: 10px; font-weight: 700; margin-left: 3px; letter-spacing: .04em; text-transform: uppercase; }
 .offline-banner {
   position: fixed;
   top: 0; left: 0; right: 0;
@@ -4138,6 +4147,9 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .detail-more-menu { position: fixed; right: 12px; bottom: calc(76px + var(--safe-bottom, 0px)); z-index: 60;
   min-width: 230px; padding: 6px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--bd);
   box-shadow: 0 10px 30px color-mix(in srgb, #000 45%, transparent); display: grid; }
+/* v8.31: the menu's display:grid beat the browser's [hidden] rule, so the
+   menu showed whenever the figure screen opened and could not be closed. */
+.detail-more-menu[hidden] { display: none; }
 .detail-more-item { display: flex; gap: 10px; align-items: center; width: 100%; padding: 12px; border: 0; border-radius: 10px;
   background: none; color: var(--t1); font: 500 15px/1.2 inherit; text-align: left; cursor: pointer; }
 .detail-more-item:hover, .detail-more-item:focus-visible { background: var(--bg3); outline: none; }

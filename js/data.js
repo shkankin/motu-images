@@ -2685,8 +2685,15 @@ function searchSuggestion(currentCount) {
 function _sortFigs(list, sb) {
   if (sb === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
   else if (sb === 'name-desc') list.sort((a,b) => b.name.localeCompare(a.name));
-  else if (sb === 'year') list.sort((a,b) => (a.year||9999)-(b.year||9999));
-  else if (sb === 'year-desc') list.sort((a,b) => (b.year||0)-(a.year||0));
+  // v8.31 (UI review #17): inside a year, figures run in wave order, then by
+  // name ("2020: W1, W1, W1, W4, W1, W2" read as broken). Waves that aren't
+  // numbers (e.g. "MC") follow the numbered ones.
+  else if (sb === 'year' || sb === 'year-desc') {
+    const wv = f => { const n = parseFloat(f.wave || ''); return isNaN(n) ? 999 : n; };
+    const dir = sb === 'year' ? 1 : -1;
+    list.sort((a, b) => ((a.year || (dir > 0 ? 9999 : 0)) - (b.year || (dir > 0 ? 9999 : 0))) * dir
+      || wv(a) - wv(b) || String(a.wave || '').localeCompare(String(b.wave || '')) || a.name.localeCompare(b.name));
+  }
   else if (sb === 'wave') list.sort((a,b) => { const na=parseFloat(a.wave||''),nb=parseFloat(b.wave||''); return (isNaN(na)?99:na)-(isNaN(nb)?99:nb); });
   else if (sb === 'retail') list.sort((a,b) => (a.retail||0)-(b.retail||0));
   else if (sb === 'retail-desc') list.sort((a,b) => (b.retail||0)-(a.retail||0));
