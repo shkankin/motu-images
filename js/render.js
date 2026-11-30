@@ -709,7 +709,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.31</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.32</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1604,7 +1604,7 @@ function renderFigCard(f, standalone = false) {
     <div class="card-strip">
       <div class="card-strip-info">
         <div class="card-fig-name">${esc(f.name)}${copyN > 1 ? ` <span class="copy-count-inline" title="${copyN} copies">×${copyN}</span>` : ''}${varCount}${missingAcc}</div>
-        <div class="card-fig-meta">${S.search ? esc(ln(f.line)) + ' · ' : ''}${f.group ? esc(f.group) : ''}${f.year ? ' · ' + f.year : ''}</div>
+        <div class="card-fig-meta">${S.search ? esc(ln(f.line)) + (f.year ? ' · ' : '') : ''}${f.year ? esc(f.year) : ''}</div>   <!-- v8.32 (UI review #9): year only — three tiles a row leave no room for the group -->
       </div>
       ${S.selectMode ? '' : `<button class="card-status-btn ${statusCls}" data-action="${badgeAction}" data-fig-id="${eId}" title="Cycle status">${statusDot}</button>`}
     </div>

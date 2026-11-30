@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.32 changelog:
+//   • CACHE bumped to v8.32. No service-worker logic change. Owner-approved UI review #8 and #9.
+//   • #8 List thumbnails of catalog card art zoom onto the figure in its bubble (your own photos
+//     are untouched).
+//   • #9 Grid: square tiles on a dark ground, three a row on phones, a two-line name and just
+//     the year; catalog art centred on the figure (own photos not zoomed).
+//   • FIX found while testing: the 3/4/5-column rules for wide screens sat before the base
+//     two-column rule and lost to it — desktop showed two huge tiles a row. Restated after it.
 // v8.31 changelog:
 //   • CACHE bumped to v8.31. No service-worker logic change.
 //   • FIX (owner-reported): the figure screen's More menu showed as soon as the screen opened
@@ -2489,7 +2497,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.31';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.32';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

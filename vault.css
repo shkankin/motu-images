@@ -4167,3 +4167,25 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .quick-own.own-chip svg { flex-shrink: 0; }
 .quick-own.own-chip.st-none { background: transparent; border: 1px dashed color-mix(in srgb, var(--t3) 70%, transparent); color: var(--t2); }
 [data-theme="light"] .quick-own.own-chip:not(.st-none) { color: color-mix(in srgb, var(--st) 50%, #000); background: color-mix(in srgb, var(--st) 16%, #fff); }
+
+/* v8.32 (UI review #8): list thumbnails of catalog card art zoom onto the
+   figure in the bubble — the card top looked the same for every figure in a
+   line. Your own photos (blob:/data: URLs) are untouched. */
+.fig-thumb img[src*="raw.githubusercontent.com"] { object-position: 50% 62%; transform: scale(1.75); transform-origin: 50% 62%; }
+
+/* v8.32 (UI review #9): grid — three square tiles a row on phones (wider
+   screens keep their 3/4/5 columns), figure-centred crop on a dark ground,
+   height capped so one figure never fills the screen, and a compact caption. */
+/* Column counts restated AFTER the base .fig-grid rule: the 3/4/5-column
+   media rules near the top of this file come before "grid-template-columns:
+   1fr 1fr" and lost to it, so wide screens showed two huge tiles a row. */
+.fig-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (min-width: 1024px) { .fig-grid { grid-template-columns: repeat(4, 1fr); gap: 10px; } }
+@media (min-width: 1440px) { .fig-grid { grid-template-columns: repeat(5, 1fr); } }
+.card-image-wrap { aspect-ratio: 1 / 1; background: color-mix(in srgb, var(--bg) 70%, #000); }
+.card-image-wrap img { object-fit: cover; object-position: 50% 58%; }
+.card-image-wrap img[src*="raw.githubusercontent.com"] { transform: scale(1.18); transform-origin: 50% 58%; }
+.card-strip { align-items: flex-start; padding: 7px 7px 8px; gap: 6px; }
+.card-strip .card-fig-name { font-size: 12px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-strip .card-fig-meta { font-size: 11px; }
+.card-strip .card-status-btn { width: 30px; height: 30px; min-height: 30px; min-width: 30px; border-radius: 8px; flex-shrink: 0; }
