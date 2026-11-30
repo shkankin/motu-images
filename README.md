@@ -108,3 +108,10 @@ non-commercial fan project, unaffiliated with Mattel or AF411.
 The want-list QR encoder is adapted from Project Nayuki's
 [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library)
 (MIT License).
+
+## License
+
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) — free to
+use, share and adapt for non-commercial purposes, with credit. See
+[LICENSE](LICENSE) for what it covers and what it doesn't (AF411 data and
+images, Mattel trademarks).

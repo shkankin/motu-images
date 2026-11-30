@@ -1,0 +1,31 @@
+MOTU Collector
+Copyright (c) 2024-2026 shkankin
+
+This work — the app's source code, styles, documentation and original text —
+is licensed under the Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0).
+
+You are free to:
+  • Share — copy and redistribute the material in any medium or format.
+  • Adapt — remix, transform, and build upon the material.
+
+Under the following terms:
+  • Attribution — You must give appropriate credit (name "MOTU Collector"
+    and link to https://motucollector.app or
+    https://github.com/shkankin/motu-images), provide a link to the
+    license, and indicate if changes were made.
+  • NonCommercial — You may not use the material for commercial purposes.
+
+Summary:  https://creativecommons.org/licenses/by-nc/4.0/
+Full legal code (which governs):
+          https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+NOT covered by this license
+  • Catalog data and figure images sourced from ActionFigure411
+    (https://www.actionfigure411.com/) remain theirs. Masters of the
+    Universe, its characters and product names are trademarks of Mattel;
+    this is an unaffiliated, non-commercial fan project.
+  • js/share.js contains a QR encoder adapted from Project Nayuki's
+    QR Code generator library, which is under the MIT License; its
+    copyright and permission notice are kept in that file and apply to
+    that portion.
