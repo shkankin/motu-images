@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.30 changelog:
+//   • CACHE bumped to v8.30. No service-worker logic change.
+//   • UI review #3 (owner chose "soft tint"): list rows show one fixed-size status chip (92×44)
+//     instead of a "+" circle and an unexplained dot — a quiet dashed "+ Own", or the status's
+//     icon and name on a wash of its colour. Text ≥ 5.9:1 in all four themes. Tapping is
+//     unchanged (one tap owns, tapping a status cycles). Tour wording now says "status button".
 // v8.29 changelog:
 //   • CACHE bumped to v8.29. No service-worker logic change. Owner-approved UI review items.
 //   • #11 (option A) "Update figure catalog" is a Menu row that says when the catalog last
@@ -2469,7 +2475,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.29';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.30';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

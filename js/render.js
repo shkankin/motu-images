@@ -251,6 +251,18 @@ function appPromptText(message, {placeholder = '', ok = 'OK', cancel = 'Cancel',
   });
 }
 
+// v8.30 (UI review #3, owner chose "soft tint"): one fixed-size chip per row
+// instead of a bare "+" circle and an unexplained coloured dot. Unowned:
+// a quiet dashed "+ Own". With a status: icon + name on a wash of the status
+// colour. Every chip is the same size whatever it says. It keeps the
+// quick-own class, so the long-press guard, the pulse and the tour still find
+// it; the tap behaviour is unchanged (one tap owns, tapping a status cycles).
+function statusChip(id, st) {
+  if (!st) return `<button class="quick-own own-chip st-none" data-action="set-status-owned" data-fig-id="${id}" title="Mark owned" aria-label="Mark owned">${icon(ICO.plus, 13, 2.4)}<span>Own</span></button>`;
+  const ico = { owned: ICO.check, wishlist: ICO.heart, ordered: ICO.box || ICO.check, 'for-sale': ICO.tag || ICO.check }[st] || ICO.check;
+  return `<button class="quick-own own-chip st-${st}" data-action="cycle-status" data-fig-id="${id}" style="--st:${STATUS_HEX[st]}" title="Tap to change status" aria-label="Status: ${STATUS_LABEL[st]}. Tap to change">${icon(ico, 13, 2.4)}<span>${STATUS_LABEL[st]}</span></button>`;
+}
+
 // ─── Status Pulse Animation ──────────────────────────────────────
 function triggerPulse(id, status) {
   requestAnimationFrame(() => {
@@ -428,8 +440,7 @@ function patchFigRow(id) {
       actions.innerHTML =
         (isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : '') +
         (c.status
-          ? `<button class="quick-own" data-action="cycle-status" data-fig-id="${id}" title="Cycle status" aria-label="Status: ${STATUS_LABEL[c.status]}. Tap to change" style="border-color:${STATUS_COLOR[c.status]}"><div class="fig-status-dot ${statusCls}"></div></button>`
-          : `<button class="quick-own" data-action="set-status-owned" data-fig-id="${id}" title="Mark owned" aria-label="Mark owned">${icon(ICO.plus,16)}</button>`);
+          ? statusChip(id, c.status) : statusChip(id, ''));   // v8.30
     }
     // v7.22: keep the swipe panel's active-button highlight in sync too —
     // otherwise reopening it after a quick tier-1/2 swipe commit (which
@@ -698,7 +709,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.29</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.30</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1472,8 +1483,7 @@ function renderFigRow(f, standalone = false) {
     ${S.selectMode ? '' : `<div class="fig-actions">
       ${isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : ''}
       ${isWishDeal(f) ? '<div class="fig-deal-badge" title="At or below your target price">DEAL</div>' : ''}
-      ${c.status ? `<button class="quick-own" data-action="cycle-status" data-fig-id="${eId}" title="Cycle status" aria-label="Status: ${STATUS_LABEL[c.status]}. Tap to change" style="border-color:${STATUS_COLOR[c.status]}"><div class="fig-status-dot ${statusCls}"></div></button>` :
-        `<button class="quick-own" data-action="set-status-owned" data-fig-id="${eId}" title="Mark owned" aria-label="Mark owned">${icon(ICO.plus,16)}</button>`}
+      ${statusChip(eId, c.status || '')}
     </div>`}
   </div>`;
 

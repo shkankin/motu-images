@@ -4142,3 +4142,16 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
   background: none; color: var(--t1); font: 500 15px/1.2 inherit; text-align: left; cursor: pointer; }
 .detail-more-item:hover, .detail-more-item:focus-visible { background: var(--bg3); outline: none; }
 .detail-more-item.danger { color: var(--rd); }
+
+/* v8.30 (UI review #3): fixed-size soft-tint status chips on list rows */
+.quick-own.own-chip { flex: 0 0 auto; width: 92px; height: 44px;   /* 44px = the app-wide touch-target minimum (as previewed) */ padding: 0 10px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 999px;
+  font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--st) 38%, transparent);
+  background: color-mix(in srgb, var(--st) 14%, transparent);
+  color: color-mix(in srgb, var(--st) 82%, var(--t1));
+  transition: background .15s, border-color .15s, color .15s, transform .1s; }
+.quick-own.own-chip:active { transform: scale(.96); }
+.quick-own.own-chip svg { flex-shrink: 0; }
+.quick-own.own-chip.st-none { background: transparent; border: 1px dashed color-mix(in srgb, var(--t3) 70%, transparent); color: var(--t2); }
+[data-theme="light"] .quick-own.own-chip:not(.st-none) { color: color-mix(in srgb, var(--st) 50%, #000); background: color-mix(in srgb, var(--st) 16%, #fff); }

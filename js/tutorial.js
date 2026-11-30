@@ -194,7 +194,7 @@ const STEPS = [
     id: 'cycle-demo',
     title: 'Track ownership',
     body: '', // built dynamically from CYCLE_ORDER in renderCycleProgress
-    instruction: 'Tap the highlighted circle to cycle through statuses.',
+    instruction: 'Tap the highlighted status button to cycle through statuses.',
     target: 'statusCircle',
     tooltipAnchor: 'row',
     placement: 'top',
@@ -204,7 +204,7 @@ const STEPS = [
   {
     id: 'nav-collection',
     title: 'Your Collection',
-    body: '<strong>Collection</strong> shows just the figures you own. Tap any status circle to start filling it.',
+    body: '<strong>Collection</strong> shows just the figures you own. Tap the status button on any figure to start filling it.',
     instruction: 'Tap <strong>Collection</strong> to finish the tour.',
     target: 'navCollection',
     placement: 'top',
