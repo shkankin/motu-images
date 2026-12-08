@@ -2398,6 +2398,22 @@
     "upc": "194735333271"
   },
   {
+    "id": "manual-man-e-faces-mxe34v56",
+    "name": "Man-E-Faces",
+    "sourceName": "Man-E-Faces",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vintage Card Back",
+    "sourceGroup": "Vintage Card Back",
+    "faction": "Heroic Warriors",
+    "wave": "2",
+    "year": 2027,
+    "retail": 22.99,
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "slug": "manual-man-e-faces-mxe34v56",
+    "source": "manual"
+  },
+  {
     "id": "man-e-faces-200x-cartoon-collection-deluxe-13916",
     "name": "Man-E-Faces (200x - Cartoon Collection - Deluxe)",
     "sourceName": "Man-E-Faces (200x - Cartoon Collection - Deluxe)",
@@ -2532,6 +2548,22 @@
     "sourceLine": "origins",
     "sourceGroup": "",
     "upc": "194735190362"
+  },
+  {
+    "id": "manual-mer-man-mxe32zq8",
+    "name": "Mer-Man",
+    "sourceName": "Mer-Man",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vintage Card Back",
+    "sourceGroup": "Vintage Card Back",
+    "faction": "Evil Warriors",
+    "wave": "2",
+    "year": 2027,
+    "retail": 22.99,
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "slug": "manual-mer-man-mxe32zq8",
+    "source": "manual"
   },
   {
     "id": "mer-man-200x-cartoon-collection-13223",
@@ -3855,6 +3887,22 @@
     "faction": "Evil Warriors",
     "source": "af411",
     "upc": "194735333196"
+  },
+  {
+    "id": "manual-skeletor-mxe2wxpv",
+    "name": "Skeletor",
+    "sourceName": "Skeletor",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vintage Card Back",
+    "sourceGroup": "Vintage Card Back",
+    "faction": "Evil Warriors",
+    "wave": "2",
+    "year": 2027,
+    "retail": 22.99,
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "slug": "manual-skeletor-mxe2wxpv",
+    "source": "manual"
   },
   {
     "id": "skeletor-battle-armor-deluxe-2418",
