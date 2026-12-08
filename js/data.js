@@ -3222,7 +3222,7 @@ const BACKUP_PREF_KEYS = [
   'motu-acc-avail', 'motu-default-photo', 'motu-hidden', 'motu-line-order', 'motu-subline-order', 'motu-recent',
   // preferences
   'motu-theme', 'motu-sort', 'motu-view', 'motu-lines-view', 'motu-line-h', 'motu-line-art', 'motu-art-scrim',
-  'motu-search-scope', 'motu-share-extras', 'motu-onboarded', 'motu-celebrated', 'motu-tutorial-seen', 'motu-about-mute',
+  'motu-search-scope', 'motu-share-extras', 'motu-onboarded', 'motu-celebrated', 'motu-tutorial-seen',
 ];
 async function _buildBackupBlob() {
   const prefs = {};

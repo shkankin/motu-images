@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.41 changelog:
+//   • CACHE bumped to v8.41. No service-worker logic change.
+//   • REMOVED (owner request): the About sheet's background theme track
+//     (main-theme.mp3, 3.8 MB) and its Mute button; the file is gone from
+//     the repo. 'motu-about-mute' is no longer backed up. The same-origin
+//     media branch below still serves the other sound files.
+//
 // v8.40 changelog:
 //   • CACHE bumped to v8.40. No service-worker logic change.
 //   • FIX (owner report): swiping sideways on the figure screen's chip
@@ -2572,7 +2579,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.40';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.41';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -549,42 +549,8 @@ window.disconnectPricingBackend = async () => {
 
 // v6.31: About sheet. Surfaces version, repo/issues link, credits, and
 // license. Uses masters_logo.png for visual polish at the top.
-// v6.32: plays main-theme.mp3 in the background while the sheet is
-// open. <audio loop> rather than Web Audio buffer because looping a
-// 60+ second track via buffer source forces the whole file into memory
-// and offers no streaming. Mute state persisted per-user.
-const ABOUT_MUTE_KEY = 'motu-about-mute';
-let _aboutAudioEl = null;
-function _stopAboutMusic() {
-  if (_aboutAudioEl) {
-    try { _aboutAudioEl.pause(); _aboutAudioEl.currentTime = 0; } catch {}
-    try { _aboutAudioEl.remove(); } catch {}
-    _aboutAudioEl = null;
-  }
-}
-function _startAboutMusic() {
-  // Defensive: never stack multiple instances. Stop any previous one first.
-  _stopAboutMusic();
-  // Default-mute when the user has reduced-motion turned on (many people
-  // with auditory sensitivities also have this set, and this respects them
-  // without an explicit "audio" preference key).
-  const prefersReduced = (typeof matchMedia === 'function')
-    && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const userMuted = !!store.get(ABOUT_MUTE_KEY);
-  const muted = userMuted || prefersReduced;
-  const a = document.createElement('audio');
-  a.src = 'main-theme.mp3';
-  a.loop = true;
-  a.preload = 'auto';
-  a.volume = 0.4;
-  a.muted = muted;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  _aboutAudioEl = a;
-  // Autoplay can still reject (e.g. iOS lockscreen, Low Power Mode).
-  // Failure is silent — the mute button on screen lets the user try again.
-  a.play().catch(() => {});
-}
+// v8.41: the background theme track (main-theme.mp3, 3.8 MB) and its
+// mute button were removed at the owner's request.
 // v8.06: About → Check for updates. The app already checks on resume and
 // every 30 min, but after a deploy there was no way to ask "now?" — and no
 // way to tell "no update yet" from "update failed". reg.update() refetches
@@ -614,39 +580,12 @@ window.checkForAppUpdate = async (btn) => {
   }
 };
 
-// Toggle mute. Returns the new muted state for the UI to reflect.
-window.toggleAboutMute = () => {
-  if (!_aboutAudioEl) return true;
-  const next = !_aboutAudioEl.muted;
-  _aboutAudioEl.muted = next;
-  store.set(ABOUT_MUTE_KEY, next);
-  // Re-render the button label/icon
-  const btn = document.querySelector('[data-action="toggle-about-mute"]');
-  if (btn) btn.innerHTML = next ? '🔇 Unmute' : '🔊 Mute';
-  // If we just unmuted but autoplay was previously rejected, calling play()
-  // here from a user gesture works.
-  if (!next && _aboutAudioEl.paused) {
-    _aboutAudioEl.play().catch(() => {});
-  }
-  return next;
-};
-
 function renderAboutSheet() {
   // Pulled from the version display string in render.js so it's the
   // single source of truth.
   const verMatch = document.querySelector('.logo-subtitle')?.textContent?.match(/v\d+\.\d+/);
   const version = verMatch ? verMatch[0] : 'unknown';
-  const userMuted = !!store.get(ABOUT_MUTE_KEY);
-  // Kick off the audio element. Done from inside the renderer (which
-  // runs because openSheet → render → renderSheet → renderAboutSheet)
-  // so we have the user-gesture context autoplay needs.
-  setTimeout(() => _startAboutMusic(), 0);
   return `<div style="text-align:center;padding:0 0 8px;position:relative">
-    <button data-action="toggle-about-mute"
-      title="${userMuted ? 'Unmute background music' : 'Mute background music'}"
-      style="position:absolute;top:0;right:0;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg3);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;z-index:1">
-      ${userMuted ? '🔇 Unmute' : '🔊 Mute'}
-    </button>
     <img src="${IMG}/masters_logo.png" alt="Masters of the Universe"
       data-error-action="img-hide"
       style="max-width:240px;width:75%;height:auto;margin:0 auto 16px;display:block;filter:drop-shadow(0 4px 14px rgba(0,0,0,0.5))">
@@ -730,15 +669,6 @@ function renderAboutSheet() {
     This is an unofficial fan-made tool, not affiliated with Mattel.
   </div>`;
 }
-// Stop the music whenever the About sheet leaves the screen. Two paths
-// to cover:
-//   1. User taps the X button or backdrop → window.closeSheet → history.back
-//   2. User uses the OS back gesture / hardware back → popstate directly
-// Both paths flip S.sheet, so we hook popstate (which fires for both) and
-// kill audio if the about sheet is no longer current.
-window.addEventListener('popstate', () => {
-  if (_aboutAudioEl && S.sheet !== 'about') _stopAboutMusic();
-});
 
 // v6.31: Wishlist history sheet. Lists previously-viewed shared want
 // lists with timestamps, names of the first few figures, and a
