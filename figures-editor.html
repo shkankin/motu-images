@@ -280,6 +280,20 @@
   .acc-chip.custom.checked .acc-chip-x:hover { color: var(--rd); background: rgba(255,255,255,.3); }
 
   /* Add-custom row at the bottom of every accessory panel */
+  /* v1.42.0: accessory Find toggle */
+  .acc-find-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .acc-find-btn {
+    font-size: 11px; padding: 3px 9px; border-radius: 4px; cursor: pointer;
+    background: var(--bg3); color: var(--t2); border: 1px solid var(--bd);
+  }
+  .acc-find-btn.on { border-color: var(--acc); color: var(--t1); }
+  .acc-find-input {
+    flex: 1; min-width: 160px; background: var(--bg); color: var(--t1);
+    border: 1px solid var(--acc); border-radius: 4px; padding: 4px 8px; font-size: 12px;
+  }
+  .acc-find-input:focus { outline: none; }
+  .acc-find-none { font-size: 11px; color: var(--t3); }
+  .acc-chip[hidden], .acc-find-input[hidden], .acc-find-none[hidden] { display: none; }
   .add-custom-row {
     display: flex; gap: 6px; align-items: center;
     margin-top: 8px; padding: 8px; background: var(--bg3); border-radius: 6px;
@@ -692,7 +706,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.41.1';   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
+const EDITOR_VERSION = 'v1.42.0';   // v1.42.0: 🔍 Find toggle on every accessory panel.
+// prev: v1.41.1   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
 // v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
 // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
 // v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
@@ -1476,7 +1491,7 @@ function afUpdateSlugPreview() {
 // (same chips/customs as the edit cards) keyed by the '__addfig__' staging id.
 function afRenderAccPanel() {
   const el = document.getElementById('afAccPanel');
-  if (el) el.innerHTML = renderAccessoriesPanel('__addfig__', figAccessories['__addfig__'] || []);
+  if (el) { el.innerHTML = renderAccessoriesPanel('__addfig__', figAccessories['__addfig__'] || []); applyAccFind(el); }
 }
 
 // ── v1.19: UPC barcode scanner ────────────────────────────────────
@@ -2355,6 +2370,7 @@ function renderList() {
     html += `<div class="empty" style="padding:30px"><div>Showing first ${HARDCAP} of ${visible.length} matches. Use filters above to narrow.</div></div>`;
   }
   list.innerHTML = html;
+  applyAccFind(list);   // v1.42.0: re-apply open Find boxes
 }
 
 function resetAllExistingEdits() {
@@ -2499,13 +2515,55 @@ function renderAccessoriesPanel(figId, selectedAccs) {
     `<span class="acc-chip custom${selectedAccs.includes(a)?' checked':''}" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)" title="Custom — click to toggle"
         oncontextmenu="event.preventDefault();confirmRemoveCustom(${jsArg(a)})">${esc(a)}<span class="acc-chip-x" onclick="event.stopPropagation();confirmRemoveCustom(${jsArg(a)})" title="Remove from master custom list">×</span></span>`
   ).join('');
-  return `<div class="accessories">${canonChips}${customChips}</div>
+  // v1.42.0: Find toggle — filters this panel's chips as you type. The
+  // query is kept per figure so a re-render (e.g. after Add custom) keeps it.
+  const q = accFind[figId];
+  const open = q !== undefined;
+  return `<div class="acc-find-row" data-fig="${esc(figId)}">
+      <button type="button" class="acc-find-btn${open ? ' on' : ''}" onclick="toggleAccFind(this,${figIdJs})" title="Find an accessory">🔍 Find</button>
+      <input type="search" class="acc-find-input" placeholder="Find accessory…" value="${esc(q || '')}"${open ? '' : ' hidden'}
+             oninput="filterAccChips(this,${figIdJs})" onkeydown="if(event.key==='Escape'){event.preventDefault();toggleAccFind(this.previousElementSibling,${figIdJs})}">
+      <span class="acc-find-none" hidden>No match — use Add custom below.</span>
+    </div>
+    <div class="accessories">${canonChips}${customChips}</div>
     <div class="add-custom-row">
       <input type="text" class="add-custom-input" placeholder="Add custom accessory (e.g. Crystal Sword)…" maxlength="50"
              onkeydown="if(event.key==='Enter'){event.preventDefault();handleAddCustom(this,${figIdJs})}">
       <button type="button" class="add-custom-btn" onclick="handleAddCustom(this.previousElementSibling,${figIdJs})">Add</button>
       <span class="add-custom-hint">Custom items work across all figures.</span>
     </div>`;
+}
+
+// v1.42.0: accessory Find. accFind[figId] is the query while the box is open
+// (undefined = closed). Filtering only hides chips; selections are untouched.
+const accFind = {};
+function toggleAccFind(btn, figId) {
+  const row = btn.closest('.acc-find-row');
+  const input = row.querySelector('.acc-find-input');
+  const opening = input.hidden;
+  input.hidden = !opening;
+  btn.classList.toggle('on', opening);
+  if (opening) { accFind[figId] = input.value; input.focus(); }
+  else { delete accFind[figId]; input.value = ''; }
+  filterAccChips(input, figId);
+}
+function filterAccChips(input, figId) {
+  const row = input.closest('.acc-find-row');
+  const q = input.hidden ? '' : input.value.trim().toLowerCase();
+  if (!input.hidden) accFind[figId] = input.value;
+  const panel = row.nextElementSibling;
+  let shown = 0;
+  panel.querySelectorAll('.acc-chip').forEach(ch => {
+    const name = (ch.firstChild && ch.firstChild.nodeType === 3 ? ch.firstChild.nodeValue : ch.textContent).toLowerCase();
+    const hit = !q || name.includes(q);
+    ch.hidden = !hit;
+    if (hit) shown++;
+  });
+  row.querySelector('.acc-find-none').hidden = !(q && !shown);
+}
+function applyAccFind(root) {
+  (root || document).querySelectorAll('.acc-find-input:not([hidden])').forEach(inp =>
+    filterAccChips(inp, inp.closest('.acc-find-row').dataset.fig));
 }
 
 // Add-custom handler. Adds the input to the master custom list, auto-toggles

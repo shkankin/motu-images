@@ -119,7 +119,9 @@
     "source": "af411",
     "sourceLine": "origins",
     "sourceGroup": "",
-    "upc": "194735205608"
+    "upc": "194735205608",
+    "bafOf": "metal-boto-baf-11640",
+    "bafPart": "Left arm, Metalhead arm attachments & feet"
   },
   {
     "id": "andre-the-giant-12027",
@@ -182,7 +184,9 @@
     "wave": "1",
     "af411_id": "battle-armor-man-at-arms-shadow-beast-14471",
     "af411": 14471,
-    "upc": "194735410675"
+    "upc": "194735410675",
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "bafPart": "Right leg"
   },
   {
     "id": "battle-cat-2415",
@@ -292,7 +296,9 @@
     "retail": 23.99,
     "af411_id": "beast-man-shadow-beast-14470",
     "af411": 14470,
-    "upc": "194735410675"
+    "upc": "194735410675",
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "bafPart": "Head & Morningstar"
   },
   {
     "id": "beast-man-200x-cartoon-collection-12169",
@@ -1529,7 +1535,9 @@
     "wave": "1",
     "af411_id": "he-man-shadow-beast-14469",
     "af411": 14469,
-    "upc": "194735410736"
+    "upc": "194735410736",
+    "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
+    "bafPart": "Left leg"
   },
   {
     "id": "he-man-battle-armor-deluxe-2419",
@@ -2716,7 +2724,9 @@
     "source": "af411",
     "sourceLine": "origins",
     "sourceGroup": "",
-    "upc": "194735205592"
+    "upc": "194735205592",
+    "bafOf": "metal-boto-baf-11640",
+    "bafPart": "Right arm & Roboto arm attachments"
   },
   {
     "id": "mr-t-12017",
@@ -3994,7 +4004,9 @@
     "source": "af411",
     "sourceLine": "origins",
     "sourceGroup": "",
-    "upc": "194735205585"
+    "upc": "194735205585",
+    "bafOf": "metal-boto-baf-11640",
+    "bafPart": "Waist, legs & head"
   },
   {
     "id": "slamurai-5837",
@@ -4264,7 +4276,9 @@
     "source": "af411",
     "sourceLine": "origins",
     "sourceGroup": "",
-    "upc": "194735205615"
+    "upc": "194735205615",
+    "bafOf": "metal-boto-baf-11640",
+    "bafPart": "Torso & shell"
   },
   {
     "id": "sssqueeze-6215",
@@ -20207,5 +20221,20 @@
     "year": 2014,
     "slug": "manual-zodac-mr57pn8h",
     "source": "manual"
+  },
+  {
+    "id": "manual-shadow-beast-baf-mxe1bv1n",
+    "name": "Shadow Beast (BAF)",
+    "sourceName": "Shadow Beast (BAF)",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vintage Card Back",
+    "sourceGroup": "Vintage Card Back",
+    "faction": "Other",
+    "year": 2026,
+    "slug": "manual-shadow-beast-baf-mxe1bv1n",
+    "source": "manual",
+    "wave": "",
+    "retail": null
   }
 ]

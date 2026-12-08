@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.38 changelog:
+//   • CACHE bumped to v8.38. No service-worker logic change.
+//   • Accessory picker: a 🔍 Find button opens a filter box above the list
+//     (both the normal picker and Edit Loadout). Items that don't match are
+//     hidden, not removed, so ticks are untouched; the query survives a tap
+//     and resets when the picker is reopened. "No match" hint when empty.
+//   • Data: Shadow Beast (BAF) entry added (Vintage Card Back); He-Man,
+//     Battle Armor Man-at-Arms and Beast Man link to it. The 4 Turtles of
+//     Grayskull deluxe figures link to Metal-Boto (BAF) with their parts.
+//   • Repo: loadouts-suggested.json removed (unused since editor v1.28;
+//     now gitignored) — loadouts.json is the one master loadouts file.
+//   • Editor v1.42.0: the same 🔍 Find toggle on every accessory panel.
+//
 // v8.37 changelog:
 //   • CACHE bumped to v8.37. No service-worker logic change.
 //   • NEW (owner request): three more small icons after a figure's name, list and grid —
@@ -2541,7 +2554,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.37';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.38';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -2067,6 +2067,17 @@ details.more-details[open] { padding-bottom: 12px; }
   margin-top: 8px;
 }
 @media (max-width: 360px) { .acc-picker-list { grid-template-columns: 1fr; } }
+.acc-picker-item[hidden] { display: none; }
+/* v8.38: accessory picker Find toggle */
+.acc-find-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.acc-find-btn {
+  flex-shrink: 0; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--bd); background: var(--bg3); color: var(--t2); cursor: pointer;
+}
+.acc-find-btn.on { border-color: var(--acc); color: var(--acc); }
+.acc-find-input { flex: 1; min-width: 0; }
+.acc-find-input[hidden], .acc-find-none[hidden] { display: none; }
+.acc-find-none { margin-top: 8px; text-align: center; }
 .acc-picker-item {
   display: flex;
   align-items: center;

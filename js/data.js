@@ -2230,6 +2230,25 @@ window.toggleAccessoryInPicker = name => {
   haptic();
 };
 
+// v8.38: picker Find box.
+window.toggleAccPickerFind = () => {
+  S._accPickQ = S._accPickQ == null ? '' : null;
+  renderSheetBody();
+  if (S._accPickQ != null) document.getElementById('accPickerFind')?.focus();
+};
+window.filterAccPicker = q => {
+  S._accPickQ = q;
+  const needle = String(q || '').trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('.sheet-body .acc-picker-item').forEach(b => {
+    const hit = !needle || String(b.dataset.accName || '').toLowerCase().includes(needle);
+    b.hidden = !hit;
+    if (hit) shown++;
+  });
+  const none = document.querySelector('.sheet-body .acc-find-none');
+  if (none) none.hidden = !(needle && !shown);
+};
+
 window.addCustomAccessory = () => {
   const input = document.getElementById('accPickerCustomInput');
   if (!input) return;
@@ -2247,6 +2266,7 @@ window.openAccessoryPicker = (figId, copyId) => {
   // type here covers both of those transitively.
   S._accPickFigId = figId;
   S._accPickCopyId = Number(copyId);
+  S._accPickQ = null;   // v8.38: Find box starts closed
   openSheet('accessoryPicker');
 };
 
@@ -2312,12 +2332,29 @@ function renderAccessoryPickerSheet() {
     </div>`;
   }
 
+  // v8.38: 🔍 Find toggle — the list is long. S._accPickQ is the query while
+  // the box is open (null = closed). Items are hidden, never removed, so
+  // ticks are unaffected; filterAccPicker() re-applies it live as you type
+  // without rebuilding the sheet (which would drop the keyboard).
+  const findOpen = S._accPickQ != null;
+  h += `<div class="acc-find-row">
+    <button class="acc-find-btn${findOpen ? ' on' : ''}" data-action="acc-picker-find-toggle" aria-pressed="${findOpen}" title="Find an accessory">🔍 Find</button>
+    <input type="search" class="acc-find-input" id="accPickerFind" placeholder="Find accessory…" aria-label="Find accessory" autocomplete="off"
+           value="${esc(S._accPickQ || '')}" data-input-action="acc-picker-find"${findOpen ? '' : ' hidden'}>
+  </div>`;
+  const findQ = findOpen ? S._accPickQ.trim().toLowerCase() : '';
+  let findShown = 0;
+  const findHide = name => {
+    if (findQ && !String(name).toLowerCase().includes(findQ)) return ' hidden';
+    findShown++;
+    return '';
+  };
   h += `<div class="acc-picker-list">`;
   if (adminMode) {
     const figAvailSet = new Set(figAvailLocal || []);
     ACCESSORIES.slice().sort(accSort).forEach(name => {
       const on = figAvailSet.has(name);
-      h += `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-avail" data-acc-name="${esc(name)}">
+      h += `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-avail" data-acc-name="${esc(name)}"${findHide(name)}>
         <span>${esc(name)}</span>
         ${on ? '<span class="acc-picker-check">✓</span>' : ''}
       </button>`;
@@ -2326,7 +2363,7 @@ function renderAccessoryPickerSheet() {
     const customSelected = current.filter(a => !ACCESSORIES.includes(a) && !(S._repoCustomAccessories || []).includes(a));
     customSelected.sort(accSort);  // fresh array from filter() — safe to sort in place
     customSelected.forEach(name => {
-      h += `<button class="acc-picker-item selected" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}">
+      h += `<button class="acc-picker-item selected" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}"${findHide(name)}>
         <span>${esc(name)}</span>
         <span class="acc-picker-check">✓</span>
       </button>`;
@@ -2340,13 +2377,14 @@ function renderAccessoryPickerSheet() {
     }
     offerList.slice().sort(accSort).forEach(name => {
       const on = currentSet.has(name);
-      h += `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}">
+      h += `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}"${findHide(name)}>
         <span>${esc(name)}</span>
         ${on ? '<span class="acc-picker-check">✓</span>' : ''}
       </button>`;
     });
   }
   h += `</div>`;
+  h += `<div class="acc-find-none text-dim text-sm"${findQ && !findShown ? '' : ' hidden'}>No match.${adminMode ? '' : ' Type it below to add it.'}</div>`;
   if (!adminMode) {
     h += `<div class="acc-picker-custom">
       <input type="text" id="accPickerCustomInput" placeholder="Custom accessory…" maxlength="60"

@@ -641,6 +641,7 @@ registerAll({
   'update-copy-notes-debounced': (e, el, d) =>
     window.updateCopyDebounced?.(d.figId, d.copyId, 'notes', el.value),
   'update-entry-notes-debounced': (e, el, d) => window.updateEntryNotesDebounced?.(d.figId, el.value),   // v8.16
+  'acc-picker-find': (e, el) => window.filterAccPicker?.(el.value),   // v8.38
 
   // Kids core text field
   'kc-set-field': (e, el, d) => {
@@ -863,6 +864,7 @@ registerAll({
   'acc-toggle-avail':       (e, el, d) => window.toggleAccAvail?.(d.accName),
   'acc-toggle-in-picker':   (e, el, d) => window.toggleAccessoryInPicker?.(d.accName),
   'acc-picker-add-custom':  () => window.addCustomAccessory?.(),
+  'acc-picker-find-toggle': () => window.toggleAccPickerFind?.(),   // v8.38
 
 });
 
