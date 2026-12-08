@@ -121,7 +121,7 @@
     "sourceGroup": "",
     "upc": "194735205608",
     "bafOf": "metal-boto-baf-11640",
-    "bafPart": "Left arm, Metalhead arm attachments & feet"
+    "bafPart": "Left arm w/ attachments & feet"
   },
   {
     "id": "andre-the-giant-12027",
@@ -2726,7 +2726,7 @@
     "sourceGroup": "",
     "upc": "194735205592",
     "bafOf": "metal-boto-baf-11640",
-    "bafPart": "Right arm & Roboto arm attachments"
+    "bafPart": "Right arm & attachments"
   },
   {
     "id": "mr-t-12017",
@@ -3583,6 +3583,21 @@
     "upc": "194735010073"
   },
   {
+    "id": "manual-shadow-beast-baf-mxe1bv1n",
+    "name": "Shadow Beast (BAF)",
+    "sourceName": "Shadow Beast (BAF)",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vintage Card Back",
+    "sourceGroup": "Vintage Card Back",
+    "faction": "Other",
+    "year": 2026,
+    "slug": "manual-shadow-beast-baf-mxe1bv1n",
+    "source": "manual",
+    "wave": "1",
+    "retail": null
+  },
+  {
     "id": "shadow-weaver-cartoon-collection-11293",
     "name": "Shadow Weaver (Cartoon Collection)",
     "line": "origins",
@@ -3993,7 +4008,7 @@
   },
   {
     "id": "slaker-7902",
-    "name": "Sla’Ker",
+    "name": "Sla'Ker",
     "line": "origins",
     "group": "Turtles of Grayskull",
     "wave": "3",
@@ -20221,20 +20236,5 @@
     "year": 2014,
     "slug": "manual-zodac-mr57pn8h",
     "source": "manual"
-  },
-  {
-    "id": "manual-shadow-beast-baf-mxe1bv1n",
-    "name": "Shadow Beast (BAF)",
-    "sourceName": "Shadow Beast (BAF)",
-    "line": "origins",
-    "sourceLine": "origins",
-    "group": "Vintage Card Back",
-    "sourceGroup": "Vintage Card Back",
-    "faction": "Other",
-    "year": 2026,
-    "slug": "manual-shadow-beast-baf-mxe1bv1n",
-    "source": "manual",
-    "wave": "",
-    "retail": null
   }
 ]
