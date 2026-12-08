@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.37 changelog:
+//   • CACHE bumped to v8.37. No service-worker logic change.
+//   • NEW (owner request): three more small icons after a figure's name, list and grid —
+//     camera (you've added your own photo), box (a copy is Mint in Box / Mint on Card /
+//     New/Sealed), puzzle piece (the figure comes with a build-a-figure piece; green and filled
+//     once a copy has the piece ticked). Quieter than the note icon; drawn by extraBadges().
 // v8.36 changelog:
 //   • CACHE bumped to v8.36. No service-worker logic change.
 //   • FIX (owner-reported): Collection tab in grid view showed one tile per row at the top — the
@@ -2535,7 +2541,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.36';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.37';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

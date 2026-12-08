@@ -1987,6 +1987,13 @@ details.more-details[open] { padding-bottom: 12px; }
 }
 .note-inline svg { transform: rotate(-6deg); filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--bg) 60%, transparent)); }
 .card-fig-name .note-inline { margin-left: 4px; }
+/* v8.37: photo / sealed / BAF-piece icons — quieter than the note, so the
+   row reads name first. The BAF puzzle turns green and filled once a copy
+   has the piece. */
+.mini-ico { display: inline-flex; align-items: center; margin-left: 5px; line-height: 0; flex-shrink: 0; color: var(--t3); vertical-align: -1px; }
+.mini-ico.ico-sealed { color: var(--acc-ink, var(--acc)); }
+.mini-ico.ico-baf.have { color: var(--gn); }
+.card-fig-meta .mini-ico { margin-left: 4px; }
 .card-fig-name .copy-count-inline {
   background: color-mix(in srgb, #000 50%, var(--gold) 50%);
   border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);

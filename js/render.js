@@ -48,7 +48,7 @@ import {
   buildFigIndexes, LINE_ID_MAP, SETTINGS_KEYS,
   isMigrated, saveColl, fetchFigs,
   getSoldLog, backupDue, orderDue,
-  getPacks, vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName,
+  getPacks, vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
 } from './data.js';
 import {
   playSound, preloadSound, getThemeIcon, getThemeSounds,
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.36</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.37</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1458,6 +1458,23 @@ function figHasNote(c) {
 function noteBadge(c) {
   return figHasNote(c) ? ` <span class="note-inline" title="Has a note" role="img" aria-label="Has a note">${NOTE_SVG}</span>` : '';
 }
+// v8.37: three more small icons after the note — your own photo (camera),
+// a sealed copy (box: Mint in Box / Mint on Card / New/Sealed), and a
+// build-a-figure piece (puzzle; filled once a copy has the piece ticked).
+const SEALED_CONDS = new Set(['Mint in Box', 'Mint on Card', 'New/Sealed']);
+const PUZZLE_D = 'M10 3.5a2 2 0 014 0V5h4a1 1 0 011 1v4h-1.5a2 2 0 000 4H19v4a1 1 0 01-1 1h-4v-1.5a2 2 0 00-4 0V19H6a1 1 0 01-1-1v-4h1.5a2 2 0 000-4H5V6a1 1 0 011-1h4z';
+const ownsCopies = c => (c?.status === 'owned' || c?.status === 'for-sale') && Array.isArray(c.copies);
+function extraBadges(f, c) {
+  let h = '';
+  if ((S.customPhotos[f.id] || []).length) h += ` <span class="mini-ico ico-photo" title="Your own photo" role="img" aria-label="Has your own photo">${icon(ICO.camera, 12, 2.2)}</span>`;
+  if (ownsCopies(c) && c.copies.some(cp => SEALED_CONDS.has(cp?.condition))) h += ` <span class="mini-ico ico-sealed" title="Sealed" role="img" aria-label="Sealed copy">${icon(ICO.box, 12, 2.2)}</span>`;
+  const piece = bafPieceName(f);
+  if (piece) {
+    const have = ownsCopies(c) && c.copies.some(cp => Array.isArray(cp?.accessories) && cp.accessories.includes(piece));
+    h += ` <span class="mini-ico ico-baf${have ? ' have' : ''}" title="${have ? 'Has its' : 'Comes with a'} Build-A-Figure piece" role="img" aria-label="${have ? 'Has its build-a-figure piece' : 'Build-a-figure piece'}"><svg viewBox="0 0 24 24" width="12" height="12" fill="${have ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${PUZZLE_D}"/></svg></span>`;
+  }
+  return h;
+}
 function copyBadge(c) {
   const n = entryCopyCount(c);
   return n > 1 ? ` <span class="copy-count-inline" title="${n} copies">×${n}</span>` : '';
@@ -1466,11 +1483,11 @@ function rowNameBadges(f, c) {
   // v6.70: variant rows carry no extra chip — the connector + name (which
   // already includes the variant) say it all. Parents keep ⧉N.
   const n = f.variantOf ? 0 : figVariants(f.id).length;
-  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + rowLoadoutTick(f, c) + noteBadge(c);
+  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + rowLoadoutTick(f, c) + noteBadge(c) + extraBadges(f, c);
 }
 function cardNameBadges(f, c) {
   const n = figVariants(f.id).length;
-  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + cardMissingAcc(f, c) + noteBadge(c);
+  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + cardMissingAcc(f, c) + noteBadge(c) + extraBadges(f, c);
 }
 
 function renderFigRow(f, standalone = false) {
