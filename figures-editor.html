@@ -262,22 +262,19 @@
   .acc-chip.checked {
     background: var(--acc); color: white; border-color: var(--acc);
   }
-  /* v1.7: custom chips visually distinct so user knows which they added.
-     Gold border in unchecked state; gold tint when checked. */
-  .acc-chip.custom {
-    border-color: color-mix(in srgb, var(--gold) 60%, transparent);
-  }
-  .acc-chip.custom.checked {
-    background: var(--gold); color: #1a1a1a; border-color: var(--gold);
-  }
+  /* v1.44.0: one list, one style. Added names get a × on hover so they
+     can be removed from the list; built-ins can't (they're in the app's code). */
   .acc-chip-x {
-    font-size: 13px; line-height: 1; color: var(--t3);
-    margin-left: 4px; padding: 0 2px; border-radius: 3px;
-    cursor: pointer;
+    display: none; font-size: 13px; line-height: 1; color: var(--t3);
+    margin-left: 2px; padding: 0 2px; border-radius: 3px; cursor: pointer;
   }
+  .acc-chip:hover .acc-chip-x { display: inline; }
   .acc-chip-x:hover { color: var(--rd); background: rgba(0,0,0,.2); }
-  .acc-chip.custom.checked .acc-chip-x { color: rgba(0,0,0,.5); }
-  .acc-chip.custom.checked .acc-chip-x:hover { color: var(--rd); background: rgba(255,255,255,.3); }
+  .acc-chip.checked .acc-chip-x { color: rgba(255,255,255,.7); }
+  /* v1.44.0: collapsed = only ticked chips */
+  .accessories.collapsed .acc-chip:not(.checked) { display: none; }
+  .acc-none-ticked { display: none; font-size: 11px; color: var(--t3); }
+  .accessories.collapsed:not(:has(.acc-chip.checked)) .acc-none-ticked { display: inline; }
 
   /* Add-custom row at the bottom of every accessory panel */
   /* v1.42.0: accessory Find toggle */
@@ -709,7 +706,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.43.0';   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
+const EDITOR_VERSION = 'v1.44.0';   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
+// prev: v1.43.0;   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
 // prev: v1.42.0: 🔍 Find toggle on every accessory panel.
 // prev: v1.41.1   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
 // v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
@@ -2542,8 +2540,8 @@ function renderCard(f) {
         ${f.id.startsWith('manual-') ? `<div class="field${e.af411!==undefined?' changed':''}"><label>AF411 # <span style="font-weight:400;color:var(--t3)">(claim — sync merges their data into this entry)</span></label>
           <input type="text" inputmode="numeric" value="${esc(eff('af411') ?? '')}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
         </div>` : ''}
-        <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
-          <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
+        <div class="field${e.af411_id!==undefined?' changed':''}"><label title="Blank = the AF411 link uses this figure's own id. Fill only if AF411 renamed the page.">AF411 id <span style="font-weight:400;color:var(--t3)">(override)</span></label>
+          <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="${esc(af411Placeholder(f))}" title="The app's AF411 link is built from the figure id plus af411-paths.json (line+subline → AF411 folder). Fill this only when AF411's page id differs from ours." oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
         </div>
         ${bafFieldsHtml(f, e, eff)}
       </div>
@@ -2575,36 +2573,68 @@ function jsArg(s) {
 // Used by both renderCard (pending) and renderExistingCard (existing).
 function renderAccessoriesPanel(figId, selectedAccs) {
   const figIdJs = jsArg(figId);
-  // v6.37: canonical accessory list rendered in alphabetical order rather
-  // than the source-order from state.js. Easier to scan when adding
-  // accessories to many figures in succession (eye learns the alphabetical
-  // position). Custom list stays in insertion order so admin sees their
-  // most-recent additions at the bottom.
-  const canonSorted = [...ACCESSORIES].sort((a, b) => a.localeCompare(b));
-  const canonChips = canonSorted.map(a =>
-    `<span class="acc-chip${selectedAccs.includes(a)?' checked':''}" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)">${esc(a)}</span>`
-  ).join('');
-  const customChips = customAccessories.map(a =>
-    `<span class="acc-chip custom${selectedAccs.includes(a)?' checked':''}" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)" title="Custom — click to toggle"
-        oncontextmenu="event.preventDefault();confirmRemoveCustom(${jsArg(a)})">${esc(a)}<span class="acc-chip-x" onclick="event.stopPropagation();confirmRemoveCustom(${jsArg(a)})" title="Remove from master custom list">×</span></span>`
-  ).join('');
-  // v1.42.0: Find toggle — filters this panel's chips as you type. The
-  // query is kept per figure so a re-render (e.g. after Add custom) keeps it.
+  // v1.44.0: ONE alphabetical list. Built-in names (state.js ACCESSORIES) and
+  // names added here (loadouts.json customAccessories) used to be two blocks
+  // with different styling, which read as two kinds of accessory — they're
+  // not; the app's picker already shows them as one list. Duplicates are
+  // dropped case-insensitively, and a ticked name that's in neither list
+  // still shows so it can be unticked. Only added names can be removed from
+  // the list (the × appears on hover); built-ins live in the app's code.
+  const seen = new Map();
+  for (const a of [...ACCESSORIES, ...customAccessories, ...selectedAccs]) {
+    const k = String(a).toLowerCase();
+    if (!seen.has(k)) seen.set(k, a);
+  }
+  const all = [...seen.values()].sort((a, b) => a.localeCompare(b));
+  const builtIn = new Set(ACCESSORIES);
+  const added = new Set(customAccessories);
+  const chips = all.map(a => {
+    const removable = added.has(a) && !builtIn.has(a);
+    return `<span class="acc-chip${selectedAccs.includes(a)?' checked':''}" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)">${esc(a)}${removable
+      ? `<span class="acc-chip-x" onclick="event.stopPropagation();confirmRemoveCustom(${jsArg(a)})" title="Remove “${esc(a)}” from the accessory list">×</span>` : ''}</span>`;
+  }).join('');
+  // v1.44.0: collapsed by default — only the ticked accessories show until
+  // "Show all" is pressed. Find always searches the full list.
+  // v1.42.0: Find toggle — the query is kept per figure so a re-render
+  // (e.g. after Add) keeps it.
   const q = accFind[figId];
   const open = q !== undefined;
+  const expanded = !!accExpanded[figId];
   return `<div class="acc-find-row" data-fig="${esc(figId)}">
       <button type="button" class="acc-find-btn${open ? ' on' : ''}" onclick="toggleAccFind(this,${figIdJs})" title="Find an accessory">🔍 Find</button>
       <input type="search" class="acc-find-input" placeholder="Find accessory…" value="${esc(q || '')}"${open ? '' : ' hidden'}
              oninput="filterAccChips(this,${figIdJs})" onkeydown="if(event.key==='Escape'){event.preventDefault();toggleAccFind(this.previousElementSibling,${figIdJs})}">
-      <span class="acc-find-none" hidden>No match — use Add custom below.</span>
+      <button type="button" class="acc-find-btn acc-expand-btn" onclick="toggleAccExpand(this,${figIdJs})">${expanded ? 'Show ticked only ▴' : `Show all ${all.length} ▾`}</button>
+      <span class="acc-find-none" hidden>No match — type it below and press Add.</span>
     </div>
-    <div class="accessories">${canonChips}${customChips}</div>
+    <div class="accessories${expanded ? '' : ' collapsed'}" data-count="${all.length}">${chips}<span class="acc-none-ticked">None ticked yet — press “Show all” or 🔍 Find.</span></div>
     <div class="add-custom-row">
-      <input type="text" class="add-custom-input" placeholder="Add custom accessory (e.g. Crystal Sword)…" maxlength="50"
+      <input type="text" class="add-custom-input" placeholder="New accessory (e.g. Crystal Sword)…" maxlength="50"
              onkeydown="if(event.key==='Enter'){event.preventDefault();handleAddCustom(this,${figIdJs})}">
       <button type="button" class="add-custom-btn" onclick="handleAddCustom(this.previousElementSibling,${figIdJs})">Add</button>
-      <span class="add-custom-hint">Custom items work across all figures.</span>
+      <span class="add-custom-hint">Adds it to the list for every figure and ticks it here.</span>
     </div>`;
+}
+
+// v1.44.0: the AF411 field is blank on almost every figure because it is
+// only an OVERRIDE. The app builds the link from the figure's own id (AF411's
+// slug-number, e.g. mouse-jaw-7900) plus af411-paths.json, which maps
+// line|subline to AF411's folder. Show the id in use as the placeholder.
+function af411Placeholder(f) {
+  const id = String(f.slug || f.id || '');
+  return /-\d{3,6}$/.test(id) && !id.startsWith('manual-')
+    ? `uses ${id}`
+    : 'none — the link opens the AF411 MOTU index';
+}
+
+// v1.44.0: per-figure "Show all" state (default collapsed).
+const accExpanded = {};
+function toggleAccExpand(btn, figId) {
+  accExpanded[figId] = !accExpanded[figId];
+  const panel = btn.closest('.acc-find-row').nextElementSibling;
+  const n = panel.dataset.count;
+  btn.textContent = accExpanded[figId] ? 'Show ticked only ▴' : `Show all ${n} ▾`;
+  filterAccChips(btn.closest('.acc-find-row').querySelector('.acc-find-input'), figId);
 }
 
 // v1.42.0: accessory Find. accFind[figId] is the query while the box is open
@@ -2633,6 +2663,7 @@ function filterAccChips(input, figId) {
     if (hit) shown++;
   });
   row.querySelector('.acc-find-none').hidden = !(q && !shown);
+  panel.classList.toggle('collapsed', !q && !accExpanded[figId]);   // v1.44.0
 }
 function applyAccFind(root) {
   (root || document).querySelectorAll('.acc-find-input:not([hidden])').forEach(inp =>
@@ -2668,8 +2699,8 @@ function confirmRemoveCustom(name) {
   // knows the impact.
   const inUse = Object.values(figAccessories).filter(arr => arr.includes(name)).length;
   const msg = inUse > 0
-    ? `Remove "${name}" from master custom list?\n\nIt's currently selected on ${inUse} figure(s) and will be removed from those too.`
-    : `Remove "${name}" from master custom list?`;
+    ? `Remove "${name}" from the accessory list?\n\nIt's currently selected on ${inUse} figure(s) and will be removed from those too.`
+    : `Remove "${name}" from the accessory list?`;
   if (!confirm(msg)) return;
   removeCustomAccessory(name);
   renderList();
@@ -2757,8 +2788,8 @@ function renderExistingCard(f) {
         ${f.id.startsWith('manual-') ? `<div class="field${e.af411!==undefined?' changed':''}"><label>AF411 # <span style="font-weight:400;color:var(--t3)">(claim — sync merges their data into this entry)</span></label>
           <input type="text" inputmode="numeric" value="${esc(eff('af411') ?? '')}" placeholder="e.g. 14039 — the number at the end of the AF411 URL" oninput="setEdit(${jsArg(f.id)},'af411',this.value?parseInt(this.value.replace(/[^0-9]/g,''),10):undefined)">
         </div>` : ''}
-        <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
-          <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
+        <div class="field${e.af411_id!==undefined?' changed':''}"><label title="Blank = the AF411 link uses this figure's own id. Fill only if AF411 renamed the page.">AF411 id <span style="font-weight:400;color:var(--t3)">(override)</span></label>
+          <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="${esc(af411Placeholder(f))}" title="The app's AF411 link is built from the figure id plus af411-paths.json (line+subline → AF411 folder). Fill this only when AF411's page id differs from ours." oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
         </div>
         ${bafFieldsHtml(f, e, eff)}
       </div>
