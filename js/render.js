@@ -44,7 +44,7 @@ import {
   getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
-  getLoadout, getCopyCompleteness, getAllVendors,
+  getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
   buildFigIndexes, LINE_ID_MAP, SETTINGS_KEYS,
   isMigrated, saveColl, fetchFigs,
   getSoldLog, backupDue, orderDue,
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.38</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.39</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2130,6 +2130,10 @@ function renderCopyCard(f, cp, i, isMulti, total) {
       <label>Location</label>
       <input autocomplete="off" type="text" class="ghost-input" value="${esc(location)}" placeholder="e.g. Display shelf, On loan…" list="locationSuggestions" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="location">
     </div>`}
+    <div class="input-group" style="grid-column:span 2">
+      <label>Where Purchased</label>
+      ${renderVendorPicker(cp.purchasedFrom || (i === 0 ? getVendorOf(S.coll[f.id]) : ''), `data-fig-id="${eId}" data-copy-id="${cid}"`)}
+    </div>
     ${variant ? `<div class="input-group" style="grid-column:span 2">
       <label>Variant (legacy)</label>
       <input autocomplete="off" type="text" class="ghost-input" value="${esc(variant)}" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="variant">

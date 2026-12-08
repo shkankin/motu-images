@@ -3,6 +3,16 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.39 changelog:
+//   • CACHE bumped to v8.39. No service-worker logic change.
+//   • NEW (owner request): "Where Purchased" on every copy card (Owned and
+//     For Sale) — the same shop dropdown as Ordered From, "Other (type it)…"
+//     for anything else. Stored per copy as purchasedFrom. Copy 1 shows the
+//     shop the order came from (or the old "Ordered from: X" note) until you
+//     pick one; receiving an order now fills it in. Stats → By shop reads it
+//     first; CSV export gains a Where Purchased column; AF411 CSV import
+//     fills it from their Where Purchased column (still noted as before).
+//
 // v8.38 changelog:
 //   • CACHE bumped to v8.38. No service-worker logic change.
 //   • Accessory picker: a 🔍 Find button opens a filter box above the list
@@ -2554,7 +2564,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.38';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.39';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

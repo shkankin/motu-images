@@ -1728,6 +1728,7 @@ function migrateOrderedToOwned(id) {
   // arrived after all") showed an empty Order Details box. They're harmless
   // while Owned (only the Ordered tab shows them), and orderedFrom also feeds
   // Stats → By shop. The note and price copies are added once, never twice.
+  if (e.orderedFrom && !copy.purchasedFrom) copy.purchasedFrom = e.orderedFrom;   // v8.39
   if (e.orderedFrom) {
     const prefix = `Ordered from: ${e.orderedFrom}`;
     if (!(copy.notes || '').includes(prefix)) copy.notes = copy.notes ? `${prefix}\n${copy.notes}` : prefix;
@@ -1742,6 +1743,9 @@ const VENDOR_PRESETS = ['BBTS', 'Entertainment Earth', 'Walmart', 'Target', 'Ama
   'Mattel Creations', 'Super7', 'GameStop', 'Toy Habits', 'Comic Shop', 'Convention', 'Local Store'];
 function getVendorOf(c) {
   if (!c) return '';
+  // v8.39: a copy's own "Where Purchased" wins once the figure is in hand.
+  const pf = c.status !== 'ordered' && isMigrated(c) ? c.copies?.[0]?.purchasedFrom : '';
+  if (pf && String(pf).trim()) return String(pf).trim();
   if (c.orderedFrom && String(c.orderedFrom).trim()) return String(c.orderedFrom).trim();
   const n = isMigrated(c) ? c.copies?.[0]?.notes : '';
   const m = n ? /^Ordered from: (.+)$/m.exec(n) : null;
@@ -1750,9 +1754,11 @@ function getVendorOf(c) {
 function getAllVendors() {
   const seen = new Map(VENDOR_PRESETS.map(v => [v.toLowerCase(), v]));
   const extra = [];
+  const add = v => { v = String(v || '').trim(); if (v && !seen.has(v.toLowerCase())) { seen.set(v.toLowerCase(), v); extra.push(v); } };
   for (const id in S.coll) {
-    const v = getVendorOf(S.coll[id]);
-    if (v && !seen.has(v.toLowerCase())) { seen.set(v.toLowerCase(), v); extra.push(v); }
+    const c = S.coll[id];
+    add(getVendorOf(c));
+    if (isMigrated(c)) (c.copies || []).forEach(cp => add(cp.purchasedFrom));   // v8.39
   }
   return [...VENDOR_PRESETS, ...extra.sort((a, b) => a.localeCompare(b))];
 }
@@ -2836,7 +2842,7 @@ function exportCSV(filter) {
   // v7.90: 'Acquired' added — the main export omitted the one date field
   // collectors actually record. Import maps columns BY NAME (col('Acquired')
   // already existed for the gaps CSV), so older exports without it still import.
-  const h = ['Name','Line','Group','Wave','Year','Retail','Faction','Status','Copy #','Condition','Paid','Acquired','Variant','Accessories','Location','Notes'];
+  const h = ['Name','Line','Group','Wave','Year','Retail','Faction','Status','Copy #','Condition','Paid','Acquired','Variant','Accessories','Location','Where Purchased','Notes'];
   let list = S.figs;
   if (filter === 'owned') list = list.filter(f => S.coll[f.id]?.status === 'owned');
   else if (filter === 'wishlist') list = list.filter(f => S.coll[f.id]?.status === 'wishlist');
@@ -2854,16 +2860,16 @@ function exportCSV(filter) {
       c.copies.forEach((cp, i) => {
         const acc = Array.isArray(cp.accessories) ? cp.accessories.join('; ') : '';
         // v8.23 (#4): Copy # is the copy id, so a gap-fill re-import patches the right copy.
-        rows.push([...base, cp.id || i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.notes || '']);
+        rows.push([...base, cp.id || i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.purchasedFrom || '', cp.notes || '']);
         totalRowCount++;
       });
     } else if (!isMigrated(c) && (c.condition || c.paid || c.notes || c.variants)) {
       // Defensive: legacy entry that somehow escaped migration
-      rows.push([...base, 1, c.condition || '', c.paid || '', '', c.variants || '', '', '', c.notes || '']);
+      rows.push([...base, 1, c.condition || '', c.paid || '', '', c.variants || '', '', '', '', c.notes || '']);
       totalRowCount++;
     } else {
       // No copies (wishlist / ordered / unowned with status only)
-      rows.push([...base, '', '', '', '', '', '', '', '']);
+      rows.push([...base, '', '', '', '', '', '', '', '', '']);
       totalRowCount++;
     }
   }
@@ -3872,6 +3878,7 @@ function doImportVault(csvText, overwrite) {
   const iVariant = col('Variant');
   const iAcc = col('Accessories');
   const iLoc = col('Location');
+  const iWhere = col('Where Purchased');   // v8.39
   // v6.83: optional ID column for lossless round-trip. When present, rows
   // match the figure by stable id directly (handles duplicate names like the
   // four "Rattlor" entries that the name-composite could mis-route). Falls
@@ -3905,6 +3912,7 @@ function doImportVault(csvText, overwrite) {
     const variant = iVariant >= 0 ? (c[iVariant]?.trim() || '') : '';
     const accRaw = iAcc >= 0 ? (c[iAcc]?.trim() || '') : '';
     const location = iLoc >= 0 ? (c[iLoc]?.trim() || '') : '';
+    const where = iWhere >= 0 ? (c[iWhere]?.trim() || '') : '';
     const acquired = iAcquired >= 0 ? (c[iAcquired]?.trim() || '') : '';
 
     const k4 = normalize(name)+'|'+lineId+'|'+normalize(group)+'|'+normalize(wave);
@@ -3922,7 +3930,7 @@ function doImportVault(csvText, overwrite) {
     // only ID + the fields being filled, with no Status. If the figure is
     // already in the collection, inherit its current status so the row patches
     // the existing copy instead of being dropped by the `if (status)` gate.
-    const rowHasFieldData = cond || paid || variant || notes || accRaw || location || acquired;
+    const rowHasFieldData = cond || paid || variant || notes || accRaw || location || where || acquired;
     // v8.23 (review #36): only known statuses ("For Sale" / "for-sale" both work).
     let status = (c[iStatus]?.trim() || '').toLowerCase().replace(/\s+/g, '-');
     if (status && !VALID_STATUS.has(status)) status = '';
@@ -3947,6 +3955,7 @@ function doImportVault(csvText, overwrite) {
         if (variant && blank('variant')) patch.variant = variant;
         if (notes && blank('notes')) patch.notes = notes;
         if (location && blank('location')) patch.location = location;
+        if (where && blank('purchasedFrom')) patch.purchasedFrom = where;
         if (accRaw && blank('accessories')) patch.accessories = accRaw.split(/\s*;\s*/).filter(Boolean);
         if (acquired && blank('acquired') && /^(0[1-9]|1[0-2])\/\d{4}$/.test(acquired)) patch.acquired = acquired;
         entry.copies[ti] = { ...target, ...patch };
@@ -3986,6 +3995,7 @@ function doImportVault(csvText, overwrite) {
       if (notes) copy.notes = notes;
       if (accessories.length) copy.accessories = accessories;
       if (location) copy.location = location;
+      if (where) copy.purchasedFrom = where;
       // v6.83: accept Acquired only in MM/YYYY form (same validation the
       // per-copy editor enforces); silently ignore malformed dates so a
       // typo in the spreadsheet doesn't poison the field.
@@ -4052,6 +4062,7 @@ function doImportAF411(csvText, overwrite) {
     // as-is; the chart code parses both 'MM/YYYY' and full timestamps so
     // either works as a fallback.
     if (row.acquired && /^\d{1,2}\/\d{4}$/.test(row.acquired)) copy.acquired = row.acquired;
+    if (row.where) copy.purchasedFrom = row.where;   // v8.39
     S.coll[fig.id] = { status: 'owned', copies: [copy] };
     matchedIds.add(fig.id);
   });

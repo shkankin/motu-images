@@ -718,11 +718,13 @@ registerAll({
     }
     if (box) { box.style.display = 'none'; box.value = ''; }
     if (d.batch) { if (window.S.batchEdit) window.S.batchEdit.orderedFrom = el.value; }
+    else if (d.copyId) window.updateCopy?.(d.figId, d.copyId, 'purchasedFrom', el.value);   // v8.39: Where Purchased
     else window.updateOrderedField?.(d.figId, 'orderedFrom', el.value);
   },
   'set-vendor-text': (e, el, d) => {
     const v = el.value.trim();
     if (d.batch) { if (window.S.batchEdit) window.S.batchEdit.orderedFrom = v; }
+    else if (d.copyId) window.updateCopy?.(d.figId, d.copyId, 'purchasedFrom', v);   // v8.39
     else window.updateOrderedField?.(d.figId, 'orderedFrom', v);
   },
 
