@@ -427,11 +427,19 @@ function patchFigRow(id) {
   // Shared bit: rebuild the name's inline ×N pill inside a parent element.
   // The name HTML is `escapedName` + optional count span. Since patchFigRow
   // can be called for either view, factor the "update the name" step out.
-  const updateNameInline = (nameEl) => {
+  // v8.36: the same badges a full render draws (copies, variants, loadout,
+  // note) — this used to rebuild only ×N, so a status tap wiped the rest.
+  // Row: <span name> + badges. Card: the badges sit in the meta line after the
+  // year (the 2-line clamped name would hide them), so only they are redrawn.
+  const fig = figById(id);
+  const updateRowName = (nameEl) => {
     if (!nameEl) return;
-    const fig = figById(id);
-    const name = fig ? fig.name : id;
-    nameEl.innerHTML = esc(name) + (copyN > 1 ? ` <span class="copy-count-inline" title="${copyN} copies">×${copyN}</span>` : '');
+    nameEl.innerHTML = `<span class="fig-name-text">${esc(fig ? fig.name : id)}</span>` + (fig ? rowNameBadges(fig, c) : '');
+  };
+  const updateCardBadges = (metaEl) => {
+    if (!metaEl || !fig) return;
+    [...metaEl.children].forEach(ch => { if (!ch.classList.contains('card-meta-text')) ch.remove(); });
+    metaEl.insertAdjacentHTML('beforeend', cardNameBadges(fig, c));
   };
 
   // Try list view row
@@ -444,7 +452,7 @@ function patchFigRow(id) {
       if (copyN > 1) cls += ' has-stack';
       thumb.className = cls.trim();
     }
-    updateNameInline(row.querySelector('.fig-name'));
+    updateRowName(row.querySelector('.fig-name'));
     const actions = row.querySelector('.fig-actions');
     if (actions) {
       const isNew = S.newFigIds.has(id);
@@ -479,7 +487,7 @@ function patchFigRow(id) {
     if (copyN > 1) cardCls += ' has-stack';
     // No has-stack-3plus on cards — all multi-copy uses standard 2-layer stack
     card.className = cardCls.trim();
-    updateNameInline(card.querySelector('.card-fig-name'));
+    updateCardBadges(card.querySelector('.card-fig-meta'));
     const badge = card.querySelector('.card-status-btn') || card.querySelector('.status-badge');
     if (badge) {
       badge.className = (badge.classList.contains('card-status-btn') ? 'card-status-btn' : 'status-badge') + ' ' + statusCls;
@@ -722,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.35</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.36</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1394,6 +1402,77 @@ function renderSublines() {
 
 const BATCH_SIZE = 80;
 
+// v6.03: subtle list-view loadout-complete tick.
+// v6.37: extended to a 3-state indicator (was binary). Owned + has-loadout:
+//   complete   → green ✓
+//   incomplete → gold "N!" badge with the worst copy's missing-required count
+//   (not owned / no loadout) → no indicator (current behavior)
+// For multi-copy figures we report the WORST copy's deficit so collectors
+// looking to complete a loose still see the indicator even when their MIB
+// satisfies the loadout. Per user instruction.
+function rowLoadoutTick(f, c) {
+  if (c.status !== 'owned' || !isMigrated(c) || !c.copies || !c.copies.length) return '';
+  if (!getLoadout(f.id)) return '';
+  let worst = 0;
+  let allComplete = true;
+  for (const cp of c.copies) {
+    const comp = getCopyCompleteness(f.id, cp);
+    if (!comp) continue;
+    if (!comp.complete) allComplete = false;
+    const miss = (comp.missingRequired || []).length;
+    if (miss > worst) worst = miss;
+  }
+  if (allComplete) {
+    return '<span class="fig-loadout-tick" title="Loadout complete">✓</span>';
+  }
+  if (worst > 0) {
+    const label = worst > 9 ? '9+' : String(worst);
+    return `<span class="fig-loadout-tick incomplete" title="${worst} missing accessor${worst===1?'y':'ies'}">${label}!</span>`;
+  }
+  return '';
+}
+
+// Grid card: missing-accessories count, orange to tell it from the gold ×N.
+function cardMissingAcc(f, c) {
+  if (c.status !== 'owned' || !isMigrated(c) || !c.copies?.length) return '';
+  if (!getLoadout(f.id)) return '';
+  let worst = 0, allComplete = true;
+  for (const cp of c.copies) {
+    const comp = getCopyCompleteness(f.id, cp);
+    if (!comp) continue;
+    if (!comp.complete) allComplete = false;
+    const miss = (comp.missingRequired || []).length;
+    if (miss > worst) worst = miss;
+  }
+  if (allComplete || worst === 0) return '';
+  return `<span class="card-missing-acc" title="${worst} missing accessor${worst===1?'y':'ies'}">-${worst > 9 ? '9+' : worst}</span>`;
+}
+
+// ── Name badges (v8.36: one builder per view, shared by render + patchFigRow)
+// After the name: ×N copies, ⧉N variants, the loadout state, and a note icon.
+const NOTE_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 2h12v8l-4 4H2z" fill="currentColor"/><path d="M14 10h-4v4" fill="none" stroke="var(--bg)" stroke-width="1.3" stroke-linejoin="round" opacity=".55"/><path d="M4.5 5.5h7M4.5 8h5" stroke="var(--bg)" stroke-width="1.1" stroke-linecap="round" opacity=".45"/></svg>';
+function figHasNote(c) {
+  if (String(c?.entryNotes || '').trim()) return true;
+  return Array.isArray(c?.copies) && c.copies.some(cp => String(cp?.notes || '').trim());
+}
+function noteBadge(c) {
+  return figHasNote(c) ? ` <span class="note-inline" title="Has a note" role="img" aria-label="Has a note">${NOTE_SVG}</span>` : '';
+}
+function copyBadge(c) {
+  const n = entryCopyCount(c);
+  return n > 1 ? ` <span class="copy-count-inline" title="${n} copies">×${n}</span>` : '';
+}
+function rowNameBadges(f, c) {
+  // v6.70: variant rows carry no extra chip — the connector + name (which
+  // already includes the variant) say it all. Parents keep ⧉N.
+  const n = f.variantOf ? 0 : figVariants(f.id).length;
+  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + rowLoadoutTick(f, c) + noteBadge(c);
+}
+function cardNameBadges(f, c) {
+  const n = figVariants(f.id).length;
+  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + cardMissingAcc(f, c) + noteBadge(c);
+}
+
 function renderFigRow(f, standalone = false) {
   const c = S.coll[f.id] || {};
   const statusCls = Object.hasOwn(STATUS_LABEL, c.status || '') ? c.status : '';   // v8.23 (#8): a class attribute — known values only
@@ -1414,36 +1493,6 @@ function renderFigRow(f, standalone = false) {
   // the row being stuck on whichever action mode existed at last render.
   const rowAction = S.selectMode ? 'select-toggle' : 'open-fig';
   const checkSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`;
-  // v6.03: subtle list-view loadout-complete tick.
-  // v6.37: extended to a 3-state indicator (was binary). Owned + has-loadout:
-  //   complete   → green ✓
-  //   incomplete → gold "N!" badge with the worst copy's missing-required count
-  //   (not owned / no loadout) → no indicator (current behavior)
-  // For multi-copy figures we report the WORST copy's deficit so collectors
-  // looking to complete a loose still see the indicator even when their MIB
-  // satisfies the loadout. Per user instruction.
-  const loadoutTick = (() => {
-    if (c.status !== 'owned' || !isMigrated(c) || !c.copies || !c.copies.length) return '';
-    if (!getLoadout(f.id)) return '';
-    let worst = 0;
-    let allComplete = true;
-    for (const cp of c.copies) {
-      const comp = getCopyCompleteness(f.id, cp);
-      if (!comp) continue;
-      if (!comp.complete) allComplete = false;
-      const miss = (comp.missingRequired || []).length;
-      if (miss > worst) worst = miss;
-    }
-    if (allComplete) {
-      return '<span class="fig-loadout-tick" title="Loadout complete">✓</span>';
-    }
-    if (worst > 0) {
-      const label = worst > 9 ? '9+' : String(worst);
-      return `<span class="fig-loadout-tick incomplete" title="${worst} missing accessor${worst===1?'y':'ies'}">${label}!</span>`;
-    }
-    return '';
-  })();
-
   // v7.22: swipe-to-action. Off for select mode (own interaction model),
   // standalone (reused in non-list contexts), and variant-nested rows.
   const swipeEnabled = !S.selectMode && !standalone && !f.variantOf;
@@ -1454,13 +1503,7 @@ function renderFigRow(f, standalone = false) {
         `<span class="initial">${esc(f.name[0])}</span>`}
     </div>
     <div class="fig-text">
-      <div class="fig-name">${esc(f.name)}${copyN > 1 ? ` <span class="copy-count-inline" title="${copyN} copies">×${copyN}</span>` : ''}${(() => {
-        // v6.70: variant rows carry no extra chip — the connector + name
-        // (which already includes the variant) say it all. Parents keep ⧉N.
-        if (f.variantOf) return '';
-        const n = figVariants(f.id).length;
-        return n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '';
-      })()}${loadoutTick}</div>
+      <div class="fig-name"><span class="fig-name-text">${esc(f.name)}</span>${rowNameBadges(f, c)}</div>
       <div class="fig-meta">
         ${(() => {
           // v8.28 (UI review #20): inside a subline every row repeated its
@@ -1576,21 +1619,6 @@ function renderFigCard(f, standalone = false) {
   const cardAction = S.selectMode ? 'select-toggle' : 'open-fig';
   const checkSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`;
 
-  // Missing accessories indicator — orange to distinguish from gold copy-count
-  const missingAcc = (() => {
-    if (c.status !== 'owned' || !isMigrated(c) || !c.copies?.length) return '';
-    if (!getLoadout(f.id)) return '';
-    let worst = 0, allComplete = true;
-    for (const cp of c.copies) {
-      const comp = getCopyCompleteness(f.id, cp);
-      if (!comp) continue;
-      if (!comp.complete) allComplete = false;
-      const miss = (comp.missingRequired || []).length;
-      if (miss > worst) worst = miss;
-    }
-    if (allComplete || worst === 0) return '';
-    return `<span class="card-missing-acc" title="${worst} missing accessor${worst===1?'y':'ies'}">-${worst > 9 ? '9+' : worst}</span>`;
-  })();
 
   const statusDot = c.status
     ? `<div class="fig-status-dot ${statusCls}"></div>`
@@ -1602,9 +1630,6 @@ function renderFigCard(f, standalone = false) {
   // v6.65: variant nesting. A variant card gets a gold connector tag with its
   // variantName; a parent with variants gets a small count chip.
   const isVarFig = !!f.variantOf;
-  const varKids = figVariants(f.id);
-  const varCount = varKids.length
-    ? ` <span class="variant-count-inline" title="${varKids.length} variant${varKids.length===1?'':'s'}">⧉${varKids.length}</span>` : '';
 
   return `<div class="fig-card ${statusCls}${isSelected ? ' selected' : ''}${stackCls}${isVarFig && !standalone ? ' variant-nested' : ''}" data-fig-id="${eId}" data-action="${cardAction}" role="button" tabindex="0" aria-label="${figA11yLabel(f, c)}"${S.selectMode ? ` aria-pressed="${isSelected ? 'true' : 'false'}"` : ''}>
     <div class="card-image-wrap">
@@ -1616,8 +1641,8 @@ function renderFigCard(f, standalone = false) {
     </div>
     <div class="card-strip">
       <div class="card-strip-info">
-        <div class="card-fig-name">${esc(f.name)}${copyN > 1 ? ` <span class="copy-count-inline" title="${copyN} copies">×${copyN}</span>` : ''}${varCount}${missingAcc}</div>
-        <div class="card-fig-meta">${S.search ? esc(ln(f.line)) + (f.year ? ' · ' : '') : ''}${f.year ? esc(f.year) : ''}</div>   <!-- v8.32 (UI review #9): year only — three tiles a row leave no room for the group -->
+        <div class="card-fig-name">${esc(f.name)}</div>
+        <div class="card-fig-meta"><span class="card-meta-text">${S.search ? esc(ln(f.line)) + (f.year ? ' · ' : '') : ''}${f.year ? esc(f.year) : ''}</span>${cardNameBadges(f, c)}</div>   <!-- v8.32 (UI review #9): year only — three tiles a row leave no room for the group -->
       </div>
       ${S.selectMode ? '' : `<button class="card-status-btn ${statusCls}" data-action="${badgeAction}" data-fig-id="${eId}" title="Cycle status">${statusDot}</button>`}
     </div>
@@ -1802,7 +1827,10 @@ function renderFigList() {
       if (recent.length) {
         recent.forEach(f => pinnedIds.add(f.id));
         html += `<div style="padding:4px 4px 2px;font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px">Recently changed</div>`;
-        recent.forEach(f => { html += isGrid ? renderFigCard(f, true) : renderFigItem(f, true); });
+        // v8.36 (owner-reported): in grid view these cards had no .fig-grid
+        // around them, so each one filled the width — one tile per row.
+        if (isGrid) html += `<div class="fig-grid">${recent.map(f => renderFigCard(f, true)).join('')}</div>`;
+        else recent.forEach(f => { html += renderFigItem(f, true); });
         html += `<div style="height:1px;background:var(--bd);margin:12px 0"></div>`;
       }
     }

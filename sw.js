@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.36 changelog:
+//   • CACHE bumped to v8.36. No service-worker logic change.
+//   • FIX (owner-reported): Collection tab in grid view showed one tile per row at the top — the
+//     "Recently changed" cards had no grid around them, so each filled the width.
+//   • NEW: note indicator — a small post-it after a figure's name (list and grid) when the figure
+//     or any of its copies has a note. --note token: yellow on dark themes, amber on light.
+//   • Row badges always show: only the name truncates (a long name used to hide ×N and the rest);
+//     grid cards carry their badges on the year line.
+//   • FIX: a status tap redrew the name with only ×N, dropping the variant count and loadout
+//     badge until the next full render. Rows, cards and the in-place patch now share one badge
+//     builder (rowNameBadges / cardNameBadges).
 // v8.35 changelog:
 //   • CACHE bumped to v8.35. No service-worker logic change.
 //   • NEW: build-a-figure (BAF) tracking. Catalog fields bafOf (the BAF entry's id) and bafPart
@@ -2524,7 +2535,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.35';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.36';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

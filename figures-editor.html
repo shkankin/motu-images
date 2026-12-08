@@ -692,8 +692,9 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.41.0';   // v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
-// prev:   // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
+const EDITOR_VERSION = 'v1.41.1';   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
+// v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
+// v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
 // v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
 document.addEventListener('DOMContentLoaded', async () => {
   const b = document.getElementById('editorVersionBadge');
@@ -2893,6 +2894,15 @@ function buildFinal(f) {
   for (const k of ['id','name','sourceName','line','sourceLine','group','sourceGroup','wave','year','retail','slug','faction','source','upc','bafOf','bafPart']) {   // v1.41.0: + BAF fields
     if (e[k] !== undefined) out[k] = e[k];
     else if (f[k] !== undefined) out[k] = f[k];
+  }
+  // v1.41.1: any other field (af411_id, af411, later additions) is kept too.
+  // Approving a pending figure used to drop an AF411 current id set in the
+  // card, because only the list above was copied. Editor-only bookkeeping
+  // (_addedToPending, _sourceTitle, _bafOfSuggested…) starts with "_" and stays out.
+  for (const k of new Set([...Object.keys(f), ...Object.keys(e)])) {
+    if (k.startsWith('_') || k in out) continue;
+    const v = e[k] !== undefined ? e[k] : f[k];
+    if (v !== undefined) out[k] = v;
   }
   // sourceLine: if user changed line, keep AF411's sourceLine intact
   // (it's already preserved above, since we don't edit it).
