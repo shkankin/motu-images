@@ -11,6 +11,20 @@ Usage:
   python sync_af411.py --audit            # compare only, detailed report
 
 CHANGELOG
+  v1.11.0 (2026-12-07) — build-a-figure (BAF) titles
+    - AF411 titles carry BAF wording ("Leonardo w/ Metal-Boto BAF Head",
+      "Raphael (BAF Piece)"). Scraped names are cleaned before anything is
+      queued: the BAF wording is stripped from a part figure's name, and a
+      BAF entry's own name is normalised to "<Name> (BAF)". The raw title
+      is kept on the pending record as _sourceTitle; sourceName is the
+      cleaned name, so the name-override audit stays quiet.
+    - New pending records get _bafOfSuggested (the BAF entry's id) and
+      _bafPartSuggested ("Head") when one can be worked out: a BAF named in
+      the title matched against BAF entries in the catalog, pending queue
+      and this scrape; or, with no name, the only BAF entry in the same
+      line, group and year. The figures editor shows it with a Use button;
+      nothing is set until the owner confirms. Existing figures are still
+      never modified.
   v1.10.0 (2026-11-29) — hostile review #76 #78 #79 #81
     - #76 A catalog file that can't be read is NOT empty: the run stops
       before writing anything (it used to rebuild figures.json as [] and
@@ -235,7 +249,7 @@ from pathlib import Path
 
 # AUDIT FIX v1.7: bumped for visual confirmation in CI logs (printed in the
 # startup banner below) and to ship atomic JSON writes — see atomic_write_text.
-SCRIPT_VERSION = "v1.10.0"
+SCRIPT_VERSION = "v1.11.0"
 
 BASE = "https://www.actionfigure411.com"
 MOTU = "/masters-of-the-universe"
@@ -542,6 +556,96 @@ def scrape_line(line_id, checklist_slug, series_path):
     return parser.figures
 
 
+# ── v1.11.0: build-a-figure (BAF) titles ──────────────────────────────
+_BAF_WORD = r"(?:baf|build[\s-]*a[\s-]*figure)"
+_BAF_TOKEN_RE = re.compile(r"\b" + _BAF_WORD + r"\b", re.I)
+_BAF_ENTRY_RE = re.compile(r"^(?P<base>.+?)\s*(?:\(\s*" + _BAF_WORD + r"\s*\)|[-\u2013:]?\s*" + _BAF_WORD + r")\s*$", re.I)
+_BAF_ENTRY_PREFIX_RE = re.compile(r"^\s*" + _BAF_WORD + r"\s*[-\u2013:]?\s*(?P<base>.+?)\s*$", re.I)
+_BAF_FILLER = {"w", "w/", "with", "includes", "including", "incl", "piece", "pieces", "part", "parts", "&", "+", "and", "-", "\u2013"}
+_BAF_PART_WORDS = {"left", "right", "upper", "lower", "head", "torso", "chest", "body", "waist", "arm", "arms",
+                   "leg", "legs", "foot", "feet", "hand", "hands", "wing", "wings", "tail", "back", "shoulder",
+                   "shoulders", "weapon", "pack", "base", "helmet", "armor", "armour"}
+
+
+def _baf_key(name):
+    return re.sub(r"[^a-z0-9]", "", _BAF_TOKEN_RE.sub("", re.sub(r"\([^)]*\)", lambda m: m.group(0) if _BAF_TOKEN_RE.search(m.group(0)) else "", (name or "").lower())))
+
+
+def split_baf_title(title):
+    """Split an AF411 title into (clean_name, baf_name, part, is_entry).
+
+    "Metal-Boto (BAF)" / "Metal-Boto BAF" / "Build-A-Figure Metal-Boto"
+        -> ("Metal-Boto (BAF)", None, None, True)
+    "Leonardo w/ Metal-Boto BAF Head" -> ("Leonardo", "Metal-Boto", "Head", False)
+    "Raphael (BAF Piece)"             -> ("Raphael", None, None, False)
+    A title with no BAF wording comes back unchanged."""
+    t = re.sub(r"\s+", " ", (title or "").strip())
+    if not _BAF_TOKEN_RE.search(t):
+        return t, None, None, False
+    m = _BAF_ENTRY_RE.match(t) or _BAF_ENTRY_PREFIX_RE.match(t)
+    if m and not re.search(r"(?:\bw/|\bwith\b|\bpieces?\b|\bparts?\b|\(|\))", m.group("base"), re.I):
+        return f"{m.group('base').strip(' -:')} (BAF)", None, None, True
+    # Part figure: the name ends where the BAF qualifier starts — at a "(" that
+    # holds the BAF word, at "w/" / "with" / " - " before it, or at the word itself.
+    tok = _BAF_TOKEN_RE.search(t)
+    starts = [tok.start()]
+    for mm in re.finditer(r"\(|\bw/|\bwith\b|\s[-\u2013]\s", t, re.I):
+        if mm.start() < tok.start():
+            starts.append(mm.start())
+    cut = min(st for st in starts if st > 0) if any(st > 0 for st in starts) else tok.start()
+    # A "(...)" before the qualifier that does NOT hold the BAF word belongs to the name ("Leonardo (Reptile Wars) w/ BAF").
+    for pm in re.finditer(r"\([^)]*\)", t):
+        if pm.start() == cut and not _BAF_TOKEN_RE.search(pm.group(0)):
+            nxt = [st for st in starts if st > pm.end() - 1]
+            cut = min(nxt) if nxt else cut
+    name = t[:cut].strip(" -\u2013:,(")
+    qual = t[cut:]
+    words = [w for w in re.split(r"[\s()]+", _BAF_TOKEN_RE.sub(" ", qual)) if w]
+    words = [w for w in words if w.lower().strip(",.") not in _BAF_FILLER]
+    part_words = []
+    while words and words[-1].lower().strip(",.") in _BAF_PART_WORDS:
+        part_words.insert(0, words.pop())
+    if "of" in [w.lower() for w in words]:            # "Left Arm of Metal-Boto"
+        i = [w.lower() for w in words].index("of")
+        if all(w.lower() in _BAF_PART_WORDS for w in words[:i]):
+            part_words, words = words[:i], words[i + 1:]
+    baf_name = " ".join(words).strip(" -,") or None
+    part = " ".join(part_words) or None
+    return (name or t), baf_name, part, False
+
+
+def apply_baf_titles(scraped, known):
+    """Clean BAF wording out of scraped names (in place) and work out a
+    suggested bafOf / bafPart for part figures. `known` = catalog + pending
+    records, so a BAF entry already in either can be matched."""
+    for s in scraped:
+        raw = s.get("name", "")
+        clean, baf_name, part, is_entry = split_baf_title(raw)
+        if clean != raw:
+            s["_sourceTitle"] = raw
+            s["name"] = clean
+        # A part figure is one whose title had BAF wording that wasn't its own name.
+        s["_baf"] = (baf_name, part) if (not is_entry and clean != raw) else None
+    entries = [f for f in list(known) + list(scraped) if re.search(r"\((?:baf|build[\s-]*a[\s-]*figure)\)", f.get("name", ""), re.I)]
+    by_key = {}
+    for e in entries:
+        by_key.setdefault(_baf_key(e["name"]), e)
+    for s in scraped:
+        if not s.get("_baf"):
+            continue
+        baf_name, part = s["_baf"]
+        hit = by_key.get(_baf_key(baf_name)) if baf_name else None
+        if not hit and not baf_name:
+            same = [e for e in entries if e.get("line") == s.get("line") and (e.get("group") or "") == (s.get("group") or "")
+                    and e.get("year") == s.get("year") and e.get("id") != s.get("id")]
+            if len({e["id"] for e in same}) == 1:
+                hit = same[0]
+        if hit and hit.get("id") != s.get("id"):
+            s["_bafOfSuggested"] = hit["id"]
+        if part:
+            s["_bafPartSuggested"] = part
+
+
 def guess_faction(name, group):
     """Best-effort faction classification from name and group."""
     combined = f"{name} {group}".lower()
@@ -805,6 +909,9 @@ def main():
     if args.upc:
         print(f"\n🏷  UPC enrichment…\n")
         enrich_upcs(all_scraped, existing_by_id, args.delay, limit=args.upc_limit)
+
+    # v1.11.0: BAF wording out of names, suggested bafOf for part figures.
+    apply_baf_titles(all_scraped, list(existing) + list(pending))
 
     scraped_by_id = {f["id"]: f for f in all_scraped}
     scraped_ids = set(scraped_by_id.keys())
@@ -1162,6 +1269,10 @@ def main():
             out["upc"] = s["upc"]                 # v1.6: barcode for app search
         if for_pending:
             out["_addedToPending"] = int(time.time())  # editor can sort by date
+            # v1.11.0: BAF — the raw AF411 title and the suggestion for the editor to confirm.
+            for k in ("_sourceTitle", "_bafOfSuggested", "_bafPartSuggested"):
+                if s.get(k):
+                    out[k] = s[k]
         return out
 
     img_downloaded = 0

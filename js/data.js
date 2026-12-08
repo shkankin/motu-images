@@ -2404,10 +2404,17 @@ window.resetAccAvail = figId => {
 function getLoadout(figId) {
   if (!figId) return null;
   const local = getAccAvail()[figId];
-  if (Array.isArray(local) && local.length) return local.slice();
   const repo = (S._repoLoadouts || {})[figId];
-  if (Array.isArray(repo) && repo.length) return repo.slice();
-  return null;
+  const base = (Array.isArray(local) && local.length) ? local.slice()
+    : (Array.isArray(repo) && repo.length) ? repo.slice() : null;
+  // v8.35: a part figure's BAF piece is one of its accessories — shown with
+  // them, ticked per copy, and counted toward completeness. Not stored in
+  // the loadout itself, so editing the loadout never duplicates it.
+  const piece = bafPieceName(figById(figId));
+  if (!piece) return base;
+  const out = base || [];
+  if (!out.includes(piece)) out.push(piece);
+  return out;
 }
 
 // Computes how complete a copy is against its figure's loadout.
@@ -2620,9 +2627,11 @@ function _searchFilter(list, query, scope) {
       if (digitQuery && f.upc && String(f.upc).includes(digitQuery)) return true;
       if (!qCompact) return true;   // query was only punctuation
       if (compact(f.name).includes(qCompact)) return true;
+      // v8.35: a part figure also answers to its build-a-figure's name.
+      const baf = scope === 'name' ? null : bafEntryOf(f);
       const hay = scope === 'name'
         ? f.name
-        : `${f.name} ${ln(f.line)} ${f.group || ''} ${f.year || ''}`;
+        : `${f.name} ${ln(f.line)} ${f.group || ''} ${f.year || ''}${baf ? ' ' + baf.name : ''}`;
       const hayWords = words(hay);
       const hayCompact = hayWords.join('');
       return qWords.every(t => tokenHit(t, hayWords, hayCompact));
@@ -4103,8 +4112,46 @@ function vintageOriginalOf(f) { return f ? (_vintageIndex().toVintage.get(f.id) 
 // The Origins figures based on a vintage figure (oldest first), or [].
 function originsVersionsOf(f) { return f ? (_vintageIndex().toOrigins.get(f.id) || []) : []; }
 
+// ── v8.35: Build-A-Figure (BAF) ─────────────────────────────────────────
+// A figure that comes with a piece of a build-a-figure carries two catalog
+// fields, set in the figures editor: bafOf (the BAF entry's id) and bafPart
+// ("left arm"). The BAF entry itself is an ordinary figure whose name keeps
+// "(BAF)". A bafOf that names no figure, or the figure itself, is ignored.
+let _bafCache = { figs: null, n: -1, parts: null };
+function _bafIndex() {
+  if (_bafCache.figs === S.figs && _bafCache.n === S.figs.length) return _bafCache;
+  const parts = new Map();
+  for (const f of S.figs) {
+    const b = typeof f.bafOf === 'string' && f.bafOf && f.bafOf !== f.id ? figById(f.bafOf) : null;
+    if (!b) continue;
+    if (!parts.has(b.id)) parts.set(b.id, []);
+    parts.get(b.id).push(f);
+  }
+  const wv = f => { const n = parseInt(f.wave, 10); return Number.isFinite(n) ? n : 999; };
+  for (const list of parts.values()) list.sort((a, b) => wv(a) - wv(b) || String(a.name).localeCompare(String(b.name)));
+  _bafCache = { figs: S.figs, n: S.figs.length, parts };
+  return _bafCache;
+}
+// The BAF entry a part figure builds toward, or null.
+function bafEntryOf(f) {
+  if (!f || typeof f.bafOf !== 'string' || !f.bafOf || f.bafOf === f.id) return null;
+  return figById(f.bafOf) || null;
+}
+// The part figures that build a BAF entry (wave order), or [].
+function bafPartsOf(f) { return f ? (_bafIndex().parts.get(f.id) || []) : []; }
+// The BAF's name without its "(BAF)" tag: "Metal-Boto (BAF)" → "Metal-Boto".
+function bafBaseName(b) { return String(b?.name || '').replace(/\s*\((?:BAF|build[- ]a[- ]figure)\)\s*/ig, ' ').trim() || String(b?.name || ''); }
+// The accessory a part figure's copies tick when they still have the piece:
+// "Metal-Boto left arm (BAF)". Part of the figure's loadout (getLoadout).
+function bafPieceName(f) {
+  const b = bafEntryOf(f);
+  if (!b) return null;
+  const part = String(f.bafPart || '').trim();
+  return `${bafBaseName(b)} ${part || 'piece'} (BAF)`;
+}
+
 export {
-  vintageOriginalOf, originsVersionsOf,
+  vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
   parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

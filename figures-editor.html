@@ -595,10 +595,18 @@
       <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)">Variant of (optional)
         <input id="afVariantOf" type="text" list="afParentList" placeholder="type parent figure name…" onchange="afParentChange()" style="font-size:13px;padding:6px 8px;border-radius:5px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1)">
         <datalist id="afParentList"></datalist>
+        <datalist id="bafEntryList"></datalist>
         <div id="afParentInfo" style="font-size:11px;color:var(--t3);min-height:14px"></div>
       </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)">Variant name
         <input id="afVariantName" type="text" placeholder="e.g. Dark Face" style="font-size:13px;padding:6px 8px;border-radius:5px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1)">
+      </label>
+      <!-- v1.41.0: build-a-figure piece -->
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)">Build-A-Figure (optional)
+        <input id="afBafOf" type="text" list="bafEntryList" placeholder="BAF entry id" style="font-size:13px;padding:6px 8px;border-radius:5px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1)">
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)">BAF piece
+        <input id="afBafPart" type="text" placeholder="e.g. left arm" style="font-size:13px;padding:6px 8px;border-radius:5px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1)">
       </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t2)">Slug (image filename)
         <input id="afSlug" type="text" placeholder="auto-generated" oninput="afUpdateSlugPreview()" style="font-size:13px;padding:6px 8px;border-radius:5px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1)">
@@ -684,7 +692,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.40.0';   // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
+const EDITOR_VERSION = 'v1.41.0';   // v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
+// prev:   // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
 // v1.39.0: commit overwrite guard reads figures.json through the git blobs API (works past 1 MB) and blocks the commit if it can't check (review #66); inline handlers and form values escaped (review #61).   // v1.38.0: photo crop tool (✂ on every photo — trims the plain white border, drag to adjust, pads back to a square so app thumbnails don't cut feet off); figures still saved under a renamed subline ('Battle for Subternia') are moved to the new name on load, ready to commit.   // v1.37.0: changing only a picture now counts as a change (Commit used to say nothing to commit); Ordered From presets; kids-core subline renamed Battle of Subternia.   // v1.36.0: three new sublines mirrored from state.js — kids-core 'Battle for Subternia', origins 'Vintage Card Back', chronicles 'Vehicles & Playsets'.   // v1.35.0: two new sublines mirrored from state.js — super7 'ReAction' (Super7's 3.75" line; not on AF411, so all entries are manual-*) and cross-brand 'Little People' (Fisher-Price Little People Collector sets, one row per set).   // v1.34.0: filter selections (line, subline, status) survive refreshUI — changing a figure's line keeps the current filter and the figure simply drops out of the list in place instead of resetting to All-lines.   // v1.33.0: flushPendingEdits baseline fix — changing one figure's line no longer marks every visible figure as edited; no-op setEdit writes now clear instead of store (reverting a field un-marks the card).   // v1.32.0: 'AF411 current id' (af411_id) field on ALL figures, both forms — acknowledges AF411 renames (sync v1.9.4 skips acknowledged candidates silently) and powers the app's AF411 deep link. v1.31.0 added the manual-only claim field.   // v1.30.0: MOTU Collector rebrand (title + h1)
 document.addEventListener('DOMContentLoaded', async () => {
   const b = document.getElementById('editorVersionBadge');
@@ -1551,7 +1560,8 @@ function openAddFigModal() {
   // v1.18: populate faction options (static HTML can't evaluate the template)
   document.getElementById('afFaction').innerHTML =
     '<option value="">— none —</option>' + FACTIONS.map(fac => `<option value="${esc(fac)}">${esc(fac)}</option>`).join('');
-  ['afName','afYear','afWave','afUpc','afRetail','afSlug','afVariantOf','afVariantName','afFaction'].forEach(id => document.getElementById(id).value = '');
+  ['afName','afYear','afWave','afUpc','afRetail','afSlug','afVariantOf','afVariantName','afFaction','afBafOf','afBafPart'].forEach(id => document.getElementById(id).value = '');
+  refreshBafList();
   // v1.17: reset the staged accessory selection and render the chip panel
   figAccessories['__addfig__'] = [];
   afRenderAccPanel();
@@ -1625,6 +1635,8 @@ function submitAddFig() {
   const parentFig = afParentResolve();
   if (variantOfRaw && !parentFig) { alert('"Variant of" doesn\'t match any figure — pick one from the list or clear the field.'); return; }
   const variantName = document.getElementById('afVariantName').value.trim();
+  const bafOf = document.getElementById('afBafOf').value.trim();     // v1.41.0
+  const bafPart = document.getElementById('afBafPart').value.trim();
 
   const slugIn = document.getElementById('afSlug').value.trim();
   const { id, slug } = slugIn
@@ -1661,6 +1673,8 @@ function submitAddFig() {
     ...(retail !== '' ? { retail: Number(retail) } : {}),
     ...(parentFig ? { variantOf: parentFig.id } : {}),
     ...(parentFig && variantName ? { variantName } : {}),
+    ...(bafOf ? { bafOf } : {}),
+    ...(bafOf && bafPart ? { bafPart } : {}),
     slug,
     source: 'manual',
   };
@@ -2093,6 +2107,7 @@ function hasEdits(fid) {
 }
 
 function refreshUI() {
+  refreshBafList();   // v1.41.0
   const stats = document.getElementById('stats');
   // Stats — pending-related stats are always shown so user sees the queue
   // size even while editing existing.
@@ -2440,6 +2455,7 @@ function renderCard(f) {
         <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
           <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
         </div>
+        ${bafFieldsHtml(f, e, eff)}
       </div>
       <details>
         <summary>Accessories / Loadout (${accs.length} selected)</summary>
@@ -2612,6 +2628,7 @@ function renderExistingCard(f) {
         <div class="field${e.af411_id!==undefined?' changed':''}"><label>AF411 current id <span style="font-weight:400;color:var(--t3)">(acknowledges a rename; powers the AF411 deep link)</span></label>
           <input type="text" value="${esc(eff('af411_id') ?? '')}" placeholder="e.g. grayskull-strongholds-10371 — from the sync's rename report" oninput="setEdit(${jsArg(f.id)},'af411_id',this.value.trim()||undefined)">
         </div>
+        ${bafFieldsHtml(f, e, eff)}
       </div>
       <details ${isEdited && hasLoadoutChange(f.id) ? 'open' : ''}>
         <summary>Accessories / Loadout (${accs.length} selected${hasLoadoutChange(f.id) ? ' · changed' : ''})</summary>
@@ -2643,6 +2660,44 @@ function resetExistingEdit(fid) {
 function decide(id, status) {
   if (status == null) delete decisions[id];
   else decisions[id] = status;
+  refreshUI();
+}
+
+// v1.41.0: build-a-figure fields. bafOf = the BAF entry's id (the entry keeps
+// "(BAF)" in its name); bafPart = which piece this figure comes with. The app
+// (v8.35) links part figures to their BAF, lists the BAF's pieces, and adds
+// the piece to the figure's accessories. The sync suggests bafOf on new
+// figures from AF411's title (_bafOfSuggested); it is only a suggestion.
+function _allEditorFigs() { return [...approvedFigs, ...manualFigs, ...pendingFigs]; }
+function _isBafEntry(f) { return /\((?:BAF|build[- ]a[- ]figure)\)|\bbuild[- ]a[- ]figure\b/i.test(f?.name || ''); }
+function refreshBafList() {
+  const dl = document.getElementById('bafEntryList');
+  if (!dl) return;
+  const seen = new Set();
+  dl.innerHTML = _allEditorFigs().filter(f => _isBafEntry(f) && !seen.has(f.id) && seen.add(f.id))
+    .map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+}
+function bafFieldsHtml(f, e, eff) {
+  const id = jsArg(f.id);
+  const cur = String(eff('bafOf') || '');
+  const target = cur ? _allEditorFigs().find(x => x.id === cur) : null;
+  const sugg = !cur && f._bafOfSuggested ? _allEditorFigs().find(x => x.id === f._bafOfSuggested) : null;
+  const info = cur
+    ? (target ? `→ ${esc(target.name)}` : (cur === f.id ? '<span style="color:var(--rd)">⚠ a figure can\'t be its own BAF</span>' : '<span style="color:var(--rd)">⚠ no figure has this id</span>'))
+    : sugg ? `Sync suggests <strong>${esc(sugg.name)}</strong>${f._bafPartSuggested ? ` · ${esc(f._bafPartSuggested)}` : ''} <button class="secondary" style="padding:2px 8px;font-size:12px" onclick="useBafSuggestion(${id})">Use</button>` : '';
+  return `<div class="field${e.bafOf!==undefined?' changed':''}"><label>Build-A-Figure <span style="font-weight:400;color:var(--t3)">(id of the BAF entry this figure has a piece of)</span></label>
+          <input type="text" list="bafEntryList" value="${esc(cur)}" placeholder="e.g. metal-boto-baf-11640 — leave empty if none" onchange="setEdit(${id},'bafOf',this.value.trim()||undefined);refreshUI()">
+          <div style="font-size:11px;color:var(--t3);min-height:14px;margin-top:3px">${info}</div>
+        </div>
+        <div class="field${e.bafPart!==undefined?' changed':''}"><label>BAF piece</label>
+          <input type="text" value="${esc(eff('bafPart') ?? '')}" placeholder="${f._bafPartSuggested ? esc(f._bafPartSuggested) : 'e.g. left arm'}" oninput="setEdit(${id},'bafPart',this.value.trim()||undefined)">
+        </div>`;
+}
+function useBafSuggestion(figId) {
+  const f = _allEditorFigs().find(x => x.id === figId);
+  if (!f || !f._bafOfSuggested) return;
+  setEdit(figId, 'bafOf', f._bafOfSuggested);
+  if (f._bafPartSuggested && !(edits[figId]?.bafPart ?? f.bafPart)) setEdit(figId, 'bafPart', f._bafPartSuggested);
   refreshUI();
 }
 
@@ -2835,7 +2890,7 @@ function buildFinal(f) {
   const e = edits[f.id] || {};
   const out = {};
   // Preserve original key order roughly; produce a clean object
-  for (const k of ['id','name','sourceName','line','sourceLine','group','sourceGroup','wave','year','retail','slug','faction','source','upc']) {
+  for (const k of ['id','name','sourceName','line','sourceLine','group','sourceGroup','wave','year','retail','slug','faction','source','upc','bafOf','bafPart']) {   // v1.41.0: + BAF fields
     if (e[k] !== undefined) out[k] = e[k];
     else if (f[k] !== undefined) out[k] = f[k];
   }

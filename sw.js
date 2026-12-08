@@ -3,6 +3,16 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.35 changelog:
+//   • CACHE bumped to v8.35. No service-worker logic change.
+//   • NEW: build-a-figure (BAF) tracking. Catalog fields bafOf (the BAF entry's id) and bafPart
+//     ("left arm"), set in the figures editor (v1.41.0). A part figure's screen links to its BAF,
+//     and the piece ("Metal-Boto left arm (BAF)") is one of its accessories: ticked per copy and
+//     counted toward completeness, never stored in the loadout itself. The BAF entry lists the
+//     figures it's built from, owned ones ticked, with "N of M pieces". Search finds a part figure
+//     by its BAF's name (not in name-only search). sync_af411.py v1.11.0 strips BAF wording from
+//     new AF411 titles and suggests bafOf for the editor to confirm.
+//   • The v8.21 vintage strip's chip is now a shared helper (relatedChip), used by both strips.
 // v8.34 changelog:
 //   • CACHE bumped to v8.34. Service-worker logic change.
 //   • FIX (owner-reported): tapping the update banner did nothing, and closing and reopening the
@@ -2514,7 +2524,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.34';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.35';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

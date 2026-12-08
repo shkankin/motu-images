@@ -48,7 +48,7 @@ import {
   buildFigIndexes, LINE_ID_MAP, SETTINGS_KEYS,
   isMigrated, saveColl, fetchFigs,
   getSoldLog, backupDue, orderDue,
-  getPacks, vintageOriginalOf, originsVersionsOf,
+  getPacks, vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName,
 } from './data.js';
 import {
   playSound, preloadSound, getThemeIcon, getThemeSounds,
@@ -722,7 +722,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.34</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.35</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2168,6 +2168,19 @@ function renderCopyCard(f, cp, i, isMulti, total) {
 // so its main button could go stale after tapping a status.
 // v6.91: fixed bottom action bar. v8.29 (UI review #6): one main action and
 // everything else in a "More" menu with full labels.
+// v8.21 / v8.35: one chip of a "related figures" strip (vintage original,
+// Origins versions, build-a-figure). Tapping opens that figure. mark: 'dot'
+// (owned, the v8.21 look), 'tick' (owned, BAF pieces) or ''.
+function relatedChip(m, label, sl, mark) {
+  const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';
+  const badge = mark === 'tick' ? `<div class="variant-chip-dot chip-tick">${icon(ICO.check, 10, 3)}</div>` : mark === 'dot' ? '<div class="variant-chip-dot"></div>' : '';
+  return `<div class="variant-chip related-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(m.name)}${sl ? ', ' + esc(sl) : ''}${mark ? ', owned' : ''}">
+    <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy">` : `<span>${esc((m.name || '?')[0])}</span>`}${badge}</div>
+    <div class="variant-chip-label">${esc(label)}</div>
+    ${sl ? `<div class="variant-chip-sub">${esc(sl)}</div>` : ''}
+  </div>`;
+}
+
 function renderDetailActionBar(f, c) {
   const eId = esc(f.id);
     const supportsVariants = f.line !== 'kids-core' && f.line !== 'custom';
@@ -2389,19 +2402,29 @@ function renderDetail() {
         const par = (String(m.name || '').match(/\(([^)]*)\)/) || [])[1];
         return [par || (orig ? '' : (m.group !== 'Action Figures' ? m.group : '')), m.year].filter(Boolean).join(' · ');
       };
-      const chip = (m) => {
-        const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';
-        const owned = S.coll[m.id]?.status === 'owned';
-        const sl = sub(m);
-        return `<div class="variant-chip related-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(m.name)}${sl ? ', ' + esc(sl) : ''}${owned ? ', owned' : ''}">
-          <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy">` : `<span>${esc((m.name || '?')[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
-          <div class="variant-chip-label">${esc(short(m.name))}</div>
-          ${sl ? `<div class="variant-chip-sub">${esc(sl)}</div>` : ''}
-        </div>`;
-      };
+      const chip = m => relatedChip(m, short(m.name), sub(m), S.coll[m.id]?.status === 'owned' ? 'dot' : '');
       return `<div class="variant-section related-section">
         <div class="related-title">${title}</div>
         <div class="variant-strip">${members.map(chip).join('')}</div>
+      </div>`;
+    })()}
+    ${(() => {
+      // v8.35: build-a-figure. A part figure links to its BAF; the BAF lists
+      // the figures it is built from, owned ones ticked, "N of M pieces".
+      const has = m => ['owned', 'for-sale'].includes(S.coll[m.id]?.status);
+      const baf = bafEntryOf(f);
+      if (baf) {
+        return `<div class="variant-section related-section baf-section">
+          <div class="related-title">Build-A-Figure piece${f.bafPart ? ` · ${esc(f.bafPart)}` : ''}</div>
+          <div class="variant-strip">${relatedChip(baf, bafBaseName(baf), 'Build-A-Figure', has(baf) ? 'tick' : '')}</div>
+        </div>`;
+      }
+      const parts = bafPartsOf(f);
+      if (!parts.length) return '';
+      const n = parts.filter(has).length;
+      return `<div class="variant-section related-section baf-section">
+        <div class="related-title">Built from <span class="baf-count${n === parts.length ? ' done' : ''}">${n} of ${parts.length} pieces</span></div>
+        <div class="variant-strip">${parts.map(p => relatedChip(p, p.name, p.bafPart || '', has(p) ? 'tick' : '')).join('')}</div>
       </div>`;
     })()}
     <div id="detailStatusBlock">${renderDetailStatusBlock(f, c)}</div>

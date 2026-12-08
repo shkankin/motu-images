@@ -176,6 +176,9 @@ and saves the same collection as the app in that browser. Click
 - **Pricing** — an optional self-hosted pricing service fetches eBay sold
   prices. Values are cached on your device and feed the stats and
   reports. Setup guide: [`backend/README.md`](backend/README.md).
+- **Build-a-figures** — a figure that comes with a BAF piece links to the
+  BAF, and the piece is listed with its accessories. The BAF's own page
+  shows which pieces you have ("3 of 5 pieces").
 - **Photos** — your own photos for each figure, assigned to a copy,
   stored on your device and exportable as a ZIP.
 - **Barcode scanner** — scan a figure's barcode to look it up and see

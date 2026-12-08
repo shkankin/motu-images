@@ -3816,6 +3816,13 @@ html {
   position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
   border-radius: 50%; background: var(--gn); border: 1px solid var(--bg);
 }
+/* v8.35: BAF pieces you own are ticked rather than dotted. */
+.variant-chip-dot.chip-tick {
+  width: 16px; height: 16px; top: 3px; right: 3px; display: grid; place-items: center;
+  color: var(--bg); border-width: 1.5px;
+}
+.baf-count { font-weight: 600; color: var(--t3); margin-left: 4px; text-transform: none; letter-spacing: 0; }
+.baf-count.done { color: var(--gn); }
 .variant-chip-label {
   margin-top: 4px; font-size: 10px; font-weight: 600; color: var(--t2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
