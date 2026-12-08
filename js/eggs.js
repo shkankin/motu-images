@@ -602,6 +602,11 @@ window.goPrevDetail = () => _navigateDetail(-1);
       // top of the photo swipe. Owner report: photo swipe was flipping
       // the whole detail screen to the next figure.
       if (e.target && e.target.closest && e.target.closest('#photoCarousel')) { tracking = false; return; }
+      // v8.40: the same for the chip strips under the photo (variant family,
+      // vintage original / Origins versions, Build-A-Figure). They scroll
+      // sideways, so a swipe there is scrolling the strip — owner report:
+      // it flipped to the next figure instead.
+      if (e.target && e.target.closest && e.target.closest('.variant-strip')) { tracking = false; return; }
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
       tracking = true; locked = false;

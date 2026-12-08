@@ -3835,6 +3835,7 @@ html {
 .variant-strip {
   display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 6px;
   -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  overscroll-behavior-x: contain;   /* v8.40: scrolling past the end doesn't hand the gesture on */
 }
 .variant-strip::-webkit-scrollbar { display: none; }
 .variant-chip {

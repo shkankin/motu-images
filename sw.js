@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.40 changelog:
+//   • CACHE bumped to v8.40. No service-worker logic change.
+//   • FIX (owner report): swiping sideways on the figure screen's chip
+//     strips (variant family, Vintage original / Origins versions,
+//     Build-A-Figure piece / Built from) flipped to the next figure instead
+//     of scrolling the strip. They now get the same exemption as the photo
+//     carousel (eggs.js initDetailSwipe), plus overscroll containment.
+//
 // v8.39 changelog:
 //   • CACHE bumped to v8.39. No service-worker logic change.
 //   • NEW (owner request): "Where Purchased" on every copy card (Owned and
@@ -2564,7 +2572,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.39';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.40';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
