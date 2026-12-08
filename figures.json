@@ -2411,7 +2411,9 @@
     "retail": 22.99,
     "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
     "slug": "manual-man-e-faces-mxe34v56",
-    "source": "manual"
+    "source": "manual",
+    "af411_id": "man-e-faces-shadow-beast-14596",
+    "af411": 14596
   },
   {
     "id": "man-e-faces-200x-cartoon-collection-deluxe-13916",
@@ -2563,7 +2565,9 @@
     "retail": 22.99,
     "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
     "slug": "manual-mer-man-mxe32zq8",
-    "source": "manual"
+    "source": "manual",
+    "af411_id": "mer-man-shadow-beast-14595",
+    "af411": 14595
   },
   {
     "id": "mer-man-200x-cartoon-collection-13223",
@@ -3627,7 +3631,9 @@
     "slug": "manual-shadow-beast-baf-mxe1bv1n",
     "source": "manual",
     "wave": "1",
-    "retail": null
+    "retail": null,
+    "af411_id": "shadow-beast-baf-14597",
+    "af411": 14597
   },
   {
     "id": "shadow-weaver-cartoon-collection-11293",
@@ -3902,7 +3908,9 @@
     "retail": 22.99,
     "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
     "slug": "manual-skeletor-mxe2wxpv",
-    "source": "manual"
+    "source": "manual",
+    "af411_id": "skeletor-shadow-beast-14594",
+    "af411": 14594
   },
   {
     "id": "skeletor-battle-armor-deluxe-2418",
