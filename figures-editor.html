@@ -467,6 +467,9 @@
     <label class="secondary" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
       figures-rejected.json <input id="fRejected" type="file" accept=".json,application/json" style="display:none" onchange="loadFile(event,'rejected')">
     </label>
+    <label class="secondary" title="Bring over the accessory lists you set on your phone (⚙ Edit Loadout) and any custom accessory names you typed there. Pick a backup saved from the app (Menu → Backup &amp; Restore). Nothing is removed; review, then Commit." style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--gold);border:1px solid var(--gold)">
+      ⤵ Import app backup <input id="fAppBackup" type="file" accept=".json,application/json" style="display:none" onchange="importAppBackup(event)">
+    </label>
   </div>
 
   <div id="stats" class="stats" style="display:none"></div>
@@ -706,7 +709,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.42.0';   // v1.42.0: 🔍 Find toggle on every accessory panel.
+const EDITOR_VERSION = 'v1.43.0';   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
+// prev: v1.42.0: 🔍 Find toggle on every accessory panel.
 // prev: v1.41.1   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
 // v1.41.0: Build-A-Figure fields (bafOf, bafPart) on every figure form, the add-figure form and the save list; a 'Use' button for the sync's suggested BAF on new figures.
 // v1.40.0: "Forget the token when this tab closes" option (sessionStorage, review #60).
@@ -1860,6 +1864,75 @@ function setServerStatus(kind, msg) {
                  : kind === 'ok'    ? 'var(--gn,#37b24d)'
                  : 'var(--t3)';
   el.textContent = msg || '';
+}
+
+// v1.43.0: import from an app backup. Loadouts set in the app (⚙ Edit
+// Loadout) and custom names typed in the app's picker are stored only on
+// that phone; this brings them into the editor so Commit writes them to
+// loadouts.json. Only ADDS: a figure's loadout gains anything it's missing
+// (nothing is removed), and unknown accessory names join the master custom
+// list. Figures not in the catalog are skipped. Collection data is only
+// read for accessory names — nothing about the collection is stored.
+function importAppBackup(ev) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let data;
+    try { data = JSON.parse(r.result); } catch (e) { alert(`Failed to parse ${file.name}: ${e.message}`); return; }
+    const res = applyAppBackup(data);
+    if (!res) { alert(`${file.name} doesn't look like a MOTU Collector backup.`); return; }
+    refreshUI();
+    const lines = [];
+    lines.push(`Loadouts: ${res.newLoadouts} new, ${res.extendedLoadouts} with items added, ${res.sameLoadouts} already matched.`);
+    lines.push(`Custom accessories added to the master list: ${res.newCustoms.length}${res.newCustoms.length ? ' — ' + res.newCustoms.join(', ') : ''}.`);
+    if (res.skipped) lines.push(`${res.skipped} figure(s) not in the catalog were skipped.`);
+    lines.push('', 'Review the edited figures, then Commit to write them to loadouts.json.');
+    alert(lines.join('\n'));
+  };
+  r.readAsText(file);
+}
+
+function applyAppBackup(data) {
+  if (!data || typeof data !== 'object' || !/^motu-vault-backup-v\d+$/.test(String(data.version || ''))) return null;
+  const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+  const known = new Set([...approvedFigs, ...pendingFigs, ...manualFigs].map(f => f.id));
+  const res = { newLoadouts: 0, extendedLoadouts: 0, sameLoadouts: 0, skipped: 0, newCustoms: [] };
+  const isBafPiece = n => /\(BAF\)\s*$/.test(n);   // derived from bafOf in the app, never stored
+  const addName = n => {
+    if (typeof n !== 'string' || !n.trim() || isBafPiece(n)) return null;
+    const added = addCustomAccessory(n);
+    if (added) res.newCustoms.push(added);
+    // Return the spelling the editor already uses (case-insensitive match).
+    const lower = n.trim().toLowerCase();
+    return ACCESSORIES.find(a => a.toLowerCase() === lower) || customAccessories.find(a => a.toLowerCase() === lower) || n.trim();
+  };
+  const avail = (data.prefs && data.prefs['motu-acc-avail']) || data['motu-acc-avail'] || {};
+  if (avail && typeof avail === 'object') {
+    for (const [id, list] of Object.entries(avail)) {
+      if (BAD.has(id) || !Array.isArray(list)) continue;
+      if (!known.has(id)) { res.skipped++; continue; }
+      const cur = figAccessories[id] ? [...figAccessories[id]] : [];
+      const had = cur.length;
+      for (const raw of list) {
+        const n = addName(raw);
+        if (n && !cur.includes(n)) cur.push(n);
+      }
+      if (cur.length === had) { res.sameLoadouts++; continue; }
+      figAccessories[id] = cur;
+      if (had) res.extendedLoadouts++; else res.newLoadouts++;
+    }
+  }
+  // Custom names typed on copies in the app's picker.
+  const coll = data.collection && typeof data.collection === 'object' ? data.collection : {};
+  for (const [id, entry] of Object.entries(coll)) {
+    if (BAD.has(id) || !entry || !Array.isArray(entry.copies)) continue;
+    for (const cp of entry.copies) {
+      if (cp && Array.isArray(cp.accessories)) cp.accessories.forEach(addName);
+    }
+  }
+  return res;
 }
 
 function loadFile(ev, kind) {
