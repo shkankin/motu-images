@@ -2253,11 +2253,7 @@ window.filterAccPicker = q => {
   });
   const none = document.querySelector('.sheet-body .acc-find-none');
   if (none) none.hidden = !(needle && !shown);
-  // v8.46: Find searches the collapsed "Other figures' accessories" too.
-  const other = document.querySelector('.sheet-body details.acc-other');
-  if (other && needle) other.open = true;
 };
-window.toggleAccPickerOther = () => { S._accPickOther = !S._accPickOther; };
 
 window.addCustomAccessory = () => {
   const input = document.getElementById('accPickerCustomInput');
@@ -2277,7 +2273,6 @@ window.openAccessoryPicker = (figId, copyId) => {
   S._accPickFigId = figId;
   S._accPickCopyId = Number(copyId);
   S._accPickQ = null;   // v8.38: Find box starts closed
-  S._accPickOther = false;   // v8.46: "Other figures' accessories" starts closed
   openSheet('accessoryPicker');
 };
 
@@ -2371,13 +2366,7 @@ function renderAccessoryPickerSheet() {
       </button>`;
     });
   } else {
-    // v8.46 (owner): with no loadout, repo custom names (one character's
-    // weapon — Bat Shield, Havoc Staff…) no longer sit in the main list of
-    // every other figure; they go in a collapsed "Other figures'
-    // accessories" group below. Ticked ones still show at the top.
-    const noLoadout = !(figLoadout && figLoadout.length);
-    const repoCust = (S._repoCustomAccessories || []).filter(n => !ACCESSORIES.includes(n));
-    const customSelected = current.filter(a => !ACCESSORIES.includes(a) && (noLoadout || !repoCust.includes(a)));
+    const customSelected = current.filter(a => !ACCESSORIES.includes(a) && !(S._repoCustomAccessories || []).includes(a));
     customSelected.sort(accSort);  // fresh array from filter() — safe to sort in place
     customSelected.forEach(name => {
       h += `<button class="acc-picker-item selected" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}"${findHide(name)}>
@@ -2385,23 +2374,20 @@ function renderAccessoryPickerSheet() {
         <span class="acc-picker-check">✓</span>
       </button>`;
     });
-    const offerList = noLoadout ? ACCESSORIES : figLoadout;
-    const item = name => {
+    let offerList;
+    if (figLoadout && figLoadout.length) {
+      offerList = figLoadout;
+    } else {
+      const repoCust = (S._repoCustomAccessories || []).filter(n => !ACCESSORIES.includes(n));
+      offerList = [...ACCESSORIES, ...repoCust];
+    }
+    offerList.slice().sort(accSort).forEach(name => {
       const on = currentSet.has(name);
-      return `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}"${findHide(name)}>
+      h += `<button class="acc-picker-item${on ? ' selected' : ''}" data-action="acc-toggle-in-picker" data-acc-name="${esc(name)}"${findHide(name)}>
         <span>${esc(name)}</span>
         ${on ? '<span class="acc-picker-check">✓</span>' : ''}
       </button>`;
-    };
-    offerList.slice().sort(accSort).forEach(name => { h += item(name); });
-    const others = noLoadout ? repoCust.filter(n => !currentSet.has(n)).sort(accSort) : [];
-    if (others.length) {
-      h += `</div><details class="acc-other"${S._accPickOther || findQ ? ' open' : ''}>
-        <summary data-action="acc-picker-other-toggle">Other figures' accessories (${others.length})</summary>
-        <div class="acc-picker-list">${others.map(item).join('')}`;
-      h += `</div></details>`;
-      h += `<div hidden>`;   // balances the closing </div> below
-    }
+    });
   }
   h += `</div>`;
   h += `<div class="acc-find-none text-dim text-sm"${findQ && !findShown ? '' : ' hidden'}>No match.${adminMode ? '' : ' Type it below to add it.'}</div>`;

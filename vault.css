@@ -4263,7 +4263,13 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .stats-sec.open .stats-sec-caret { transform: rotate(90deg); }
 .stats-sec-body { padding: 2px 0 14px; }
 
-/* v8.46: accessory picker — other characters' custom names, collapsed */
-.acc-other { margin-top: 10px; border-top: 1px solid var(--bd); padding-top: 8px; }
-.acc-other > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--t3); padding: 8px 2px; min-height: 36px; list-style-position: inside; }
-.acc-other[open] > summary { color: var(--t2); margin-bottom: 6px; }
+/* v8.47 FIX (owner screenshot): a figure with 2+ copies gets the stacked-card
+   thumbnail, which sets .fig-thumb overflow:visible so the slivers show —
+   and the v8.32 1.75× zoom then painted the photo far outside the 56px box,
+   over the figure name. Clip the image itself. clip-path is applied in the
+   image's own (pre-transform) box, so the inset is the visible window
+   scaled back by 1/1.75 around the 50% 62% origin:
+   (1 − 1/1.75) = 42.86% → left/right 50% of it, top 62%, bottom 38%. */
+.fig-thumb.has-stack img[src*="raw.githubusercontent.com"] {
+  clip-path: inset(26.57% 21.43% 16.29% 21.43% round calc((var(--radius-sm) - 2px) / 1.75));
+}

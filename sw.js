@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.47 changelog:
+//   • CACHE bumped to v8.47. No service-worker logic change.
+//   • REVERTED v8.46 (owner: misunderstood): the accessory picker lists
+//     every name again for a figure with no loadout — standard and custom
+//     together, as in v8.45. No collapsed "Other figures'" group.
+//   • FIX (owner screenshot, Turtles of Grayskull): list thumbnails of
+//     figures with 2+ copies spilled over the figure name. The stacked-card
+//     look sets .fig-thumb overflow:visible, and the v8.32 1.75× zoom then
+//     painted outside the box. The image is now clipped to the thumbnail
+//     with a zoom-compensated clip-path; the stack slivers still show.
+//
 // v8.46 changelog:
 //   • CACHE bumped to v8.46. No service-worker logic change.
 //   • UX (owner: weapons "showing up" across characters/lines): for a
@@ -2646,7 +2657,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.46';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.47';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
