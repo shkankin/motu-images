@@ -867,6 +867,7 @@ registerAll({
   'acc-toggle-in-picker':   (e, el, d) => window.toggleAccessoryInPicker?.(d.accName),
   'acc-picker-add-custom':  () => window.addCustomAccessory?.(),
   'acc-picker-find-toggle': () => window.toggleAccPickerFind?.(),   // v8.38
+  'acc-picker-other-toggle': () => window.toggleAccPickerOther?.(),   // v8.46
 
 });
 

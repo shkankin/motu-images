@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.46 changelog:
+//   • CACHE bumped to v8.46. No service-worker logic change.
+//   • UX (owner: weapons "showing up" across characters/lines): for a
+//     figure with no loadout, the accessory picker offered every custom
+//     name in loadouts.json — one character's Bat Shield, Havoc Staff,
+//     Four-pronged Battle Shield — mixed into the main list of every other
+//     figure. The main list is now the standard names only; custom names
+//     sit in a collapsed "Other figures' accessories (N)" group below.
+//     Ticked ones still show at the top, Find searches the group too, and
+//     figures with a loadout are unchanged.
+//
 // v8.45 changelog:
 //   • CACHE bumped to v8.45. No app code or service-worker logic change.
 //   • NEW (owner request): loadouts-checklist.html v1.0.0 — the owner's
@@ -2635,7 +2646,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.45';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.46';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

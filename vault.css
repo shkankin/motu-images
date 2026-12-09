@@ -4262,3 +4262,8 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .stats-sec-caret { display: inline-flex; color: var(--t3); transition: transform .2s; }
 .stats-sec.open .stats-sec-caret { transform: rotate(90deg); }
 .stats-sec-body { padding: 2px 0 14px; }
+
+/* v8.46: accessory picker — other characters' custom names, collapsed */
+.acc-other { margin-top: 10px; border-top: 1px solid var(--bd); padding-top: 8px; }
+.acc-other > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--t3); padding: 8px 2px; min-height: 36px; list-style-position: inside; }
+.acc-other[open] > summary { color: var(--t2); margin-bottom: 6px; }
