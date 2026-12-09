@@ -706,7 +706,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.44.0';   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
+const EDITOR_VERSION = 'v1.45.0';   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
+// prev: v1.44.0   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
 // prev: v1.43.0;   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
 // prev: v1.42.0: 🔍 Find toggle on every accessory panel.
 // prev: v1.41.1   // v1.41.1: approving a pending figure keeps every field set on its card (AF411 current id was dropped).
@@ -720,8 +721,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   // pending-group handling), then auto-pull the live catalog, loadouts and
   // review queues so the editor reflects git state with no manual file loading.
   try { await syncConstantsFromStateJs(); } catch (e) {}
-  loadFromFetch();
+  await loadFromFetch();
+  openFigFromLink();
 });
+
+// v1.45.0: deep link — figures-editor.html?fig=<id> (the loadout checklist's
+// "Edit" button) opens Existing mode filtered to that figure with its
+// accessory list expanded, so a loadout can be filled in straight away.
+function openFigFromLink() {
+  const want = new URLSearchParams(location.search).get('fig');
+  if (!want) return;
+  const f = approvedFigs.find(x => x.id === want);
+  if (!f) { setServerStatus('error', `✗ ?fig=${want} — no such figure in figures.json`); return; }
+  setMode('existing');
+  const line = document.getElementById('filterLine');
+  if (line && line.value) { line.value = ''; onLineFilterChange(); }
+  const st = document.getElementById('filterStatus');
+  if (st && [...st.options].some(o => o.value === '')) st.value = '';
+  document.getElementById('searchBox').value = f.name || '';
+  accExpanded[f.id] = true;
+  renderList();
+  const card = document.querySelector(`[data-id="${CSS.escape(f.id)}"]`);
+  if (card) { card.scrollIntoView({ block: 'start' }); card.style.outline = '2px solid var(--acc)'; }
+}
 
 // ── Constants — derived from state.js ──────────────────────────────
 // v1.20.0 (C-3 fix): LINES, SUBLINES, and FACTIONS are no longer hardcoded

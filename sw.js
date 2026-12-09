@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.45 changelog:
+//   • CACHE bumped to v8.45. No app code or service-worker logic change.
+//   • NEW (owner request): loadouts-checklist.html v1.0.0 — the owner's
+//     data-entry to-do list for loadouts.json. Every catalog figure grouped
+//     by line/subline with counts; a figure with a loadout in the file is
+//     done on its own, ✓ ticks one off by hand, None marks a figure that
+//     came with nothing. Ticks stay in that browser (localStorage). Read-only
+//     against the repo; not part of the app shell or the SW cache.
+//   • figures-editor.html v1.45.0: ?fig=<id> deep link (the checklist's Edit
+//     button) opens Existing mode on that figure, accessories expanded.
+//
 // v8.44 changelog:
 //   • CACHE bumped to v8.44. No service-worker logic change.
 //   • FIX (owner: "the tour isn't aligned anymore"): the spotlight sat ~14px
@@ -2624,7 +2635,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.44';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.45';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Loadout Checklist — MOTU Collector</title>
+<!-- ════════════════════════════════════════════════════════════════
+     loadouts-checklist.html  v1.0.0
+     The owner's data-entry to-do list for loadouts.json: every catalog
+     figure, ticked when its weapons/accessories have been entered.
+       • A figure with a loadout in loadouts.json counts as done on its own.
+       • ✓ ticks one off by hand; "None" marks a figure that came with
+         nothing (so it stops showing as to-do). Un-ticking a figure that
+         already has a loadout puts it back on the list (e.g. to re-check).
+       • Ticks live in this browser only (localStorage
+         'motu-loadout-checklist'); the catalog and loadouts are read live
+         from the repo, so entering a loadout in the editor and pressing
+         Reload here ticks it automatically.
+       • "Edit" opens figures-editor.html?fig=<id> (editor v1.45.0+) on that
+         figure with its accessory list expanded.
+     Read-only: this page never writes to the repo.
+     ════════════════════════════════════════════════════════════════ -->
+<style>
+  :root {
+    --bg: #0f1115; --bg2: #181b21; --bg3: #22262e; --bd: #2d323b;
+    --t1: #e6e9ef; --t2: #b3b9c4; --t3: #6f7783;
+    --acc: #7c3aed; --acc2: #a78bfa; --gold: #facc15; --gn: #34d399; --rd: #f87171;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(6px); border-bottom: 1px solid var(--bd);
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
+  .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 17px; letter-spacing: .01em; }
+  .ver { font-size: 11px; color: var(--t3); }
+  .status { margin-left: auto; font-size: 12px; color: var(--t3); }
+  .overall { margin-top: 8px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--t2); }
+  .bar { flex: 1; height: 6px; background: var(--bd); border-radius: 3px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--gn); border-radius: 3px; }
+  .filters { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .filters input, .filters select, button { font: inherit; color: var(--t1); background: var(--bg3);
+    border: 1px solid var(--bd); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+  .filters input { flex: 1 1 160px; min-width: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: var(--bg2); color: var(--t2); }
+  .seg button.on { background: var(--acc); color: #fff; }
+  button { cursor: pointer; }
+  main { padding: 6px max(14px, env(safe-area-inset-right)) 40px max(14px, env(safe-area-inset-left)); max-width: 900px; margin: 0 auto; }
+  .grp { margin-top: 14px; }
+  .grp-head { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--bd);
+    position: sticky; top: var(--hdr, 150px); background: var(--bg); z-index: 2; }
+  .grp-name { font-weight: 700; font-size: 14px; }
+  .grp-line { color: var(--t3); font-size: 12px; }
+  .grp-count { margin-left: auto; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
+  .grp-count.full { color: var(--gn); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--bd) 55%, transparent); }
+  .chk { flex: 0 0 auto; width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 9px; display: grid; place-items: center;
+    border: 2px solid var(--t3); background: transparent; color: transparent; font-weight: 800; font-size: 17px; }
+  .row.done .chk { border-color: var(--gn); background: color-mix(in srgb, var(--gn) 22%, transparent); color: var(--gn); }
+  .row.none .chk { border-color: var(--t3); background: var(--bg3); color: var(--t2); }
+  .thumb { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; object-position: 50% 62%; background: var(--bg3); }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.done .name, .row.none .name { color: var(--t2); }
+  .meta { font-size: 12px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .accs { font-size: 12px; color: var(--acc2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 1px;
+    background: var(--bg3); color: var(--t3); border: 1px solid var(--bd); font-weight: 600; }
+  .tag.file { color: var(--gn); border-color: color-mix(in srgb, var(--gn) 45%, transparent); }
+  .acts { flex: 0 0 auto; display: flex; gap: 6px; }
+  .acts button { padding: 5px 9px; min-height: 32px; font-size: 12px; color: var(--t2); }
+  .acts button.on { color: var(--t1); border-color: var(--t2); }
+  .acts a { display: inline-grid; place-items: center; padding: 5px 9px; min-height: 32px; font-size: 12px; color: var(--acc2);
+    border: 1px solid color-mix(in srgb, var(--acc) 50%, transparent); border-radius: 8px; text-decoration: none; }
+  .empty { padding: 40px 10px; text-align: center; color: var(--t3); }
+  .more { display: block; margin: 14px auto 0; }
+  @media (max-width: 520px) {
+    .thumb { width: 38px; height: 38px; }
+    .acts { gap: 4px; }
+    .acts button, .acts a { padding: 5px 7px; }
+  }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="top">
+    <h1>Loadout Checklist</h1><span class="ver">v1.0.0</span>
+    <span class="status" id="status">Loading…</span>
+  </div>
+  <div class="overall"><span id="overallTxt">—</span><div class="bar"><i id="overallBar" style="width:0"></i></div></div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Find a figure…" autocomplete="off" aria-label="Find a figure">
+    <select id="line" aria-label="Line"><option value="">All lines</option></select>
+    <select id="sub" aria-label="Subline" hidden></select>
+    <span class="seg" role="group" aria-label="Show">
+      <button data-show="todo" class="on">To do</button><button data-show="done">Done</button><button data-show="all">All</button>
+    </span>
+    <button id="reload" title="Re-read figures.json and loadouts.json">Reload</button>
+  </div>
+</header>
+<main id="main"></main>
+
+<script type="module">
+import { LINES, SUBLINES } from './js/state.js';
+
+const RAW = 'https://raw.githubusercontent.com/shkankin/motu-images/main';
+const MARKS_KEY = 'motu-loadout-checklist';
+const PAGE = 400;   // rows drawn per "Show more" — the catalog is ~1,400 figures
+
+let figs = [], loadouts = {}, marks = {}, show = 'todo', limit = PAGE;
+try { marks = JSON.parse(localStorage.getItem(MARKS_KEY) || '{}') || {}; } catch { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(MARKS_KEY, JSON.stringify(marks)); } catch {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const lineName = id => (LINES.find(l => l.id === id) || {}).name || id;
+const lineIdx = id => { const i = LINES.findIndex(l => l.id === id); return i < 0 ? 99 : i; };
+function subOf(f) {
+  const subs = SUBLINES[f.line] || [];
+  const i = subs.findIndex(s => (s.groups || []).includes(f.group || ''));
+  return i >= 0 ? { key: subs[i].key, label: subs[i].label, idx: i } : { key: 'g:' + (f.group || ''), label: f.group || '(no subline)', idx: 98 };
+}
+
+// Effective state: 'file' (in loadouts.json), 'done' / 'none' (ticked here), or 'todo'.
+function stateOf(f) {
+  const m = marks[f.id];
+  if (m === 'todo') return 'todo';
+  if (m === 'done' || m === 'none') return m;
+  return (loadouts[f.id] || []).length ? 'file' : 'todo';
+}
+const isDone = st => st !== 'todo';
+
+async function fetchJSON(name) {
+  for (const url of [name, `${RAW}/${name}`]) {
+    try { const r = await fetch(url + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch {}
+  }
+  return null;
+}
+
+async function load() {
+  $('status').textContent = 'Loading…';
+  const [fj, lj] = await Promise.all([fetchJSON('figures.json'), fetchJSON('loadouts.json')]);
+  if (!Array.isArray(fj)) { $('status').textContent = '✗ Could not load figures.json'; return; }
+  figs = fj.filter(f => f && f.id && f.name).map(f => ({ ...f, _sub: subOf(f) }));
+  loadouts = (lj && (lj.loadouts || lj)) || {};
+  delete loadouts._meta;
+  figs.sort((a, b) => lineIdx(a.line) - lineIdx(b.line) || a._sub.idx - b._sub.idx || a._sub.label.localeCompare(b._sub.label)
+    || (a.year || 0) - (b.year || 0) || (parseFloat(a.wave) || 999) - (parseFloat(b.wave) || 999) || a.name.localeCompare(b.name));
+  const lines = [...new Set(figs.map(f => f.line))].sort((a, b) => lineIdx(a) - lineIdx(b));
+  const cur = $('line').value;
+  $('line').innerHTML = '<option value="">All lines</option>' + lines.map(l => `<option value="${esc(l)}">${esc(lineName(l))}</option>`).join('');
+  $('line').value = lines.includes(cur) ? cur : '';
+  fillSubs();
+  $('status').textContent = `${figs.length} figures · ${Object.keys(loadouts).length} loadouts · ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  render();
+}
+
+function fillSubs() {
+  const line = $('line').value, sel = $('sub');
+  if (!line) { sel.hidden = true; sel.value = ''; return; }
+  const cur = sel.value;
+  const subs = [];
+  for (const f of figs) if (f.line === line && !subs.some(s => s.key === f._sub.key)) subs.push(f._sub);
+  sel.innerHTML = '<option value="">All sublines</option>' + subs.map(s => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
+  sel.value = subs.some(s => s.key === cur) ? cur : '';
+  sel.hidden = subs.length < 2;
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase(), line = $('line').value, sub = $('sub').value;
+  const scope = figs.filter(f => (!line || f.line === line) && (!sub || f._sub.key === sub));
+  const doneN = scope.filter(f => isDone(stateOf(f))).length;
+  const pct = scope.length ? Math.round(doneN / scope.length * 100) : 0;
+  $('overallTxt').textContent = `${doneN} of ${scope.length} done · ${scope.length - doneN} to do`;
+  $('overallBar').style.width = pct + '%';
+
+  // Group counts cover the whole group; rows obey the search and Show filter.
+  const groups = new Map();
+  for (const f of scope) {
+    const k = f.line + '|' + f._sub.key;
+    if (!groups.has(k)) groups.set(k, { line: f.line, label: f._sub.label, total: 0, done: 0, rows: [] });
+    const g = groups.get(k), st = stateOf(f);
+    g.total++; if (isDone(st)) g.done++;
+    if (q && !f.name.toLowerCase().includes(q) && !f.id.includes(q)) continue;
+    if (show === 'todo' && isDone(st)) continue;
+    if (show === 'done' && !isDone(st)) continue;
+    g.rows.push([f, st]);
+  }
+  let html = '', drawn = 0, hidden = 0;
+  for (const g of groups.values()) {
+    if (!g.rows.length) continue;
+    if (drawn >= limit) { hidden += g.rows.length; continue; }
+    html += `<section class="grp"><div class="grp-head"><span class="grp-name">${esc(g.label)}</span><span class="grp-line">${esc(lineName(g.line))}</span>
+      <span class="grp-count${g.done === g.total ? ' full' : ''}">${g.done}/${g.total}</span></div>`;
+    for (const [f, st] of g.rows) {
+      if (drawn >= limit) { hidden++; continue; }
+      drawn++;
+      const accs = loadouts[f.id] || [];
+      const cls = st === 'todo' ? '' : st === 'none' ? ' none' : ' done';
+      const meta = [f.year, f.wave ? 'W' + f.wave : '', f.group && f.group !== g.label ? f.group : ''].filter(Boolean).join(' · ');
+      html += `<div class="row${cls}" data-id="${esc(f.id)}">
+        <button class="chk" data-act="tick" aria-pressed="${st !== 'todo'}" aria-label="${st === 'todo' ? 'Mark done' : 'Back to to-do'}: ${esc(f.name)}">${st === 'none' ? '–' : '✓'}</button>
+        <img class="thumb" loading="lazy" alt="" src="${RAW}/images/${encodeURIComponent(f.slug || f.id)}.jpg" onerror="this.style.visibility='hidden'">
+        <div class="info">
+          <div class="name">${esc(f.name)}${st === 'file' ? '<span class="tag file">in loadouts.json</span>' : st === 'none' ? '<span class="tag">no accessories</span>' : ''}</div>
+          <div class="meta">${esc(meta)}</div>
+          ${accs.length ? `<div class="accs">${esc(accs.join(' · '))}</div>` : ''}
+        </div>
+        <div class="acts">
+          <button class="none-btn${st === 'none' ? ' on' : ''}" data-act="none" title="Came with no accessories">None</button>
+          <a href="figures-editor.html?fig=${encodeURIComponent(f.id)}" target="_blank" rel="noopener" title="Open in the figures editor">Edit</a>
+        </div>
+      </div>`;
+    }
+    html += `</section>`;
+  }
+  if (!drawn) html = `<div class="empty">${show === 'todo' && !q ? '🎉 Nothing left to do here.' : 'No figures match.'}</div>`;
+  if (hidden) html += `<button class="more" data-act="more">Show ${Math.min(hidden, PAGE)} more (${hidden} hidden)</button>`;
+  $('main').innerHTML = html;
+  document.documentElement.style.setProperty('--hdr', $('hdr').offsetHeight + 'px');
+}
+
+$('main').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'more') { limit += PAGE; render(); return; }
+  const id = b.closest('.row')?.dataset.id;
+  const f = id && figs.find(x => x.id === id);
+  if (!f) return;
+  const st = stateOf(f), inFile = (loadouts[id] || []).length > 0;
+  if (b.dataset.act === 'tick') {
+    if (st === 'todo') marks[id] = 'done';
+    else if (inFile) marks[id] = 'todo';   // re-check a figure that already has one
+    else delete marks[id];
+  } else if (b.dataset.act === 'none') {
+    if (st === 'none') delete marks[id]; else marks[id] = 'none';
+  }
+  if (inFile && marks[id] === 'done') delete marks[id];   // the file already says done
+  saveMarks();
+  render();
+});
+$('q').addEventListener('input', () => { limit = PAGE; render(); });
+$('line').addEventListener('change', () => { limit = PAGE; fillSubs(); render(); });
+$('sub').addEventListener('change', () => { limit = PAGE; render(); });
+document.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => {
+  show = b.dataset.show; limit = PAGE;
+  document.querySelectorAll('[data-show]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+$('reload').addEventListener('click', load);
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--hdr', $('hdr').offsetHeight + 'px'));
+load();
+</script>
+</body>
+</html>
