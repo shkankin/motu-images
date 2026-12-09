@@ -16,7 +16,7 @@ import {
   isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures,
 } from './data.js';
 import {
-  getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricing,
+  getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
   getPriceAge,
 } from './pricing.js';
 import { toast } from './render.js';
@@ -87,7 +87,7 @@ function recordValueSnapshot() {
 
 // ── v6.67: bulk price fetch ─────────────────────────────────────────
 // Fetches asking prices for every owned/for-sale figure that has no cached
-// price. Sequential with a 300ms gap to be polite to the worker; capped at
+// price. v8.42: sent to the worker in batches of 20 (fetchPricingBulk); capped at
 // 150 per run (re-tap to continue on huge collections). Updates the stats
 // sheet in place when done.
 let _bulkFetchRunning = false;
@@ -124,21 +124,19 @@ window.fetchAllOwnedPricing = async () => {
   _bulkFetchRunning = true;
   const btn = document.getElementById('fetchAllPricesBtn');
   if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.textContent = `Fetching 0/${targets.length}…`; }
-  let done = 0, got = 0, lostConnection = false;
+  let got = 0, lostConnection = false;
   try {
-    for (const f of targets) {
-      if (!navigator.onLine) { lostConnection = true; break; }   // v7.100: stop instead of reporting "no listings"
-      const r = await fetchPricing(f.id, { line: f.line, wave: f.wave, year: f.year });
-      done++;
-      if (r && getCachedAskingPrice(f) != null) got++;
+    // v8.42: batched through POST /pricing/bulk — see fetchPricingBulk.
+    await fetchPricingBulk(targets, done => {
       if (btn) btn.textContent = `Fetching ${done}/${targets.length}…`;
-      await new Promise(res => setTimeout(res, 300));
-    }
-  } finally {
+    });
+  } catch { lostConnection = true; }   // v7.100: offline mid-run stops instead of reporting "no listings"
+  finally {
     _bulkFetchRunning = false;
   }
+  got = targets.filter(f => getCachedAskingPrice(f) != null).length;
   toast(lostConnection
-    ? `✗ Connection lost — priced ${got} of ${done} so far`
+    ? `✗ Connection lost — priced ${got} of ${targets.length} so far`
     : `✓ Priced ${got} of ${targets.length} figures${got < targets.length ? ' (no listings found for the rest)' : ''}`);
   // Refresh the stats sheet in place if it's still open.
   const body = document.querySelector('.sheet-body');

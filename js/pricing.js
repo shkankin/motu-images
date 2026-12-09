@@ -260,6 +260,76 @@ export async function fetchPricing(figId, opts = {}) {
   return p;
 }
 
+// v8.42: the Stats "Fetch prices" button. It used to call fetchPricing once
+// per figure — up to 150 GETs a tap — and every keyed GET also put the figure
+// on the worker's hourly watched-sales list: ~2 KV writes a figure, ~300 a
+// tap, against the free plan's 1,000 a day (the "50% of KV" emails). The
+// worker's POST /pricing/bulk (BULK_LIVE_MAX = 20 live lookups a request)
+// answers the same shape without the watch-list write, so figures go up in
+// chunks of 20, one chunk per line (the worker keys its cache by line).
+// Returns the number of figures that came back with a price. onProgress(done).
+const BULK_CHUNK = 20;
+const BULK_TIMEOUT = 30000;
+export async function fetchPricingBulk(figs, onProgress) {
+  const backend = _loadBackend();
+  if (!backend || !figs?.length) return 0;
+  const byLine = new Map();
+  for (const f of figs) {
+    const k = f.line || '';
+    if (!byLine.has(k)) byLine.set(k, []);
+    byLine.get(k).push(f);
+  }
+  const chunks = [];
+  for (const [line, list] of byLine) {
+    for (let i = 0; i < list.length; i += BULK_CHUNK) chunks.push({ line, figs: list.slice(i, i + BULK_CHUNK) });
+  }
+  let done = 0, got = 0;
+  for (const ch of chunks) {
+    if (!navigator.onLine) throw new Error('offline');
+    const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+    if (backend.apiKey) headers['Authorization'] = 'Bearer ' + backend.apiKey;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), BULK_TIMEOUT);
+    let results = [];
+    try {
+      const res = await fetch(backend.url + '/pricing/bulk', {
+        method: 'POST', headers, signal: ctl.signal,
+        body: JSON.stringify({ figIds: ch.figs.map(f => f.id), meta: { line: ch.line || undefined } }),
+      });
+      if (res.status === 401 && !_keyWarned) {
+        _keyWarned = true;
+        try { window.toast?.('⚠ Pricing key missing or wrong — check Menu → Market values', { duration: 6000 }); } catch {}
+      }
+      if (res.ok) {
+        const body = await res.json();
+        if (Array.isArray(body?.results)) results = body.results;
+      }
+    } catch { /* timeout / network — this chunk is skipped, the next tap retries it */ }
+    finally { clearTimeout(timer); }
+    if (results.length) {
+      const cache = _loadCache();
+      const lineOf = new Map(ch.figs.map(f => [f.id, f.line]));
+      for (const r of results) {
+        if (!r || typeof r !== 'object' || !lineOf.has(r.figId) || r.source === 'error') continue;
+        const clean = _sanitize(r);
+        cache[r.figId] = clean.pending
+          ? { data: clean, fetchedAt: Date.now(), pending: true }
+          : { data: clean, fetchedAt: Date.now() };
+        if (!clean.pending) {
+          _pendingTries.delete(r.figId);
+          _recordHistory(r.figId, clean, lineOf.get(r.figId));
+        }
+        if (clean.sealed || clean.loose || clean.asking || clean.sold) got++;
+      }
+      _cache = cache;
+      _saveCache();
+    }
+    done += ch.figs.length;
+    try { onProgress?.(done); } catch {}
+  }
+  return got;
+}
+
 // v8.09: one quiet re-ask while a sold lookup is running; redraws the price line.
 function _schedulePendingRetry(figId, opts) {
   const n = _pendingTries.get(figId) || 0;

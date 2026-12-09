@@ -395,12 +395,18 @@ function renderQR(str, px=4) {
   if (!result) return '<div class="text-sm text-dim">This list is too long for a QR code — use Copy or Share instead.</div>';
   const {mat, size} = result;
   const quiet = 2; // quiet zone modules
+  // v8.42: the code shrinks to fit. It used to be a fixed (size+4)*px square
+  // plus CSS padding, so a long want list (a version-20+ code is 100+
+  // modules, 400–700px) ran off the side of a phone. The quiet zone now
+  // lives inside the viewBox, and the SVG fills a box capped at its natural
+  // size and at the sheet's width — a 4px module never grows, it only
+  // shrinks on screens too narrow for it.
   const total = (size + quiet*2) * px;
-  let svg = `<svg viewBox="0 0 ${total} ${total}" width="${total}" height="${total}" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:8px;background:#fff;padding:${quiet*px}px">`;
+  let svg = `<svg class="qr-svg" viewBox="${-quiet*px} ${-quiet*px} ${total} ${total}" width="${total}" height="${total}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR code">`;
   for (let r=0;r<size;r++) for(let c=0;c<size;c++)
     if (mat[r][c]===1) svg += `<rect x="${c*px}" y="${r*px}" width="${px}" height="${px}" fill="#000"/>`;
   svg += '</svg>';
-  return svg;
+  return `<div class="qr-box" style="max-width:min(100%, ${total + 20}px)">${svg}</div>`;
 }
 
 function renderShareSheet() {
@@ -424,8 +430,8 @@ function renderShareSheet() {
   return `
     <div style="text-align:center;margin-bottom:16px">
       <button data-action="go-to-filtered" data-status="wishlist" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;margin-bottom:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg3);font-size:13px;color:var(--t1)">${wishFigs.length} figure${wishFigs.length===1?'':'s'} on your want list${icon(ICO.chevR,14)}</button>${orderedN ? `<div style="font-size:12px;color:var(--t3);margin:-6px 0 12px">${orderedN} ordered not included</div>` : ''}
-      <div style="display:inline-block;padding:10px;background:#fff;border-radius:12px;margin-bottom:14px">${qrSvg}</div>
-      <div style="font-size:11px;color:var(--t3);margin-bottom:14px">${qrSvg.startsWith('<svg') ? 'Scan to view want list' : ''}</div>
+      ${qrSvg}
+      <div style="font-size:11px;color:var(--t3);margin-bottom:14px">${qrSvg.includes('<svg') ? 'Scan to view want list' : ''}</div>
     </div>
     ${(() => {
       // v7.58: notes & target prices are OPT-IN — notes are private
@@ -446,7 +452,7 @@ function renderShareSheet() {
       </button>`;
     })()}
     <div style="background:var(--bg3);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:8px">
-      <div style="flex:1;font-size:12px;color:var(--t3);line-height:1.4">${qrSvg.startsWith('<svg') ? 'Share link ready — scan the code above, or copy it.' : 'Share link ready — copy it to send.'}</div>
+      <div style="flex:1;font-size:12px;color:var(--t3);line-height:1.4">${qrSvg.includes('<svg') ? 'Share link ready — scan the code above, or copy it.' : 'Share link ready — copy it to send.'}</div>
       <button data-action="copy-share-url" style="flex-shrink:0;padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--acc);font-size:12px;font-weight:600">Copy</button>
     </div>
     ${canShare ? `<button data-action="native-share" class="btn btn-block btn-primary" style="margin-bottom:10px">

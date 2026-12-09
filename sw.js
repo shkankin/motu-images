@@ -3,6 +3,25 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.42 changelog:
+//   • CACHE bumped to v8.42. No service-worker logic change.
+//   • EFFICIENCY (owner: "50% of KV" emails from the pricing worker): Stats →
+//     Fetch prices sent one GET per figure (up to 150 a tap), and each keyed
+//     GET also put the figure on the worker's hourly watched-sales list —
+//     ~2 KV writes a figure against the free plan's 1,000 a day. It now uses
+//     the worker's existing POST /pricing/bulk, 20 figures a request, one
+//     line per request (pricing.js fetchPricingBulk). No worker redeploy.
+//   • FIX (owner report): the Share sheet's QR code was a fixed-size square
+//     (420px+ for a long want list) and ran off the side of a phone. It now
+//     shrinks to fit the sheet (share.js renderQR, .qr-box).
+//   • FIX (owner report): figure-screen chip strips (Built from / BAF piece /
+//     Vintage / variants) showed the card header of carded figures — every
+//     Turtles of Grayskull chip looked the same. Catalog art zooms onto the
+//     figure, as the list thumbnails have since v8.32.
+//   • UX (owner report): a set Wishlist status looked unpressed on the
+//     Wishlist tab — outline heart on a faint tint. Set chips and active
+//     status pills get a stronger wash and a solid border; the heart fills.
+//
 // v8.41 changelog:
 //   • CACHE bumped to v8.41. No service-worker logic change.
 //   • REMOVED (owner request): the About sheet's background theme track
@@ -2579,7 +2598,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.41';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.42';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
