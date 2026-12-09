@@ -3,6 +3,26 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.48 changelog (code review of v8.38–v8.47):
+//   • SERVICE-WORKER LOGIC: activate now deletes main-theme.mp3 from the
+//     unversioned image cache. The About-sheet track was removed in v8.41,
+//     but its 3.8 MB copy stayed on every phone that had played it.
+//   • Stats → Fetch prices: the toast counts only figures that came back
+//     with a real price. It used to count any figure with an old price, so
+//     a worker outage still said "Priced 40 of 40". When the price server
+//     doesn't answer, the toast now says so.
+//   • Fetch prices no longer replaces an older price with an empty answer
+//     (no app key, rate limited); the old price stays and is still offered
+//     for refresh. Figures whose sold lookup is still running are asked
+//     again automatically, as on the figure screen.
+//   • Where Purchased (copy 1): the shop from the order is a hint
+//     ("Ordered from BBTS") instead of a selected value that was never saved
+//     and came back after clearing.
+//   • Removing a copy that has only Where Purchased, Country of Origin or
+//     Acquired now offers Undo.
+//   • figures-editor v1.45.1: a ticked accessory spelled with different
+//     capitals shows ticked and can be unticked.
+//
 // v8.47 changelog:
 //   • CACHE bumped to v8.47. No service-worker logic change.
 //   • REVERTED v8.46 (owner: misunderstood): the accessory picker lists
@@ -2657,7 +2677,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.47';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.48';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -2869,6 +2889,10 @@ self.addEventListener('activate', e => {
     // cache. Only stale versioned shell caches are evicted now, so figure
     // images persist across app updates instead of being wiped each bump.
     await Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE && k !== SHARE_INBOX).map(k => caches.delete(k)));
+    // v8.48 (review): the About-sheet theme track was removed in v8.41, but its
+    // 3.8 MB copy stayed in the unversioned image cache, which is never
+    // cleared. Drop it (a no-op once gone).
+    await caches.open(IMG_CACHE).then(c => c.delete(new URL('main-theme.mp3', self.registration.scope).href)).catch(() => {});
     await self.clients.claim();
     // v7.94 (audit BUG-05): tell open windows a new version is live. The app
     // has listened for this and had a banner since long before, but nothing

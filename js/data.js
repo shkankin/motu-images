@@ -1946,7 +1946,8 @@ window.removeCopy = async (id, copyId) => {
   if (!cp) return;
   // v8.03: no confirm dialog — the removal happens and an Undo toast can put
   // the copy back with all its data (empty copies still go silently).
-  const hasData = cp.condition || cp.paid || cp.notes || cp.variant || cp.location || (Array.isArray(cp.accessories) && cp.accessories.length);
+  const hasData = cp.condition || cp.paid || cp.notes || cp.variant || cp.location || cp.purchasedFrom || cp.origin || cp.acquired   // v8.48: + Where Purchased, Country of Origin, Acquired
+    || (Array.isArray(cp.accessories) && cp.accessories.length);
   const prevEntry = _clone(c);
   const newCopies = c.copies.filter(x => x.id !== copyId);
   // If this was the last copy and the figure is owned, leave a single

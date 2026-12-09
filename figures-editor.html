@@ -706,7 +706,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.45.0';   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
+const EDITOR_VERSION = 'v1.45.1';   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
+// prev: v1.45.0   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
 // prev: v1.44.0   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
 // prev: v1.43.0;   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
 // prev: v1.42.0: 🔍 Find toggle on every accessory panel.
@@ -2607,6 +2608,12 @@ function renderAccessoriesPanel(figId, selectedAccs) {
     const k = String(a).toLowerCase();
     if (!seen.has(k)) seen.set(k, a);
   }
+  // v1.45.1 (review): a ticked name that differs only in case from a listed
+  // one ('power sword') was hidden behind the listed chip and couldn't be
+  // unticked. Rewrite the loadout to the listed spelling (no duplicates), so
+  // the chip shows ticked and toggles it. The figure then shows as changed.
+  const norm = [...new Set(selectedAccs.map(a => seen.get(String(a).toLowerCase()) || a))];
+  if (norm.length !== selectedAccs.length || norm.some((a, i) => a !== selectedAccs[i])) selectedAccs.splice(0, selectedAccs.length, ...norm);
   const all = [...seen.values()].sort((a, b) => a.localeCompare(b));
   const builtIn = new Set(ACCESSORIES);
   const added = new Set(customAccessories);

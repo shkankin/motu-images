@@ -267,12 +267,15 @@ export async function fetchPricing(figId, opts = {}) {
 // worker's POST /pricing/bulk (BULK_LIVE_MAX = 20 live lookups a request)
 // answers the same shape without the watch-list write, so figures go up in
 // chunks of 20, one chunk per line (the worker keys its cache by line).
-// Returns the number of figures that came back with a price. onProgress(done).
+// v8.48: returns { got, failed } — got = figures that came back with a real
+// price (placeholders and empty answers don't count), failed = figures whose
+// chunk got no answer (timeout, network, HTTP error). Going offline mid-run
+// throws, with err.got set to the count so far. onProgress(done).
 const BULK_CHUNK = 20;
 const BULK_TIMEOUT = 30000;
 export async function fetchPricingBulk(figs, onProgress) {
   const backend = _loadBackend();
-  if (!backend || !figs?.length) return 0;
+  if (!backend || !figs?.length) return { got: 0, failed: 0 };
   const byLine = new Map();
   for (const f of figs) {
     const k = f.line || '';
@@ -283,14 +286,14 @@ export async function fetchPricingBulk(figs, onProgress) {
   for (const [line, list] of byLine) {
     for (let i = 0; i < list.length; i += BULK_CHUNK) chunks.push({ line, figs: list.slice(i, i + BULK_CHUNK) });
   }
-  let done = 0, got = 0;
+  let done = 0, got = 0, failed = 0;
   for (const ch of chunks) {
-    if (!navigator.onLine) throw new Error('offline');
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { got });
     const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
     if (backend.apiKey) headers['Authorization'] = 'Bearer ' + backend.apiKey;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), BULK_TIMEOUT);
-    let results = [];
+    let results = [], answered = false;
     try {
       const res = await fetch(backend.url + '/pricing/bulk', {
         method: 'POST', headers, signal: ctl.signal,
@@ -302,24 +305,30 @@ export async function fetchPricingBulk(figs, onProgress) {
       }
       if (res.ok) {
         const body = await res.json();
-        if (Array.isArray(body?.results)) results = body.results;
+        if (Array.isArray(body?.results)) { results = body.results; answered = true; }
       }
     } catch { /* timeout / network — this chunk is skipped, the next tap retries it */ }
     finally { clearTimeout(timer); }
+    if (!answered) failed += ch.figs.length;   // v8.48: reported, not silently skipped
     if (results.length) {
       const cache = _loadCache();
       const lineOf = new Map(ch.figs.map(f => [f.id, f.line]));
       for (const r of results) {
         if (!r || typeof r !== 'object' || !lineOf.has(r.figId) || r.source === 'error') continue;
         const clean = _sanitize(r);
+        // v8.48 (review): an empty answer ('unavailable' — no app key, rate
+        // limited) must not replace an older price that had data. Keep the old
+        // entry and its date, so it still counts as over a week old.
+        if (!clean.pending && !_valueOf(clean) && _valueOf(cache[r.figId]?.data)) continue;
         cache[r.figId] = clean.pending
           ? { data: clean, fetchedAt: Date.now(), pending: true }
           : { data: clean, fetchedAt: Date.now() };
-        if (!clean.pending) {
+        if (clean.pending) _schedulePendingRetry(r.figId, { line: lineOf.get(r.figId) });   // v8.48: re-ask like fetchPricing does
+        else {
           _pendingTries.delete(r.figId);
           _recordHistory(r.figId, clean, lineOf.get(r.figId));
         }
-        if (clean.sealed || clean.loose || clean.asking || clean.sold) got++;
+        if (_valueOf(clean)) got++;   // v8.48: a real price, not an empty asking/sold object
       }
       _cache = cache;
       _saveCache();
@@ -327,7 +336,7 @@ export async function fetchPricingBulk(figs, onProgress) {
     done += ch.figs.length;
     try { onProgress?.(done); } catch {}
   }
-  return got;
+  return { got, failed };
 }
 
 // v8.09: one quiet re-ask while a sold lookup is running; redraws the price line.

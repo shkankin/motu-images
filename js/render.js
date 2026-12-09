@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.47</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.48</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2132,7 +2132,14 @@ function renderCopyCard(f, cp, i, isMulti, total) {
     </div>`}
     <div class="input-group" style="grid-column:span 2">
       <label>Where Purchased</label>
-      ${renderVendorPicker(cp.purchasedFrom || (i === 0 ? getVendorOf(S.coll[f.id]) : ''), `data-fig-id="${eId}" data-copy-id="${cid}"`)}
+      ${renderVendorPicker(cp.purchasedFrom || '', `data-fig-id="${eId}" data-copy-id="${cid}"`)}
+      ${(() => {
+        // v8.48 (review): the order's shop is a HINT, not a selected value.
+        // Pre-selecting it showed a shop that was never saved (blank in CSV)
+        // and came straight back when the field was cleared.
+        const hint = i === 0 && !cp.purchasedFrom ? getVendorOf(S.coll[f.id]) : '';
+        return hint ? `<div style="font-size:11px;color:var(--t3);margin-top:4px">Ordered from ${esc(hint)}</div>` : '';
+      })()}
     </div>
     ${ORIGIN_LINES.has(f.line) ? (() => {
       // v8.42: country of origin — vintage lines only, per copy.

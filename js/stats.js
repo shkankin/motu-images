@@ -124,20 +124,24 @@ window.fetchAllOwnedPricing = async () => {
   _bulkFetchRunning = true;
   const btn = document.getElementById('fetchAllPricesBtn');
   if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.textContent = `Fetching 0/${targets.length}…`; }
-  let got = 0, lostConnection = false;
+  let got = 0, failed = 0, lostConnection = false;
   try {
     // v8.42: batched through POST /pricing/bulk — see fetchPricingBulk.
-    await fetchPricingBulk(targets, done => {
+    // v8.48 (review): counts come from the fetch itself. Counting every target
+    // with ANY cached price called week-old prices "priced" even when every
+    // request failed.
+    ({ got, failed } = await fetchPricingBulk(targets, done => {
       if (btn) btn.textContent = `Fetching ${done}/${targets.length}…`;
-    });
-  } catch { lostConnection = true; }   // v7.100: offline mid-run stops instead of reporting "no listings"
+    }));
+  } catch (e) { lostConnection = true; got = e?.got || 0; }   // v7.100: offline mid-run stops instead of reporting "no listings"
   finally {
     _bulkFetchRunning = false;
   }
-  got = targets.filter(f => getCachedAskingPrice(f) != null).length;
   toast(lostConnection
     ? `✗ Connection lost — priced ${got} of ${targets.length} so far`
-    : `✓ Priced ${got} of ${targets.length} figures${got < targets.length ? ' (no listings found for the rest)' : ''}`);
+    : failed
+      ? `✗ The price server didn't answer for ${failed} figure${failed === 1 ? '' : 's'} — priced ${got} of ${targets.length}. Try again later.`
+      : `✓ Priced ${got} of ${targets.length} figures${got < targets.length ? ' (no listings found for the rest)' : ''}`);
   // Refresh the stats sheet in place if it's still open.
   const body = document.querySelector('.sheet-body');
   if (body && S.sheet === 'stats') body.innerHTML = renderStatsSheet();
