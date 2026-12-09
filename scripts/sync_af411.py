@@ -1203,6 +1203,12 @@ def main():
         # They point at the same path, the map stays a few KB, and a lookup
         # from either taxonomy hits.
         paths = {}
+        # v1.16: a MANUAL entry that claims an AF411 figure (af411_id ==
+        # scraped id) has a manual- id, so existing_by_id never finds it and
+        # its line|group key was never emitted — every claimed figure in a
+        # group made only of manual entries (Vintage Card Back, Battle of
+        # Subternia) fell through to the AF411 index. Index by af411_id too.
+        by_af411 = {f["af411_id"]: f for f in existing if f.get("af411_id")}
         for s_ in all_scraped:
             href = s_.get("af411_url") or ""
             m = re.search(r'/masters-of-the-universe/([a-z0-9-]+)/([a-z0-9-]+)/[a-z0-9-]+-\d+\.php$', href)
@@ -1210,7 +1216,7 @@ def main():
                 continue
             path_val = f"{m.group(1)}/{m.group(2)}"
             keys = {f'{s_["line"]}|{s_.get("group") or ""}'}
-            cur = existing_by_id.get(s_["id"])
+            cur = existing_by_id.get(s_["id"]) or by_af411.get(s_["id"])
             if cur:
                 keys.add(f'{cur.get("line") or s_["line"]}|{cur.get("group") or ""}')
             for key in keys:
