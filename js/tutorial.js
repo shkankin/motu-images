@@ -93,8 +93,9 @@ const SELECTORS = {
 const STEPS = [
   {
     id: 'nav-all',
-    title: 'Three main views',
-    body: 'Three views at the bottom: <strong>Lines</strong> (browse by era), <strong>All</strong> (full catalog), <strong>Collection</strong> (what you own).',
+    title: 'Four main views',
+    // v8.44: the bottom bar has had four tabs since Wishlist was added.
+    body: 'Four tabs at the bottom: <strong>Lines</strong> (browse by era), <strong>All</strong> (full catalog), <strong>Collection</strong> (what you own), <strong>Wishlist</strong> (what you want).',
     instruction: 'Tap <strong>All</strong> to continue.',
     target: 'navAll',
     placement: 'top',
@@ -204,7 +205,7 @@ const STEPS = [
   {
     id: 'nav-collection',
     title: 'Your Collection',
-    body: '<strong>Collection</strong> shows just the figures you own. Tap the status button on any figure to start filling it.',
+    body: '<strong>Collection</strong> shows just the figures you own. Tap <strong>+ Own</strong> on any figure to start filling it.',
     instruction: 'Tap <strong>Collection</strong> to finish the tour.',
     target: 'navCollection',
     placement: 'top',
@@ -666,7 +667,17 @@ function startTracking(step) {
   const onScroll = () => scheduleReposition();
   window.addEventListener('scroll', onScroll, { passive: true, capture: true });
 
+  // v8.44 (owner: "the tour isn't aligned anymore"): a layout shift that
+  // is none of the above — list thumbnails and the count bar settling just
+  // after a tab switch — moved the row ~14px with no mutation, resize or
+  // scroll, so the spotlight stayed where the row USED to be. A cheap
+  // safety net: re-check four times a second. reposition() compares the
+  // rounded bbox signature first, so an unchanged layout costs one
+  // getBoundingClientRect.
+  const poll = setInterval(scheduleReposition, 250);
+
   addCleanup(() => {
+    clearInterval(poll);
     mo.disconnect();
     if (ro) ro.disconnect();
     window.removeEventListener('scroll', onScroll, { capture: true });
@@ -1074,7 +1085,7 @@ function renderCycleProgress(seenSet, ready) {
       headline.textContent = 'Got the hang of it. Keep cycling or move on.';
     } else {
       headline.className = 'cycle-headline';
-      headline.innerHTML = '<strong>Tap the highlighted circle</strong> to cycle through statuses.';
+      headline.innerHTML = '<strong>Tap the highlighted button</strong> to cycle through statuses.';   // v8.44: it's the "+ Own" chip now, not a circle
     }
   }
 

@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.44 changelog:
+//   • CACHE bumped to v8.44. No service-worker logic change.
+//   • FIX (owner: "the tour isn't aligned anymore"): the spotlight sat ~14px
+//     below its target on steps 2 and 4 — the list settles after the tab
+//     switch with no mutation, resize or scroll, so it was never re-placed.
+//     tutorial.js startTracking now also re-checks four times a second
+//     (bbox-signature compare, so a still layout costs one rect read).
+//   • COPY: step 1 names all four tabs (Wishlist was missing — "Three main
+//     views"); the cycle step says "button", not "circle" (it's the + Own
+//     chip since v8.30); the last step says "+ Own".
+//
 // v8.43 changelog:
 //   • CACHE bumped to v8.43. No service-worker logic change.
 //   • UX (owner: "that screen is waaay too busy"): Collection Stats shows
@@ -2613,7 +2624,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.43';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.44';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
