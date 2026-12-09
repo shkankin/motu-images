@@ -233,7 +233,12 @@ function renderStatsSheet() {
   });
   const avgStr = paidCount > 0 ? `$${(totalSpent / paidCount).toFixed(2)} avg` : '';
 
-  let html = `<div class="stats-bar" style="padding:0 0 16px">
+  // v8.42 (owner): "that screen is waaay too busy". The money is always
+  // shown, first; every other section is a collapsible row, closed until
+  // tapped (open state kept for the session, so a re-render after Fetch
+  // prices doesn't fold everything back up). See _statsSec.
+  const sections = [];
+  let html = `<div class="stats-bar" style="padding:0 0 4px">
     <div class="stats-segments">
       ${stats.owned ? `<div class="seg owned" style="width:${pct(stats.owned)}%"></div>` : ''}
       ${stats.wish ? `<div class="seg wishlist" style="width:${pct(stats.wish)}%"></div>` : ''}
@@ -246,8 +251,10 @@ function renderStatsSheet() {
       <button class="stat-item" data-action="go-to-filtered" data-status="ordered"><div class="stat-dot ordered"></div><span class="stat-val">${stats.ord}</span> ordered</button>
       <button class="stat-item" data-action="go-to-filtered" data-status="for-sale"><div class="stat-dot for-sale"></div><span class="stat-val">${stats.sale}</span> for sale</button>
     </div>
-    ${totalSpent > 0 ? `<div style="margin-top:10px;font-size:13px;color:var(--gold);font-weight:600">$${totalSpent.toFixed(2)} spent${avgStr ? ` · ${avgStr}` : ''}</div>` : ''}
-    ${(() => {
+  </div>`;
+  const statusHtml = html;
+  const spentHtml = totalSpent > 0 ? `<div style="margin-top:10px;font-size:13px;color:var(--gold);font-weight:600">$${totalSpent.toFixed(2)} spent${avgStr ? ` · ${avgStr}` : ''}</div>` : '';
+  const onOrderHtml = (() => {
       // v8.04: what's on order — paid so far, the next expected month, and
       // how many are past theirs. Opens the Ordered list.
       let n = 0, paid = 0, overdue = 0, next = null;
@@ -268,8 +275,8 @@ function renderStatsSheet() {
       if (overdue) bits.push(`<span style="color:var(--rd);font-weight:600">${overdue} overdue</span>`);
       return `<button data-action="go-to-filtered" data-status="ordered" class="btn-row" style="margin-top:10px">
         <span>${bits.join(' · ')}</span>${icon(ICO.chevR, 16)}</button>`;
-    })()}
-  </div>`;
+    })();
+  html = '';
 
   // ── v6.67: Collection Value ──────────────────────────────────────
   // Aggregates cached asking prices (no network) across owned + for-sale
@@ -311,7 +318,7 @@ function renderStatsSheet() {
       const unrealized = marketValue - spentOnPriced;
       const sign = n => (n >= 0 ? '+' : '−') + '$' + Math.abs(n).toFixed(2);
       html += `<div class="label text-upper text-dim text-xs" style="margin-bottom:10px">Collection Value</div>
-      <div style="padding:0 0 14px">`;
+      <div style="padding:0 0 6px">`;
       if (priced > 0) {
         html += `<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
           <span style="font-family:'Cinzel',serif;font-size:22px;font-weight:700;color:var(--gold)">$${marketValue.toFixed(2)}</span>
@@ -337,6 +344,10 @@ function renderStatsSheet() {
       html += `</div>`;
     }
   }
+  html += spentHtml + onOrderHtml;
+  const moneyHtml = `<div class="stats-money">${html}</div>`;
+  html = '';
+  sections.push(['status', 'Status', `${stats.owned} owned · ${stats.wish} wishlist · ${stats.ord} ordered`, statusHtml]);
 
   // ── v7.42: Vault Worth over time ─────────────────────────────────
   // Dual-series SVG line chart from the daily snapshots: est. market value
@@ -357,12 +368,7 @@ function renderStatsSheet() {
       const dSign = (delta30 >= 0 ? '+' : '−') + '$' + Math.abs(delta30).toFixed(2);
       const dDays = Math.max(1, Math.round((cur.t - back.t) / 86400000));
       const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      html += `<div style="height:1px;background:var(--bd);margin:4px 0 14px"></div>
-      <div class="label text-upper text-dim text-xs" style="margin-bottom:4px;display:flex;align-items:baseline;justify-content:space-between">
-        <span>Collection Worth over time</span>
-        <span style="font-weight:400;color:${delta30 >= 0 ? 'var(--gn)' : 'var(--rd)'};text-transform:none;letter-spacing:0">${dSign} · ${dDays}d</span>
-      </div>
-      <div style="background:var(--bg2);border-radius:8px;padding:10px 8px 6px">
+      html += `<div style="background:var(--bg2);border-radius:8px;padding:10px 8px 6px">
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" preserveAspectRatio="none" role="img" aria-label="Collection value trend">
           <polyline points="${pts('p')}" fill="none" stroke="var(--t3)" stroke-width="1.5" stroke-linejoin="round" opacity="0.7"/>
           <polyline points="${pts('v')}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>
@@ -374,13 +380,14 @@ function renderStatsSheet() {
         </div>
       </div>
       <div style="font-size:11px;color:var(--t3);margin-top:6px">${(() => { const vs = hist.map(h => h.v); return `Tracking since ${fmtD(hist[0].t)} · high $${Math.max(...vs).toFixed(0)} · low $${Math.min(...vs).toFixed(0)} · ${cur.o} figures`; })()}</div>`;
+      sections.push(['worth', 'Worth over time', `<span style="color:${delta30 >= 0 ? 'var(--gn)' : 'var(--rd)'}">${dSign}</span> · ${dDays}d`, html]);
+      html = '';
     } else if (hist.length === 1) {
-      html += `<div style="font-size:11px;color:var(--t3);margin:2px 0 12px">📈 Daily worth tracking started ${new Date(hist[0].t).toLocaleDateString()} — the trend chart appears after the next snapshot.</div>`;
+      sections.push(['worth', 'Worth over time', 'started', `<div style="font-size:11px;color:var(--t3);margin:2px 0 4px">📈 Daily worth tracking started ${new Date(hist[0].t).toLocaleDateString()} — the trend chart appears after the next snapshot.</div>`]);
     }
   }
 
   // Per-line breakdown
-  html += '<div class="label text-upper text-dim text-xs" style="margin-bottom:10px">By Line</div>';
   const lineStats = getLineStats();
   const ordered = [...S.lineOrder].map(id => lineStats.find(l => l.id === id)).filter(Boolean)
     .concat(lineStats.filter(l => !S.lineOrder.includes(l.id)));
@@ -404,6 +411,12 @@ function renderStatsSheet() {
   });
   if (notStarted.length) {
     html += `<button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="bl_notstarted" style="width:100%;display:flex;align-items:center;gap:8px;padding:8px 2px;border:0;background:none;text-align:left;cursor:pointer;color:var(--t2);font-size:12px;font-weight:600"><span style="flex:1">Not started (${notStarted.length})</span><span class="wave-caret" id="bl_notstarted_caret">${icon(ICO.chevR, 14)}</span></button><div id="bl_notstarted" style="display:none">` + notStarted.map(l => `<button class="wave-missing-chip" data-action="go-to-line" data-line-id="${esc(l.id)}">${esc(l.name)} · ${l.total}</button>`).join('') + `</div>`;
+  }
+
+  {
+    const started = visibleLines.length - notStarted.length;
+    if (visibleLines.length) sections.push(['lines', 'By line', `${started} of ${visibleLines.length} started`, html]);
+    html = '';
   }
 
   // ── v6.68: Waves in Progress ─────────────────────────────────────
@@ -455,8 +468,7 @@ function renderStatsSheet() {
         if (!g || g.line !== a.line) byLine.push(g = { line: a.line, waves: [] });
         g.waves.push(a);
       }
-      html += `<div class="label text-upper text-dim text-xs" style="margin:14px 0 4px">Waves in Progress</div>
-        <div style="font-size:11px;color:var(--t3);margin-bottom:10px">Tap a wave to see what you're missing.</div>`;
+      html += `<div style="font-size:11px;color:var(--t3);margin-bottom:6px">Tap a wave to see what you're missing.</div>`;
       byLine.forEach((g, gi) => {
         const gid = 'wl_' + String(g.line).replace(/[^\w]/g, '');
         html += `<button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="${gid}" style="width:100%;display:flex;align-items:center;gap:8px;padding:10px 2px;border:0;background:none;text-align:left;cursor:pointer;color:var(--t1);font-size:13px;font-weight:700">
@@ -500,6 +512,8 @@ function renderStatsSheet() {
       });
         html += `</div>`;
       });
+      sections.push(['waves', 'Waves in progress', `${inProgress.length} wave${inProgress.length === 1 ? '' : 's'}`, html]);
+      html = '';
     }
   }
 
@@ -563,12 +577,7 @@ function renderStatsSheet() {
     }
     const max = Math.max(1, ...months.map(m => m.count));
     const totalAdded = months.reduce((s, m) => s + m.count, 0);
-    html += `<div style="height:1px;background:var(--bd);margin:18px 0 14px"></div>
-    <div class="label text-upper text-dim text-xs" style="margin-bottom:4px;display:flex;align-items:baseline;justify-content:space-between">
-      <span>Activity (last 12 months)</span>
-      <span style="font-weight:400;color:var(--t3);text-transform:none;letter-spacing:0">${totalAdded} added</span>
-    </div>
-    <div style="display:flex;align-items:flex-end;gap:3px;height:80px;padding:8px 0 4px;background:var(--bg2);border-radius:8px;padding:10px 8px 8px">
+    html += `<div style="display:flex;align-items:flex-end;gap:3px;height:80px;padding:8px 0 4px;background:var(--bg2);border-radius:8px;padding:10px 8px 8px">
       ${months.map(m => {
         const h = m.count ? Math.max(4, (m.count / max) * 60) : 2;
         const isCurrent = m.key === months[months.length - 1].key;
@@ -589,6 +598,8 @@ function renderStatsSheet() {
     html += months.filter(m => m.count).map(m => `<div id="act_${m.key}" style="display:none;padding:8px 0 4px">
       <div style="font-size:11px;color:var(--t3);margin-bottom:4px">${m.label} ${m.year} — ${m.count} added</div>
       ${m.items.map(it => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
+    sections.push(['activity', 'Activity', `${totalAdded} added in 12 months`, html]);
+    html = '';
   }
 
   // v6.39: spend by year — same buckets, summed by YYYY.
@@ -603,8 +614,6 @@ function renderStatsSheet() {
   const years = Object.keys(yearSpend).filter(y => yearSpend[y] > 0).sort();
   if (years.length > 0) {
     const yearMax = Math.max(...years.map(y => yearSpend[y]));
-    html += `<div style="height:1px;background:var(--bd);margin:18px 0 14px"></div>
-    <div class="label text-upper text-dim text-xs" style="margin-bottom:8px">Spend by year</div>`;
     for (const y of years) {
       const v = yearSpend[y];
       const pct = (v / yearMax) * 100;
@@ -628,6 +637,8 @@ function renderStatsSheet() {
         </div>
       </div>`;
     }
+    sections.push(['spend', 'Spend by year', yearSpend[thisYear] > 0 ? `$${yearSpend[thisYear].toFixed(0)} in ${thisYear}` : `${years.length} year${years.length === 1 ? '' : 's'}`, html]);
+    html = '';
   }
 
   // v8.16: By shop — every figure with an "Ordered From" (still on order, or
@@ -652,8 +663,6 @@ function renderStatsSheet() {
     }
     const rows = [...shops.values()].sort((a, b) => (b.ord + b.got) - (a.ord + a.got) || a.name.localeCompare(b.name));
     if (rows.length) {
-      html += `<div style="height:1px;background:var(--bd);margin:18px 0 14px"></div>
-      <div class="label text-upper text-dim text-xs" style="margin-bottom:8px">By shop</div>`;
       rows.forEach((r, i) => {
         const wid = 'shop_' + i;
         const bits = [];
@@ -674,6 +683,8 @@ function renderStatsSheet() {
           </div>
         </div>`;
       });
+      sections.push(['shops', 'By shop', `${rows.length} shop${rows.length === 1 ? '' : 's'}`, html]);
+      html = '';
     }
   }
 
@@ -688,8 +699,34 @@ function renderStatsSheet() {
   // to-do list — owned copies lacking condition, date, price or location —
   // not a statistic, so it did not belong among the collection numbers.
 
-  return html;
+  return moneyHtml + `<div class="stats-secs">${sections.map(a => _statsSec(...a)).join('')}</div>`;
 }
+
+// v8.42: one collapsible Stats section. Closed by default; _statsOpen keeps
+// what's open for the session. toggleStatsSec flips it in the DOM only (no
+// re-render), so scroll position and nested open rows survive.
+const _statsOpen = new Set();
+function _statsSec(id, title, summary, body) {
+  const open = _statsOpen.has(id);
+  return `<div class="stats-sec${open ? ' open' : ''}" data-sec="${esc(id)}">
+    <button class="stats-sec-head" data-action="toggle-stats-sec" data-sec="${esc(id)}" aria-expanded="${open}" aria-controls="statsSec_${esc(id)}">
+      <span class="stats-sec-title">${esc(title)}</span>
+      <span class="stats-sec-sum">${summary}</span>
+      <span class="stats-sec-caret">${icon(ICO.chevR, 14)}</span>
+    </button>
+    <div class="stats-sec-body" id="statsSec_${esc(id)}"${open ? '' : ' hidden'}>${body}</div>
+  </div>`;
+}
+window.toggleStatsSec = id => {
+  const sec = document.querySelector(`.stats-sec[data-sec="${CSS.escape(String(id))}"]`);
+  if (!sec) return;
+  const open = !_statsOpen.has(id);
+  if (open) _statsOpen.add(id); else _statsOpen.delete(id);
+  sec.classList.toggle('open', open);
+  sec.querySelector('.stats-sec-head')?.setAttribute('aria-expanded', String(open));
+  const body = sec.querySelector('.stats-sec-body');
+  if (body) body.hidden = !open;
+};
 
 // ── v8.03: Sold ────────────────────────────────────────────────────
 // The sold log as a list you can open and correct: newest first, price and

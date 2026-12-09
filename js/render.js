@@ -25,7 +25,7 @@ const undoStatus = (...a) => window.undoStatus?.(...a);
 
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, ACCESSORIES,
-  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS,
+  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES,
   SERIES_MAP, COND_MAP, GROUP_MAP, DEFAULT_TITLE,
   // v7.51: KIDS_CORE_KEY was used twice in renderKidsCoreAdminSheet but
   // never imported — the sheet threw a ReferenceError the moment it
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.42</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.43</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2134,6 +2134,18 @@ function renderCopyCard(f, cp, i, isMulti, total) {
       <label>Where Purchased</label>
       ${renderVendorPicker(cp.purchasedFrom || (i === 0 ? getVendorOf(S.coll[f.id]) : ''), `data-fig-id="${eId}" data-copy-id="${cid}"`)}
     </div>
+    ${ORIGIN_LINES.has(f.line) ? (() => {
+      // v8.42: country of origin — vintage lines only, per copy.
+      const org = cp.origin || '';
+      const opts = ORIGIN_COUNTRIES.includes(org) || !org ? ORIGIN_COUNTRIES : [org, ...ORIGIN_COUNTRIES];
+      return `<div class="input-group" style="grid-column:span 2">
+      <label>Country of Origin</label>
+      <select class="ghost-input${org ? '' : ' is-empty'}" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="origin" aria-label="Country of origin">
+        <option value="">Not set</option>
+        ${opts.map(x => `<option value="${esc(x)}" ${org === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+      </select>
+    </div>`;
+    })() : ''}
     ${variant ? `<div class="input-group" style="grid-column:span 2">
       <label>Variant (legacy)</label>
       <input autocomplete="off" type="text" class="ghost-input" value="${esc(variant)}" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="variant">

@@ -3,6 +3,21 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.43 changelog:
+//   • CACHE bumped to v8.43. No service-worker logic change.
+//   • UX (owner: "that screen is waaay too busy"): Collection Stats shows
+//     the money first and always — collection value, unrealized/realized,
+//     spent, on order — and every other section (Status, Worth over time,
+//     By line, Waves in progress, Activity, Spend by year, By shop) is a
+//     collapsible row with a one-line summary, closed by default. What's
+//     open is kept for the session (stats.js _statsSec / toggleStatsSec).
+//   • NEW (collector request): Country of Origin on each copy of a vintage
+//     figure (Original, New Adventures) — a dropdown (Taiwan, Hong Kong,
+//     Malaysia, China, Indonesia, Mexico, Spain, Italy, France, Brazil,
+//     Argentina, Other), saved as cp.origin. Per copy because most vintage
+//     figures were made in more than one country. CSV export/import carry a
+//     'Country of Origin' column; backups carry it as a copy field.
+//
 // v8.42 changelog:
 //   • CACHE bumped to v8.42. No service-worker logic change.
 //   • EFFICIENCY (owner: "50% of KV" emails from the pricing worker): Stats →
@@ -2598,7 +2613,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.42';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.43';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
