@@ -706,7 +706,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.45.1';   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
+const EDITOR_VERSION = 'v1.45.2';   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
+// prev: v1.45.1   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
 // prev: v1.45.0   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
 // prev: v1.44.0   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
 // prev: v1.43.0;   // v1.43.0: ⤵ Import app backup — phone loadouts + custom accessory names into loadouts.json.
@@ -2308,8 +2309,17 @@ function refreshUI() {
 
   // Download bar — show if either mode has actionable changes
   const hasPendingDecisions = approved > 0 || rejected > 0;
+  // v1.11: count staged images whose fig will actually land in figures.json.
+  // Uses the same logic as _doCommit (final merged figures list) so the
+  // badge can't lie. Calling buildPayloads here is cheap — it's the same
+  // function the commit and download flows already call.
+  const { merged: mergedForBadge } = buildPayloads();
+  const finalFigIdsForBadge = new Set(mergedForBadge.map(f => f.id));
+  const stagedImageCount = Object.keys(pendingImages).filter(id => finalFigIdsForBadge.has(id)).length;
   const dl = document.getElementById('downloadBar');
-  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0)) ? 'flex' : 'none';
+  // v1.45.2: staged photos show the bar too. v1.37.0 let Commit accept a
+  // photo-only change, but the bar holding the Commit button stayed hidden.
+  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || stagedImageCount > 0)) ? 'flex' : 'none';
   // v1.26: null-guard these. refreshChromeOnly() re-renders the download
   // summary on every field edit; if its markup ever lacks one of these ids,
   // an unguarded textContent set here throws and aborts the whole re-render —
@@ -2320,13 +2330,6 @@ function refreshUI() {
   { const el = document.getElementById('dlApproved'); if (el) el.textContent = approved; }
   { const el = document.getElementById('dlRejected'); if (el) el.textContent = rejected; }
   { const el = document.getElementById('dlPending');  if (el) el.textContent = undecided; }
-  // v1.11: count staged images whose fig will actually land in figures.json.
-  // Uses the same logic as _doCommit (final merged figures list) so the
-  // badge can't lie. Calling buildPayloads here is cheap — it's the same
-  // function the commit and download flows already call.
-  const { merged: mergedForBadge } = buildPayloads();
-  const finalFigIdsForBadge = new Set(mergedForBadge.map(f => f.id));
-  const stagedImageCount = Object.keys(pendingImages).filter(id => finalFigIdsForBadge.has(id)).length;
   const imageBadge = stagedImageCount > 0 ? `<strong>${stagedImageCount}</strong> image(s) staged` : '';
   // Reuse pending element for "edited count" hint when in existing mode
   const dlSummary = document.querySelector('.download-summary');
@@ -2971,15 +2974,18 @@ function refreshChromeOnly() {
   const undecidedN = pendingFigs.filter(f => !decisions[f.id]).length;
   const haveAny = pendingFigs.length || approvedFigs.length;
   const dl = document.getElementById('downloadBar');
-  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0)) ? 'flex' : 'none';
+  // v1.45.2: staged photos count here too (this runs on every field edit).
+  const imgN = Object.keys(pendingImages).length ? _stagedImageCount(buildPayloads().merged) : 0;
+  const imgNote = imgN ? ` · <span id="dlImages" style="color:var(--acc)"><strong>${imgN}</strong> image(s) staged</span>` : '';
+  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || imgN > 0)) ? 'flex' : 'none';
   const dlSummary = document.querySelector('.download-summary');
   if (dlSummary) {
     // v1.26: keep the same id="dl*" attributes the full refreshUI() render uses,
     // so these elements never disappear after a light edit-refresh (a missing id
     // here is what previously made refreshUI() throw and break Approve).
     dlSummary.innerHTML = mode === 'existing' && editedExistingCount > 0
-      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected`
-      : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided`;
+      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected${imgNote}`
+      : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided${imgNote}`;
   }
 
   // Refresh per-card EDITED badge + reset button on visible cards
