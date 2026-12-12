@@ -441,35 +441,84 @@
     padding: 2px 8px;
     border-radius: 10px;
   }
+  .section-header .count.full { color: var(--gn); }
+  .mode-toggle { flex-wrap: wrap; }
+
+  /* v1.46.0: 🎒 Loadouts — the loadout checklist, inside the editor (it was
+     loadouts-checklist.html). One short row per catalog figure; tap a row to
+     tick its accessories right there, then Next. Everything queues in this
+     tab and goes up in ONE commit. Built for a phone screen. */
+  body.lo-mode .lo-hide { display: none !important; }
+  #loProgress { margin: 0 0 6px; }
+  #loProgress .lo-ptxt { font-size: 12px; color: var(--t2); margin-bottom: 4px; }
+  #loProgress .lo-pbar { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  #loProgress .lo-pbar > div { height: 100%; background: var(--gn); width: 0; transition: width .2s; }
+  .lo-row { background: var(--bg2); border: 1px solid var(--bd); border-radius: 10px; margin-bottom: 6px; scroll-margin-top: 56px; }
+  .lo-row.open { border-color: var(--acc); }
+  .lo-row.changed { border-color: var(--gold); }
+  .lo-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
+  .lo-thumb { width: 44px; height: 44px; flex: none; border-radius: 6px; object-fit: cover; background: var(--bg3); }
+  .lo-info { flex: 1; min-width: 0; }
+  .lo-name { font-weight: 600; font-size: 14px; color: var(--t1); }
+  .lo-meta { font-size: 11px; color: var(--t3); }
+  .lo-accs { font-size: 12px; color: var(--t2); margin-top: 2px; overflow-wrap: anywhere; }
+  .lo-tag { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; background: var(--bg3); color: var(--t2); }
+  .lo-tag.changed { background: var(--gold); color: #1a1a1a; }
+  .lo-tag.file { color: var(--gn); }
+  .lo-acts { display: flex; gap: 6px; flex: none; }
+  .lo-acts button { padding: 8px 10px; font-size: 12px; background: var(--bg3); color: var(--t2); border: 1px solid var(--bd); }
+  .lo-acts button.on { background: var(--gn); color: #042; border-color: var(--gn); }
+  .lo-acts .lo-chk { width: 40px; padding: 8px 0; font-size: 14px; }
+  .lo-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .lo-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .lo-foot .fig-img { width: 88px; height: 88px; }
+  .lo-foot .lo-next { margin-left: auto; padding: 10px 18px; }
+  .lo-more { display: block; width: 100%; margin: 10px 0; }
+  body.lo-mode .acc-chip { font-size: 13px; padding: 7px 11px; }
+  body.lo-mode .acc-find-btn { padding: 6px 11px; font-size: 12px; }
+  #draftNote { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  #draftNote[hidden] { display: none; }
+  #draftNote button { padding: 4px 10px; font-size: 12px; }
+  .lo-back { margin: 0 0 10px; }
+  body.lo-mode #dlDownloadBtn { display: none; }
+  /* The "is it live?" pill floats just above the bottom bar instead of on it
+     (on a phone it sat on top of the Commit button). --dlh = bar height. */
+  #liveStatus { bottom: calc(var(--dlh, 0px) + 14px) !important; }
+  @media (max-width: 600px) {
+    .container { padding: 12px; padding-bottom: 150px; }
+    .download-bar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+    .download-summary { flex-basis: 100%; margin-right: 0; }
+    .download-bar button { flex: 1; }
+  }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>MOTU Collector — Figures Editor <span id="editorVersionBadge" style="font-size:12px;font-weight:400;color:var(--t3);vertical-align:middle;margin-left:8px"></span></h1>
-  <div class="subtitle">Auto-loads the current figures.json, loadouts.json and review queue from the repo on open — no manual file loading. Review pending figures or edit existing ones, then commit; new figures are appended to figures.json, never replace it.</div>
+  <div class="subtitle lo-hide">Auto-loads the current figures.json, loadouts.json and review queue from the repo on open — no manual file loading. Review pending figures or edit existing ones, then commit; new figures are appended to figures.json, never replace it.</div>
 
   <div class="toolbar">
     <button id="loadServerBtn" onclick="loadFromFetch({manual:true})" title="Pulls the current figures.json, loadouts.json and review queues straight from the repo. Runs automatically on open.">↻ Load from server</button>
     <span id="serverStatus" style="font-size:11px;align-self:center;color:var(--t3)"></span>
-    <span style="color:var(--t3);font-size:11px;align-self:center">— or load files —</span>
-    <label class="secondary" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
+    <span class="lo-hide" style="color:var(--t3);font-size:11px;align-self:center">— or load files —</span>
+    <label class="secondary lo-hide" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
       figures-pending.json <input id="fPending" type="file" accept=".json,application/json" style="display:none" onchange="loadFile(event,'pending')">
     </label>
-    <label class="secondary" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
+    <label class="secondary lo-hide" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
       figures.json <input id="fApproved" type="file" accept=".json,application/json" style="display:none" onchange="loadFile(event,'approved')">
     </label>
-    <label class="secondary" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
+    <label class="secondary lo-hide" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
       loadouts.json <input id="fLoadouts" type="file" accept=".json,application/json" style="display:none" onchange="loadFile(event,'loadouts')">
     </label>
-    <label class="secondary" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
+    <label class="secondary lo-hide" style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--t1);border:1px solid var(--bd)">
       figures-rejected.json <input id="fRejected" type="file" accept=".json,application/json" style="display:none" onchange="loadFile(event,'rejected')">
     </label>
-    <label class="secondary" title="Bring over the accessory lists you set on your phone (⚙ Edit Loadout) and any custom accessory names you typed there. Pick a backup saved from the app (Menu → Backup &amp; Restore). Nothing is removed; review, then Commit." style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--gold);border:1px solid var(--gold)">
+    <label class="secondary lo-hide" title="Bring over the accessory lists you set on your phone (⚙ Edit Loadout) and any custom accessory names you typed there. Pick a backup saved from the app (Menu → Backup &amp; Restore). Nothing is removed; review, then Commit." style="background:var(--bg3);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--gold);border:1px solid var(--gold)">
       ⤵ Import app backup <input id="fAppBackup" type="file" accept=".json,application/json" style="display:none" onchange="importAppBackup(event)">
     </label>
   </div>
 
-  <div id="stats" class="stats" style="display:none"></div>
+  <div id="stats" class="stats lo-hide" style="display:none"></div>
 
   <div id="modeToggleWrap" style="display:none">
     <div class="mode-toggle" role="tablist" aria-label="Editor mode">
@@ -478,6 +527,9 @@
       </button>
       <button id="modeExisting" onclick="setMode('existing')" role="tab">
         Existing <span id="modeExistingCount" style="opacity:.7"></span>
+      </button>
+      <button id="modeLoadouts" onclick="setMode('loadouts')" role="tab" title="Loadout checklist: tick each figure's accessories, then Commit once">
+        🎒 Loadouts <span id="modeLoadoutsCount" style="opacity:.7"></span>
       </button>
     </div>
   </div>
@@ -494,8 +546,8 @@
       <!-- Options injected per-mode by refreshUI() -->
     </select>
     <button id="bulkBtn" class="secondary" onclick="bulkApproveLine()" title="Approve every undecided figure in the current line filter as-is">Approve filtered</button>
-    <button class="secondary" onclick="toggleSublinePanel()" title="Manage custom sublines" id="sublinePanelBtn">Sublines ⚙</button>
-    <button onclick="openAddFigModal()" title="Add a figure directly to figures.json" style="background:var(--acc);color:var(--bg);border:none;padding:6px 14px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer">+ Add Figure</button>
+    <button class="secondary lo-hide" onclick="toggleSublinePanel()" title="Manage custom sublines" id="sublinePanelBtn">Sublines ⚙</button>
+    <button class="lo-hide" onclick="openAddFigModal()" title="Add a figure directly to figures.json" style="background:var(--acc);color:var(--bg);border:none;padding:6px 14px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer">+ Add Figure</button>
   </div>
 
   <!-- v1.8: Custom Sublines Panel -->
@@ -524,6 +576,10 @@
     <div id="sublineReorderList" style="display:flex;flex-direction:column;gap:6px"></div>
   </div>
 
+  <!-- v1.46.0: changes kept on this device from a visit that wasn't committed -->
+  <div id="draftNote" class="warning" hidden><span id="draftNoteTxt"></span><button type="button" class="secondary" onclick="showDraftChanges()">Show them</button><button type="button" class="secondary" onclick="discardDraft()">Discard them</button></div>
+  <!-- v1.46.0: 🎒 Loadouts progress for the current line/subline -->
+  <div id="loProgress" hidden><div class="lo-ptxt" id="loProgressTxt"></div><div class="lo-pbar"><div id="loProgressBar"></div></div></div>
   <div id="list"></div>
 
   <div id="emptyState" class="empty" style="display:none">
@@ -536,7 +592,7 @@
   <div class="download-summary">
     <strong id="dlApproved">0</strong> approved · <strong id="dlRejected">0</strong> rejected · <span id="dlPending">0</span> still undecided · <span id="dlImages" style="color:var(--acc)"></span>
   </div>
-  <button class="secondary" onclick="downloadOutputs()">Download outputs</button>
+  <button class="secondary" id="dlDownloadBtn" onclick="downloadOutputs()">Download outputs</button>
   <button id="commitBtn" onclick="commitToGitHub()" style="background:var(--acc);color:var(--bg);border:none;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">⬆ Commit to GitHub</button>
 </div>
 
@@ -706,7 +762,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.45.2';   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
+const EDITOR_VERSION = 'v1.46.0';   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
+// prev: v1.45.2   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
 // prev: v1.45.1   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
 // prev: v1.45.0   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
 // prev: v1.44.0   // v1.44.0: accessories are one alphabetical list (no separate gold 'custom' block); the panel shows only ticked items until 'Show all'.
@@ -730,11 +787,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 // v1.45.0: deep link — figures-editor.html?fig=<id> (the loadout checklist's
 // "Edit" button) opens Existing mode filtered to that figure with its
 // accessory list expanded, so a loadout can be filled in straight away.
+// v1.46.0: ?view=loadouts opens the 🎒 Loadouts tab (loadouts-checklist.html
+// now redirects there).
 function openFigFromLink() {
-  const want = new URLSearchParams(location.search).get('fig');
+  const params = new URLSearchParams(location.search);
+  if (params.get('view') === 'loadouts') { setMode('loadouts'); return; }
+  const want = params.get('fig');
   if (!want) return;
   const f = approvedFigs.find(x => x.id === want);
   if (!f) { setServerStatus('error', `✗ ?fig=${want} — no such figure in figures.json`); return; }
+  openFigInExisting(f);
+}
+function openFigInExisting(f) {
   setMode('existing');
   const line = document.getElementById('filterLine');
   if (line && line.value) { line.value = ''; onLineFilterChange(); }
@@ -744,7 +808,10 @@ function openFigFromLink() {
   accExpanded[f.id] = true;
   renderList();
   const card = document.querySelector(`[data-id="${CSS.escape(f.id)}"]`);
-  if (card) { card.scrollIntoView({ block: 'start' }); card.style.outline = '2px solid var(--acc)'; }
+  if (card) {
+    const det = card.querySelector('details'); if (det) det.open = true;   // v1.46.0: the loadout panel was left shut
+    card.scrollIntoView({ block: 'start' }); card.style.outline = '2px solid var(--acc)';
+  }
 }
 
 // ── Constants — derived from state.js ──────────────────────────────
@@ -983,13 +1050,18 @@ function addCustomAccessory(raw) {
   customAccessories.push(cleaned);
   customAccessories.sort((a, b) => a.localeCompare(b));
   saveCustomAccessories();
+  _removedCustoms.delete(lower);   // v1.46.0
   return cleaned;
 }
 
+// v1.46.0: names removed in this tab, so a commit built on GitHub's copy of
+// loadouts.json doesn't bring them straight back (lower-cased).
+const _removedCustoms = new Set();
 function removeCustomAccessory(name) {
   const i = customAccessories.indexOf(name);
   if (i >= 0) {
     customAccessories.splice(i, 1);
+    _removedCustoms.add(String(name).toLowerCase());
     saveCustomAccessories();
     // Also remove from any selected loadouts (otherwise figures would
     // silently retain references to a now-deleted custom accessory).\
@@ -1828,6 +1900,12 @@ let decisions = {};
 let edits = {};
 // Per-figure accessory selections: {[id]: ['Power Sword', ...]}
 let figAccessories = {};
+// v1.46.0: customSublines + sublineOrder as loaded (JSON), so a commit can tell
+// whether this tab changed them ("subline config" used to be in every commit
+// message, and a stale tab could put an old config back).
+let _sublineSnap = null;
+const _sublineKey = () => JSON.stringify([customSublines, sublineOrder]);
+const _sublinesChanged = () => _sublineKey() !== (_sublineSnap ?? JSON.stringify([{}, {}]));
 
 // ── File loading ───────────────────────────────────────────────────
 
@@ -1837,8 +1915,18 @@ async function loadFromFetch(opts) {
   if (manual) {
     const dirty = Object.keys(decisions || {}).length
                || Object.keys(edits || {}).length
-               || (manualFigs && manualFigs.length);
-    if (dirty && !confirm('Reload everything from the server? Unsaved review decisions and edits will be discarded.')) return;
+               || (manualFigs && manualFigs.length)
+               || deletedFigs.size
+               || approvedFigs.some(f => hasLoadoutChange(f.id));   // v1.46.0: loadouts count too
+    if (dirty) {
+      if (!confirm('Reload everything from the server? Unsaved review decisions, edits and loadouts will be discarded.')) return;
+      // v1.46.0: actually discard them — the reload used to keep the old
+      // edits and decisions in memory despite saying they'd be discarded.
+      decisions = {}; edits = {}; figAccessories = {}; manualFigs = []; deletedFigs = new Set();
+      loTouched.clear(); loOpen = null;
+      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      _hideDraftNote();
+    }
   }
   // Same-origin first (local dev / Pages), then the raw CDN the app reads and
   // this editor commits to — so it works even when Pages doesn't serve the data
@@ -1873,6 +1961,7 @@ async function loadFromFetch(opts) {
   if (pending) ingestPending(pending);
   setServerStatus('ok', (Array.isArray(approved) ? `✓ ${approved.length} figures loaded from server` : '✓ loaded from server')
     + (_renamedOnLoad ? ` · ${_renamedOnLoad} moved to a renamed subline — commit to save` : ''));
+  if (!_draftReady) _restoreDraft();   // v1.46.0: first load only
   refreshUI();
 }
 
@@ -2083,6 +2172,7 @@ function ingestLoadouts(data) {
     if (data.sublineOrder && typeof data.sublineOrder === 'object') {
       sublineOrder = data.sublineOrder;
     }
+    _sublineSnap = _sublineKey();   // v1.46.0
     // Re-seed for both pending and approved (in case loadouts loaded last).
     for (const f of [...pendingFigs, ...approvedFigs]) {
       if (loadouts[f.id]) {
@@ -2140,14 +2230,20 @@ function flushPendingEdits() {
 }
 
 function setMode(m) {
-  if (m !== 'pending' && m !== 'existing') return;
+  if (m !== 'pending' && m !== 'existing' && m !== 'loadouts') return;   // v1.46.0: + 🎒 Loadouts
   flushPendingEdits();
+  // v1.46.0: leaving Loadouts keeps its filters and scroll for the way back.
+  if (mode === 'loadouts' && m !== 'loadouts') _loSaved = _loViewState();
+  if (m !== 'existing') _loReturn = false;
   mode = m;
   document.getElementById('modePending').classList.toggle('active', m === 'pending');
   document.getElementById('modeExisting').classList.toggle('active', m === 'existing');
+  document.getElementById('modeLoadouts').classList.toggle('active', m === 'loadouts');
+  document.body.classList.toggle('lo-mode', m === 'loadouts');
   // Reset per-mode filters
   document.getElementById('searchBox').value = '';
   refreshUI();
+  if (m === 'loadouts') _loRestoreView();
 }
 
 // v1.7: subline filter. Active only when a line is selected.
@@ -2250,6 +2346,9 @@ function refreshUI() {
   if (mode === 'existing' && !approvedFigs.length && pendingFigs.length) mode = 'pending';
   document.getElementById('modePending').classList.toggle('active', mode === 'pending');
   document.getElementById('modeExisting').classList.toggle('active', mode === 'existing');
+  document.getElementById('modeLoadouts').classList.toggle('active', mode === 'loadouts');
+  document.body.classList.toggle('lo-mode', mode === 'loadouts');
+  _loPaintTabCount();
 
   // Filter dropdowns are populated per-mode
   const filterLine = document.getElementById('filterLine');
@@ -2288,6 +2387,13 @@ function refreshUI() {
     bulkBtn.textContent = 'Approve filtered';
     bulkBtn.title = 'Approve every undecided figure in the current line filter';
     bulkBtn.onclick = bulkApproveLine;
+  } else if (mode === 'loadouts') {   // v1.46.0
+    filterStatus.innerHTML = `
+      <option value="todo">To do</option>
+      <option value="done">Done</option>
+      <option value="changed">Not committed yet</option>
+      <option value="all">All</option>`;
+    bulkBtn.style.display = 'none';
   } else {
     filterStatus.innerHTML = `
       <option value="all">All existing</option>
@@ -2334,13 +2440,39 @@ function refreshUI() {
   // Reuse pending element for "edited count" hint when in existing mode
   const dlSummary = document.querySelector('.download-summary');
   if (dlSummary) {
-    dlSummary.innerHTML = mode === 'existing' && editedExistingCount > 0
+    dlSummary.innerHTML = mode === 'loadouts'
+      ? _loDlSummary(approved, rejected, imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : '')
+      : mode === 'existing' && editedExistingCount > 0
       ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approved}</strong> pending approved · <strong id="dlRejected">${rejected}</strong> pending rejected${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}`
       : `<strong id="dlApproved">${approved}</strong> approved · <strong id="dlRejected">${rejected}</strong> rejected · <span id="dlPending">${undecided}</span> still undecided${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}`;
   }
 
+  _syncDlh();   // v1.46.0 (after the summary, which sets the bar's height)
   document.getElementById('emptyState').style.display = haveAny ? 'none' : 'block';
   renderList();
+  _saveDraft();   // v1.46.0
+}
+
+// v1.46.0: the bottom bar's height, so the "is it live?" pill sits above it.
+function _syncDlh() {
+  const dl = document.getElementById('downloadBar');
+  const h = dl && dl.style.display !== 'none' ? dl.offsetHeight : 0;
+  document.documentElement.style.setProperty('--dlh', h + 'px');
+}
+window.addEventListener('resize', () => _syncDlh());
+
+// v1.46.0: the bottom bar's summary in 🎒 Loadouts.
+function _loDlSummary(approvedN, rejectedN, imgNote) {
+  let lo = 0, other = 0;
+  for (const f of approvedFigs) {
+    if (deletedFigs.has(f.id)) continue;
+    if (hasLoadoutChange(f.id)) lo++;
+    if (edits[f.id] && Object.keys(edits[f.id]).length) other++;
+  }
+  return `<strong>${lo}</strong> loadout${lo === 1 ? '' : 's'} to commit`
+    + (other ? ` · <strong>${other}</strong> figure${other === 1 ? '' : 's'} with other edits` : '')
+    + (approvedN || rejectedN ? ` · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> rejected` : '')
+    + imgNote;
 }
 
 // v6.83: catalog completeness audit (editor parity with the app's collection
@@ -2364,7 +2496,406 @@ function catalogGaps(f) {
   return out;
 }
 
+// ── v1.46.0: 🎒 Loadouts — the loadout checklist ───────────────────────
+// Was a separate read-only page (loadouts-checklist.html) whose Edit button
+// opened a NEW editor tab per figure. Each tab kept its own changes, so
+// working down the list meant a commit per figure, or tabs undoing each
+// other's commits. Now the list is a tab of the editor: tap a row, tick its
+// accessories right there, Next. The changes queue in this tab like any
+// edit and go up in one Commit. A figure counts as done when it has
+// accessories (saved, or ticked here), or is marked None (came with
+// nothing) or ✓ by hand. ✓/None marks stay on this device under the same
+// key the old page used, so its ticks carry over; loadouts are committed.
+const LO_MARKS_KEY = 'motu-loadout-checklist';
+let loMarks = {};
+try { loMarks = JSON.parse(localStorage.getItem(LO_MARKS_KEY) || '{}') || {}; } catch { loMarks = {}; }
+function _saveLoMarks() { try { localStorage.setItem(LO_MARKS_KEY, JSON.stringify(loMarks)); } catch {} }
+let loOpen = null;              // the row whose accessories are open
+const loTouched = new Set();    // rows changed here stay in "To do" until Commit
+const LO_PAGE = 300;
+let loLimit = LO_PAGE;
+let _loOrder = [];              // ids in list order (incl. rows past "Show more"), for Next
+let _loSaved = null;            // filters + scroll while away in another tab
+let _loReturn = false;          // Existing was opened by "All fields ›"
+
+function loState(id) {
+  const cur = figAccessories[id] || [];
+  if (cur.length && hasLoadoutChange(id)) return 'changed';
+  const m = loMarks[id];
+  if (m === 'none') return cur.length ? 'file' : 'none';
+  if (m === 'done' || m === 'todo') return m;
+  return cur.length ? 'file' : 'todo';
+}
+const loIsDone = st => st !== 'todo';
+
+function _loSection(f) {
+  const e = edits[f.id] || {};
+  const ln = e.line ?? f.line ?? '';
+  const grp = e.group ?? f.group ?? '';
+  const subs = SUBLINES[ln] || [];
+  const i = subs.findIndex(s => (s.groups || []).includes(grp));
+  const li = LINES.findIndex(l => l.id === ln);
+  return {
+    lineId: ln,
+    label: i >= 0 ? subs[i].label : (grp || '(no subline)'),
+    filterLabel: i >= 0 ? subs[i].label : '(no subline)',   // what the subline filter matches (as renderList)
+    sortLine: li < 0 ? 99 : li,
+    sortSub: i >= 0 ? i : 999,
+  };
+}
+
+// Catalog figures inside the line/subline filter, with their section.
+function _loScope() {
+  const lineFilter = document.getElementById('filterLine').value;
+  const subFilter = document.getElementById('filterSubline').value;
+  const out = [];
+  for (const f of approvedFigs) {
+    if (deletedFigs.has(f.id)) continue;
+    const sec = _loSection(f);
+    if (lineFilter && sec.lineId !== lineFilter) continue;
+    if (lineFilter && subFilter && sec.filterLabel !== subFilter) continue;
+    out.push([f, sec]);
+  }
+  return out;
+}
+
+// Progress line, section counts and the tab's "(N to do)".
+function _loPaint(scope) {
+  scope = scope || _loScope();
+  let done = 0, pend = 0;
+  const secs = new Map();
+  for (const [f, sec] of scope) {
+    const st = loState(f.id);
+    const k = sec.lineId + '|' + sec.label;
+    const c = secs.get(k) || { done: 0, total: 0 };
+    c.total++;
+    if (loIsDone(st)) { done++; c.done++; }
+    if (hasLoadoutChange(f.id)) pend++;
+    secs.set(k, c);
+  }
+  const total = scope.length;
+  const txt = document.getElementById('loProgressTxt');
+  if (txt) txt.textContent = `${done} of ${total} done · ${total - done} to do` + (pend ? ` · ${pend} not committed yet` : '');
+  const bar = document.getElementById('loProgressBar');
+  if (bar) bar.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  document.querySelectorAll('#list .section-header[data-sec]').forEach(h => {
+    const c = secs.get(h.dataset.sec); const el = h.querySelector('.count');
+    if (!c || !el) return;
+    el.textContent = `${c.done}/${c.total}`;
+    el.classList.toggle('full', c.done === c.total);
+  });
+  _loPaintTabCount();
+}
+function _loPaintTabCount() {
+  const el = document.getElementById('modeLoadoutsCount');
+  if (!el) return;
+  let n = 0;
+  for (const f of approvedFigs) if (!deletedFigs.has(f.id) && !loIsDone(loState(f.id))) n++;
+  el.textContent = approvedFigs.length ? `(${n} to do)` : '';
+}
+
+function renderLoadoutList() {
+  const list = document.getElementById('list');
+  document.getElementById('loProgress').hidden = false;
+  const q = document.getElementById('searchBox').value.toLowerCase().trim();
+  const show = document.getElementById('filterStatus').value || 'todo';
+  const scope = _loScope();
+  const buckets = new Map();
+  for (const [f, sec] of scope) {
+    const k = sec.lineId + '|' + sec.label;
+    let b = buckets.get(k);
+    if (!b) { b = { k, sec, figs: [] }; buckets.set(k, b); }
+    const name = String((edits[f.id]?.name) ?? f.name ?? '').toLowerCase();
+    if (q && !name.includes(q) && !String(f.id).includes(q)) continue;
+    // A row you're working on stays put even once it counts as done.
+    const keep = f.id === loOpen || loTouched.has(f.id);
+    const st = loState(f.id);
+    if (show === 'todo' && loIsDone(st) && !keep) continue;
+    if (show === 'done' && !loIsDone(st) && !keep) continue;
+    if (show === 'changed' && !hasLoadoutChange(f.id) && !keep) continue;
+    b.figs.push(f);
+  }
+  const sorted = [...buckets.values()].sort((a, b) => a.sec.sortLine - b.sec.sortLine
+    || a.sec.sortSub - b.sec.sortSub || a.sec.label.localeCompare(b.sec.label));
+  const yr = f => Number(edits[f.id]?.year ?? f.year) || 0;
+  const wv = f => parseFloat(edits[f.id]?.wave ?? f.wave) || 999;
+  const nm = f => String(edits[f.id]?.name ?? f.name ?? '');
+  _loOrder = [];
+  let html = '', drawn = 0, hidden = 0;
+  for (const b of sorted) {
+    if (!b.figs.length) continue;
+    b.figs.sort((x, y) => yr(x) - yr(y) || wv(x) - wv(y) || nm(x).localeCompare(nm(y)));
+    for (const f of b.figs) _loOrder.push(f.id);
+    if (drawn >= loLimit) { hidden += b.figs.length; continue; }
+    const lineName = (LINES.find(l => l.id === b.sec.lineId) || {}).name || b.sec.lineId || '(unknown line)';
+    html += `<div class="section-header" data-sec="${esc(b.k)}">
+      <span class="line-tag">${esc(lineName)}</span>
+      <h3>${esc(b.sec.label)}</h3>
+      <span class="count"></span>
+    </div>`;
+    for (const f of b.figs) {
+      if (drawn >= loLimit) { hidden++; continue; }
+      drawn++;
+      html += _loRowHtml(f);
+    }
+  }
+  if (!drawn) {
+    const clear = show === 'todo' && !q;
+    html = `<div class="empty"><h2>${clear ? '🎉 Nothing left to do here' : 'No matches'}</h2><div>${clear
+      ? 'Every figure in this list has its accessories, or is marked None.' : 'Try another filter.'}</div></div>`;
+  }
+  if (hidden) html += `<button type="button" class="secondary lo-more" onclick="loMore()">Show ${Math.min(hidden, LO_PAGE)} more (${hidden} not shown)</button>`;
+  list.innerHTML = html;
+  _loPaint(scope);
+  applyAccFind(list);
+}
+function loMore() { loLimit += LO_PAGE; renderList(); }
+
+function _loRowHtml(f) {
+  const open = f.id === loOpen;
+  const idJs = jsArg(f.id);
+  // Panel first: it can respell a ticked name to the listed spelling (v1.45.1),
+  // which makes the figure count as changed.
+  const panel = open ? renderAccessoriesPanel(f.id, figAccessories[f.id] || (figAccessories[f.id] = [])) : '';
+  const st = loState(f.id);
+  const staged = pendingImages[f.id];
+  const src = staged ? staged.dataUrl : (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
+  return `<div class="lo-row${open ? ' open' : ''}${hasLoadoutChange(f.id) ? ' changed' : ''}" data-id="${esc(f.id)}">
+    <div class="lo-head" onclick="loToggle(${idJs})">
+      ${src ? `<img class="lo-thumb" loading="lazy" alt="" src="${esc(src)}" onerror="this.style.visibility='hidden'">` : '<span class="lo-thumb"></span>'}
+      <div class="lo-info">${_loInfoHtml(f, st)}</div>
+      <div class="lo-acts" onclick="event.stopPropagation()">${_loActsHtml(f, st)}</div>
+    </div>
+    ${open ? `<div class="lo-body">
+      ${panel}
+      <div class="lo-foot">
+        <div class="fig-img">${figImgBlock(f)}</div>
+        <button type="button" class="secondary" onclick="loAllFields(${idJs})" title="Open this figure in Existing to change its name, line and other fields">All fields ›</button>
+        <button type="button" class="lo-next" onclick="loNext(${idJs})">Next ▸</button>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+
+function _loInfoHtml(f, st) {
+  const e = edits[f.id] || {};
+  const yr = e.year ?? f.year, wv = e.wave ?? f.wave;
+  const meta = [yr, wv ? 'W' + wv : ''].filter(Boolean).join(' · ');
+  const accs = figAccessories[f.id] || [];
+  const tag = hasLoadoutChange(f.id) ? '<span class="lo-tag changed">not committed</span>'
+    : st === 'file' ? '<span class="lo-tag file">✓ saved</span>'
+    : st === 'none' ? '<span class="lo-tag">came with nothing</span>'
+    : st === 'done' ? '<span class="lo-tag">✓ ticked</span>'
+    : accs.length ? '<span class="lo-tag">re-check</span>' : '';
+  return `<div class="lo-name">${esc(e.name ?? f.name)}${tag}</div>`
+    + (meta ? `<div class="lo-meta">${esc(meta)}</div>` : '')
+    + (accs.length ? `<div class="lo-accs">${esc(accs.join(' · '))}</div>` : '');
+}
+
+function _loActsHtml(f, st) {
+  const idJs = jsArg(f.id);
+  const accs = figAccessories[f.id] || [];
+  const done = loIsDone(st);
+  const tip = st === 'changed' ? 'Has accessories ticked — Commit saves them'
+    : st === 'file' ? 'Done (it has a saved loadout). Tap to put it back on the to-do list'
+    : done ? 'Marked done on this device. Tap to undo' : 'Mark done without ticking accessories';
+  return (accs.length ? '' : `<button type="button" class="lo-none${st === 'none' ? ' on' : ''}" onclick="loMark(${idJs},'none')" title="Came with no accessories (kept on this device)">None</button>`)
+    + `<button type="button" class="lo-chk${done ? ' on' : ''}" onclick="loMark(${idJs},'tick')" aria-pressed="${done}" aria-label="${esc(tip)}" title="${esc(tip)}">✓</button>`;
+}
+
+function loMark(id, act) {
+  const st = loState(id);
+  const hasAccs = (figAccessories[id] || []).length > 0;
+  if (act === 'none') {
+    if (loMarks[id] === 'none') delete loMarks[id]; else loMarks[id] = 'none';
+  } else {
+    if (st === 'changed') return;
+    if (st === 'todo') { if (loMarks[id] === 'todo' && hasAccs) delete loMarks[id]; else loMarks[id] = 'done'; }
+    else if (st === 'file') loMarks[id] = 'todo';   // re-check a figure that has a loadout
+    else delete loMarks[id];
+  }
+  _saveLoMarks();
+  loTouched.add(id);
+  _loRefreshRow(id);
+}
+
+// Repaint one row's text and buttons (not its picture) plus the counts.
+function _loRefreshRow(id) {
+  if (mode !== 'loadouts') return;
+  const row = document.querySelector(`.lo-row[data-id="${CSS.escape(id)}"]`);
+  const f = approvedFigs.find(x => x.id === id);
+  if (row && f) {
+    const st = loState(id);
+    row.classList.toggle('changed', hasLoadoutChange(id));
+    const info = row.querySelector('.lo-info'), acts = row.querySelector('.lo-acts');
+    if (info) info.innerHTML = _loInfoHtml(f, st);
+    if (acts) acts.innerHTML = _loActsHtml(f, st);
+  }
+  _loPaint();
+}
+
+function loToggle(id) {
+  const prev = loOpen;
+  loOpen = prev === id ? null : id;
+  if (loOpen) accExpanded[loOpen] = true;   // the whole list, not just ticked ones
+  _loSwapRows(prev, loOpen);
+}
+function _loSwapRows(prev, next) {
+  for (const id of new Set([prev, next])) {
+    if (!id) continue;
+    const row = document.querySelector(`.lo-row[data-id="${CSS.escape(id)}"]`);
+    const f = approvedFigs.find(x => x.id === id);
+    if (row && f) row.outerHTML = _loRowHtml(f);
+  }
+  applyAccFind(document.getElementById('list'));
+  const target = next || prev;
+  const row = target && document.querySelector(`.lo-row[data-id="${CSS.escape(target)}"]`);
+  if (row && next) row.scrollIntoView({ block: 'start' });
+}
+function loNext(id) {
+  const show = document.getElementById('filterStatus').value || 'todo';
+  const i = _loOrder.indexOf(id);
+  let next = null;
+  for (let j = i + 1; j < _loOrder.length; j++) {
+    if (show !== 'todo' || !loIsDone(loState(_loOrder[j]))) { next = _loOrder[j]; break; }
+  }
+  loOpen = next;
+  if (next) accExpanded[next] = true;
+  const pos = next ? _loOrder.indexOf(next) : -1;
+  if (pos >= loLimit) {   // past "Show more": draw further, then jump there
+    loLimit = pos + LO_PAGE;
+    renderList();
+    const row = document.querySelector(`.lo-row[data-id="${CSS.escape(next)}"]`);
+    if (row) row.scrollIntoView({ block: 'start' });
+    return;
+  }
+  _loSwapRows(id, next);
+}
+function loAllFields(id) {
+  const f = approvedFigs.find(x => x.id === id);
+  if (!f) return;
+  _loReturn = true;
+  openFigInExisting(f);   // setMode() keeps this tab's filters and scroll for the way back
+}
+function _loViewState() {
+  return {
+    line: document.getElementById('filterLine').value,
+    sub: document.getElementById('filterSubline').value,
+    status: document.getElementById('filterStatus').value,
+    q: document.getElementById('searchBox').value,
+    y: window.scrollY,
+  };
+}
+function _loRestoreView() {
+  const s = _loSaved; _loSaved = null;
+  const fl = document.getElementById('filterLine'), fsub = document.getElementById('filterSubline');
+  if (s) {
+    fl.value = [...fl.options].some(o => o.value === s.line) ? s.line : '';
+    populateSublineFilter();
+    if (s.sub && [...fsub.options].some(o => o.value === s.sub)) fsub.value = s.sub;
+  }
+  const fs = document.getElementById('filterStatus');
+  fs.value = s && [...fs.options].some(o => o.value === s.status) ? s.status : 'todo';
+  document.getElementById('searchBox').value = s ? s.q : '';
+  renderList();
+  if (s) window.scrollTo(0, s.y);
+}
+
+// ── v1.46.0: uncommitted work survives a reload ──────────────────────────
+// Phones drop background tabs, and closing one used to lose everything not
+// yet committed. Loadout changes and field edits on catalog figures are now
+// kept on this device after every change and put back on the next open
+// (anything GitHub already has is skipped). Photos, approvals, deletions and
+// new figures are not kept — the page asks before closing while it has any.
+const DRAFT_KEY = 'motu-editor-draft';
+let _draftReady = false;   // false until the first load has restored (so it can't overwrite the draft)
+function _saveDraft() {
+  if (!_draftReady) return;
+  const accs = {}, ed = {};
+  let n = 0;
+  for (const f of approvedFigs) {
+    if (deletedFigs.has(f.id)) continue;
+    if (hasLoadoutChange(f.id)) { accs[f.id] = [...(figAccessories[f.id] || [])]; n++; }
+    if (edits[f.id] && Object.keys(edits[f.id]).length) { ed[f.id] = edits[f.id]; n++; }
+  }
+  try {
+    if (!n) localStorage.removeItem(DRAFT_KEY);
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), accs, edits: ed }));
+  } catch {}
+  if (!n) _hideDraftNote();
+}
+function _restoreDraft() {
+  _draftReady = true;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch {}
+  if (!d || typeof d !== 'object') return;
+  const byId = new Map(approvedFigs.map(f => [f.id, f]));
+  const got = new Set();
+  for (const [id, arr] of Object.entries(d.accs || {})) {
+    if (!byId.has(id) || !Array.isArray(arr)) continue;
+    const next = arr.filter(a => typeof a === 'string');
+    const saved = loadouts[id] || [];
+    if (next.length === saved.length && next.every(a => saved.includes(a))) continue;   // GitHub has it
+    figAccessories[id] = next;
+    got.add(id);
+  }
+  for (const [id, fields] of Object.entries(d.edits || {})) {
+    const f = byId.get(id);
+    if (!f || !fields || typeof fields !== 'object') continue;
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === '__proto__' || k === 'constructor') continue;
+      if (String(v ?? '') === String(f[k] ?? '')) continue;   // GitHub has it
+      if (edits[id] && Object.prototype.hasOwnProperty.call(edits[id], k) && String(edits[id][k] ?? '') === String(v ?? '')) continue;
+      (edits[id] || (edits[id] = {}))[k] = v;
+      got.add(id);
+    }
+  }
+  if (got.size) _showDraftNote(got.size, d.at);
+}
+function _showDraftNote(n, at) {
+  const el = document.getElementById('draftNote');
+  if (!el) return;
+  const when = at ? new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  document.getElementById('draftNoteTxt').textContent =
+    `↺ Kept changes to ${n} figure${n === 1 ? '' : 's'} that weren't committed${when ? ` (last change ${when})` : ''}. Commit when you're ready.`;
+  el.hidden = false;
+}
+function _hideDraftNote() { const el = document.getElementById('draftNote'); if (el) el.hidden = true; }
+// The kept figures count as done, so they aren't in "To do" — list them.
+function showDraftChanges() {
+  const lo = approvedFigs.some(f => !deletedFigs.has(f.id) && hasLoadoutChange(f.id));
+  if (lo) {
+    if (mode !== 'loadouts') setMode('loadouts');
+    document.getElementById('filterStatus').value = 'changed';
+  } else {
+    if (mode !== 'existing') setMode('existing');
+    document.getElementById('filterStatus').value = 'edited';
+  }
+  renderList();
+  document.getElementById('list').scrollIntoView({ block: 'start' });
+}
+function discardDraft() {
+  if (!confirm('Discard every uncommitted loadout and field edit on catalog figures?')) return;
+  for (const f of approvedFigs) {
+    delete edits[f.id];
+    if (loadouts[f.id]) figAccessories[f.id] = [...loadouts[f.id]]; else delete figAccessories[f.id];
+  }
+  loTouched.clear();
+  _hideDraftNote();
+  refreshUI();
+}
+window.addEventListener('beforeunload', e => {
+  const unsaved = Object.keys(decisions).length || deletedFigs.size || manualFigs.length
+    || Object.keys(pendingImages).length || approvedFigs.some(f => hasEdits(f.id));
+  if (unsaved) { e.preventDefault(); e.returnValue = ''; }
+});
+
 function renderList() {
+  if (mode === 'loadouts') { renderLoadoutList(); return; }   // v1.46.0
+  document.getElementById('loProgress').hidden = true;
+  // v1.46.0: "All fields ›" from Loadouts gets a way back at the top.
+  const back = mode === 'existing' && _loReturn
+    ? `<button type="button" class="secondary lo-back" onclick="setMode('loadouts')">‹ Back to 🎒 Loadouts</button>` : '';
   const list = document.getElementById('list');
   const search = document.getElementById('searchBox').value.toLowerCase().trim();
   const lineFilter = document.getElementById('filterLine').value;
@@ -2404,7 +2935,7 @@ function renderList() {
     const msg = mode === 'pending'
       ? 'No pending figures match your filters. Try clearing them, or run the scraper.'
       : 'No existing figures match your filters. Try clearing them.';
-    list.innerHTML = `<div class="empty"><h2>No matches</h2><div>${msg}</div></div>`;
+    list.innerHTML = back + `<div class="empty"><h2>No matches</h2><div>${msg}</div></div>`;
     return;
   }
 
@@ -2466,7 +2997,7 @@ function renderList() {
   if (visible.length > HARDCAP) {
     html += `<div class="empty" style="padding:30px"><div>Showing first ${HARDCAP} of ${visible.length} matches. Use filters above to narrow.</div></div>`;
   }
-  list.innerHTML = html;
+  list.innerHTML = back + html;
   applyAccFind(list);   // v1.42.0: re-apply open Find boxes
 }
 
@@ -2717,6 +3248,7 @@ function handleAddCustom(inputEl, figId) {
   // Auto-check on the current figure
   if (!figAccessories[figId]) figAccessories[figId] = [];
   if (!figAccessories[figId].includes(added)) figAccessories[figId].push(added);
+  if (mode === 'loadouts') loTouched.add(figId);   // v1.46.0
   inputEl.value = '';
   // v1.17: the Add-Figure modal panel isn't part of the main list, so refresh
   // it directly; renderList() still updates the cards behind the modal.
@@ -2724,6 +3256,7 @@ function handleAddCustom(inputEl, figId) {
   // Re-render the list so every visible card sees the new chip.
   // Don't use refreshChromeOnly — chip lists need to rebuild.
   renderList();
+  refreshChromeOnly();   // v1.46.0: the ticked new name is a change — show the Commit bar for it
 }
 
 function confirmRemoveCustom(name) {
@@ -2955,6 +3488,9 @@ function toggleAcc(id, acc, el) {
     const changed = hasLoadoutChange(id) ? ' · changed' : '';
     summary.textContent = `Accessories / Loadout (${figAccessories[id].length} selected${changed})`;
   }
+  // v1.46.0: a figure with accessories isn't "came with nothing" any more.
+  if (figAccessories[id].length && loMarks[id] === 'none') { delete loMarks[id]; _saveLoMarks(); }
+  if (mode === 'loadouts') { loTouched.add(id); _loRefreshRow(id); }
   // v1.6: also update the EDITED badge, stats, and download bar
   refreshChromeOnly();
 }
@@ -2983,10 +3519,13 @@ function refreshChromeOnly() {
     // v1.26: keep the same id="dl*" attributes the full refreshUI() render uses,
     // so these elements never disappear after a light edit-refresh (a missing id
     // here is what previously made refreshUI() throw and break Approve).
-    dlSummary.innerHTML = mode === 'existing' && editedExistingCount > 0
+    dlSummary.innerHTML = mode === 'loadouts' ? _loDlSummary(approvedN, rejectedN, imgNote)   // v1.46.0
+      : mode === 'existing' && editedExistingCount > 0
       ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected${imgNote}`
       : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided${imgNote}`;
   }
+  _syncDlh();     // v1.46.0 (after the summary, which sets the bar's height)
+  _saveDraft();   // v1.46.0
 
   // Refresh per-card EDITED badge + reset button on visible cards
   document.querySelectorAll('.fig-card[data-id]').forEach(card => {
@@ -3152,13 +3691,23 @@ const tokStore = {
 const RAW_IMG = `https://raw.githubusercontent.com/${GH_REPO}/${GH_BRANCH}/images`;
 
 // Shared payload builder used by both download and commit flows.
-function buildPayloads() {
+// v1.46.0: `server` holds GitHub's current copies ({ figs, lds, pending,
+// rejected }; any can be missing), read at commit time. The files are then
+// built ON TOP of them: this tab's own changes (field edits, loadout changes,
+// decisions, deletions, new figures) are applied to the latest copy, instead
+// of writing out the copy this tab happened to load. So a commit no longer
+// undoes what another device, another tab or the AF411 sync committed since
+// the page was opened. Without `server` (Download outputs, the counts) it
+// builds from the loaded copy, as before.
+function buildPayloads(server) {
+  server = server || {};
   const approvedNew     = pendingFigs.filter(f => decisions[f.id] === 'approved').map(f => buildFinal(f));
   const rejectedNew     = pendingFigs.filter(f => decisions[f.id] === 'rejected').map(f => f.id);
   const editedExisting  = approvedFigs.filter(f => hasEdits(f.id) && !deletedFigs.has(f.id));
 
-  // Build merged: start from approvedFigs minus deleted, apply edits, merge in approved pending and manual adds
-  const merged = approvedFigs
+  // Build merged: start from the catalog minus deleted, apply edits, merge in approved pending and manual adds
+  const baseFigs = Array.isArray(server.figs) ? server.figs : approvedFigs;
+  const merged = baseFigs
     .filter(f => !deletedFigs.has(f.id))
     .map(f => hasEdits(f.id) ? applyEditsToFig(f) : f);
 
@@ -3178,7 +3727,10 @@ function buildPayloads() {
     return la !== lb ? la - lb : (a.name || '').localeCompare(b.name || '');
   });
 
-  const newLoadouts = { ...loadouts };
+  const baseLd = server.lds && typeof server.lds === 'object' && !Array.isArray(server.lds) ? server.lds : null;
+  const baseMap = baseLd ? (baseLd.loadouts && typeof baseLd.loadouts === 'object' ? baseLd.loadouts : baseLd) : loadouts;
+  const newLoadouts = { ...baseMap };
+  delete newLoadouts._meta;
   for (const id of deletedFigs) delete newLoadouts[id];
   for (const f of approvedNew) {
     const accs = figAccessories[f.id];
@@ -3191,21 +3743,44 @@ function buildPayloads() {
       else delete newLoadouts[f.id];
     }
   }
+  // v1.46.0: accessory names = GitHub's plus this tab's, less any removed here.
+  let accNames = [...customAccessories];
+  if (baseLd && Array.isArray(baseLd.customAccessories)) {
+    const have = new Set(accNames.map(a => a.toLowerCase()));
+    for (const a of baseLd.customAccessories) {
+      if (typeof a !== 'string') continue;
+      const k = a.toLowerCase();
+      if (have.has(k) || _removedCustoms.has(k) || ACCESSORIES.some(b => b.toLowerCase() === k)) continue;
+      have.add(k); accNames.push(a);
+    }
+    accNames.sort((a, b) => a.localeCompare(b));
+  }
+  // v1.46.0: subline config = this tab's if it was changed here, else GitHub's.
+  const ownSublines = !baseLd || !baseLd.loadouts || _sublinesChanged();
+  const cs = ownSublines ? customSublines : (baseLd.customSublines || {});
+  const so = ownSublines ? sublineOrder : (baseLd.sublineOrder || {});
 
-  const allRejected     = Array.from(new Set([...rejectedSet, ...rejectedNew, ...deletedFigs])).sort();
-  const undecidedPending = pendingFigs.filter(f => !decisions[f.id]);
+  const tabPending = new Map(pendingFigs.map(f => [f.id, f]));
+  const basePending = Array.isArray(server.pending) ? server.pending.map(f => tabPending.get(f.id) || f) : pendingFigs;
+  const baseRejected = Array.isArray(server.rejected) ? server.rejected
+    : server.rejected && Array.isArray(server.rejected.rejected) ? server.rejected.rejected : [...rejectedSet];
+  const allRejected     = Array.from(new Set([...baseRejected, ...rejectedNew, ...deletedFigs])).sort();
+  const undecidedPending = basePending.filter(f => !decisions[f.id]);
   const pendingChanged  = approvedNew.length > 0 || rejectedNew.length > 0;
   const rejectedChanged = rejectedNew.length > 0 || deletedFigs.size > 0 || allRejected.length !== rejectedSet.size;
 
+  const ldOut = {
+    version: 2,
+    loadouts: newLoadouts,
+    customAccessories: accNames,
+    customSublines: Object.keys(cs).length ? cs : undefined,
+    sublineOrder: Object.keys(so).length ? so : undefined,
+  };
+  // Keep any other top-level keys GitHub's copy has (forward-compatible).
+  if (baseLd && baseLd.loadouts) for (const k of Object.keys(baseLd)) if (!(k in ldOut)) ldOut[k] = baseLd[k];
   const files = {
     'figures.json': merged,
-    'loadouts.json': {
-      version: 2,
-      loadouts: newLoadouts,
-      customAccessories: [...customAccessories],
-      customSublines: Object.keys(customSublines).length ? customSublines : undefined,
-      sublineOrder: Object.keys(sublineOrder).length ? sublineOrder : undefined,
-    },
+    'loadouts.json': ldOut,
   };
   if (rejectedChanged)  files['figures-rejected.json'] = allRejected;
   if (pendingChanged)   files['figures-pending.json']  = undecidedPending;
@@ -3233,7 +3808,7 @@ function _stagedImageCount(merged) {
 function commitToGitHub() {
   const { approvedNew, rejectedNew, editedExisting, merged } = buildPayloads();
   if (approvedNew.length === 0 && rejectedNew.length === 0 && editedExisting.length === 0
-      && Object.keys(customSublines).length === 0 && Object.keys(sublineOrder).length === 0
+      && !_sublinesChanged()   // v1.46.0: was "has any subline config", which is always true
       && deletedFigs.size === 0 && manualFigs.length === 0 && _stagedImageCount(merged) === 0) {
     alert('No decisions or edits to commit.'); return;
   }
@@ -3359,7 +3934,7 @@ function trackDataLive(commitSha) {
 }
 
 async function _doCommit(token) {
-  const { files, approvedNew, rejectedNew, editedExisting, merged } = buildPayloads();
+  const pre = buildPayloads();   // this tab's view: what changed (message, which files to read)
   const btn = document.getElementById('commitBtn');
   const origLabel = btn?.textContent;
   if (btn) { btn.textContent = '⏳ Committing…'; btn.disabled = true; }
@@ -3372,12 +3947,21 @@ async function _doCommit(token) {
   };
   const api = `https://api.github.com/repos/${GH_REPO}`;
 
+  // v1.46.0: the message says what really changes ("N edited" used to count
+  // loadout-only figures, and "subline config" was in every commit).
+  const fieldEdited = approvedFigs.filter(f => !deletedFigs.has(f.id) && edits[f.id] && Object.keys(edits[f.id]).length).length;
+  const loChanged = approvedFigs.filter(f => !deletedFigs.has(f.id) && hasLoadoutChange(f.id)).length;
+  // v1.46.0: figures.json is only written when a figure itself changes. A
+  // loadout-, photo- or subline-only commit used to rewrite it from this
+  // tab's copy as well.
+  const figChange = pre.approvedNew.length > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || fieldEdited > 0;
   const parts = [];
-  if (approvedNew.length)    parts.push(`+${approvedNew.length} figures`);
-  if (rejectedNew.length)    parts.push(`-${rejectedNew.length} rejected`);
-  if (editedExisting.length) parts.push(`${editedExisting.length} edited`);
-  if (Object.keys(customSublines).length || Object.keys(sublineOrder).length) parts.push('subline config');
-  { const n = _stagedImageCount(merged); if (n) parts.push(`${n} image${n === 1 ? '' : 's'}`); }   // v1.37.0
+  if (pre.approvedNew.length) parts.push(`+${pre.approvedNew.length} figures`);
+  if (pre.rejectedNew.length) parts.push(`-${pre.rejectedNew.length} rejected`);
+  if (fieldEdited)            parts.push(`${fieldEdited} edited`);
+  if (loChanged)              parts.push(`${loChanged} loadout${loChanged === 1 ? '' : 's'}`);
+  if (_sublinesChanged())     parts.push('subline config');
+  { const n = _stagedImageCount(pre.merged); if (n) parts.push(`${n} image${n === 1 ? '' : 's'}`); }   // v1.37.0
   const message = `Editor: ${parts.join(', ') || 'loadout update'}`;
 
   try {
@@ -3406,65 +3990,107 @@ async function _doCommit(token) {
     if (!commitRes.ok) throw new Error(`Commit read failed: ${commitRes.status}`);
     const baseTreeSha = (await commitRes.json()).tree.sha;
 
-    // v1.25: overwrite guard. Before writing figures.json, read the copy at the
-    // exact HEAD we're committing onto and make sure this commit isn't about to
-    // drop figures we didn't explicitly delete. Catches both ways the catalog
-    // gets clobbered: (a) figures.json was never loaded, so `merged` is just the
-    // new figures; (b) another device/workflow committed since we loaded, so our
-    // base is stale. Legitimate deletions (deletedFigs) are allowed to shrink it.
+    // v1.46.0: read GitHub's current copy of every data file this commit
+    // writes, at the exact HEAD it commits onto, and build the files on top
+    // of it (see buildPayloads). Reads go through the git trees + blobs API,
+    // which works past 1 MB (v1.39.0, review #66). If a copy can't be read
+    // the commit is BLOCKED rather than written blind.
+    const head = {};
+    try {
+      const treeRes = await fetch(`${api}/git/trees/${baseTreeSha}`, { headers });
+      if (!treeRes.ok) throw new Error('tree read ' + treeRes.status);
+      const treeList = (await treeRes.json()).tree || [];
+      const readHead = async (path) => {
+        const entry = treeList.find(t => t.path === path && t.type === 'blob');
+        if (!entry) return { json: undefined };   // not on GitHub yet
+        const r = await fetch(`${api}/git/blobs/${entry.sha}`, { headers });
+        if (!r.ok) throw new Error(`${path}: blob read ${r.status}`);
+        const blob = await r.json();
+        if (!blob || blob.encoding !== 'base64' || typeof blob.content !== 'string') throw new Error(`${path}: unexpected blob format`);
+        const bin = atob(blob.content.replace(/\s/g, ''));
+        return { json: JSON.parse(new TextDecoder('utf-8').decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)))) };
+      };
+      head['loadouts.json'] = await readHead('loadouts.json');
+      if (figChange) {
+        head['figures.json'] = await readHead('figures.json');
+        const cur = head['figures.json'].json;
+        if (cur !== undefined && !Array.isArray(cur)) throw new Error('server figures.json is not a list');
+      }
+      if (pre.pendingChanged)  head['figures-pending.json']  = await readHead('figures-pending.json');
+      if (pre.rejectedChanged) head['figures-rejected.json'] = await readHead('figures-rejected.json');
+    } catch (e) {
+      _commitLog('err', `✗ Couldn't read the current files on GitHub (${e.message}). Aborted — nothing written.`);
+      if (btn) { btn.textContent = origLabel; btn.disabled = false; }
+      alert(`Commit blocked: couldn't read the current files from GitHub (${e.message}).\n\nNothing was written and your changes are still here. Check your connection and try again.`);
+      return;
+    }
+    const server = {
+      figs: head['figures.json']?.json,
+      lds: head['loadouts.json']?.json,
+      pending: head['figures-pending.json']?.json,
+      rejected: head['figures-rejected.json']?.json,
+    };
+
+    // What this commit sends, so changes made while it runs stay as changes.
+    const sent = {
+      figChange,
+      accs: Object.fromEntries(Object.entries(figAccessories).map(([k, v]) => [k, JSON.stringify(v)])),
+      edits: Object.fromEntries(Object.entries(edits).map(([k, v]) => [k, JSON.stringify(v)])),
+      decisions: { ...decisions },
+      deleted: new Set(deletedFigs),
+      manual: new Set(manualFigs.map(f => f.id)),
+    };
+    const built = buildPayloads(server);
+    const { merged } = built;
+    const files = { ...built.files };
+    if (!figChange) delete files['figures.json'];
+    // Skip any file GitHub already has exactly (no empty rewrites).
+    for (const name of Object.keys(files)) {
+      const h = head[name];
+      if (h && h.json !== undefined && JSON.stringify(h.json) === JSON.stringify(files[name])) {
+        delete files[name];
+        _commitLog('dim', `  ${name} — already up to date on GitHub`);
+      }
+    }
+
+    // v1.25: overwrite guard. Make sure this commit isn't about to drop
+    // figures we didn't explicitly delete (e.g. figures.json never loaded).
+    // Legitimate deletions (deletedFigs) are allowed to shrink it.
     if (Array.isArray(files['figures.json'])) {
-      // v1.39.0 (review #66): read through the git trees + blobs API. The
-      // contents API returns no inline content for files over 1 MB, so once
-      // figures.json grew past that the guard silently switched itself off.
-      // A guard that can't run now BLOCKS the commit instead of skipping.
-      let curArr = null, guardErr = null;
-      try {
-        const treeRes = await fetch(`${api}/git/trees/${baseTreeSha}`, { headers });
-        if (!treeRes.ok) throw new Error('tree read ' + treeRes.status);
-        const entry = ((await treeRes.json()).tree || []).find(t => t.path === 'figures.json' && t.type === 'blob');
-        if (entry) {
-          const blobRes0 = await fetch(`${api}/git/blobs/${entry.sha}`, { headers });
-          if (!blobRes0.ok) throw new Error('blob read ' + blobRes0.status);
-          const blob = await blobRes0.json();
-          if (!blob || blob.encoding !== 'base64' || typeof blob.content !== 'string') throw new Error('unexpected blob format');
-          const bin = atob(blob.content.replace(/\s/g, ''));
-          const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
-          curArr = JSON.parse(new TextDecoder('utf-8').decode(bytes));
-          if (!Array.isArray(curArr)) throw new Error('server figures.json is not a list');
-        } else curArr = [];   // no figures.json on the server yet
-      } catch (e) { guardErr = e; }
-      if (guardErr) {
-        _commitLog('err', `✗ Overwrite guard couldn't check the server copy (${guardErr.message}). Aborted — nothing written.`);
+      const curArr = Array.isArray(server.figs) ? server.figs : [];
+      const curCount = curArr.length;
+      const writing  = files['figures.json'].length;
+      const allowedDrop = deletedFigs.size;
+      if (curCount - allowedDrop > writing) {
+        _commitLog('err', `✗ Overwrite guard: server has ${curCount} figures; this commit would write ${writing} (you deleted ${allowedDrop}). Aborted.`);
         if (btn) { btn.textContent = origLabel; btn.disabled = false; }
-        alert(`Commit blocked: the safety check couldn't read the current figures.json from GitHub (${guardErr.message}).\n\nNothing was written. Check your connection and try again.`);
+        alert(
+          `Commit blocked to protect your catalog.\n\n` +
+          `The server's figures.json has ${curCount} figures, but this commit would write only ${writing} ` +
+          `(you deleted ${allowedDrop}).\n\n` +
+          `Click "↻ Load from server" to refresh, redo your review, then commit again.`
+        );
         return;
       }
-      {
-        {
-          if (Array.isArray(curArr)) {
-            const curCount = curArr.length;
-            const writing  = files['figures.json'].length;
-            const allowedDrop = deletedFigs.size;
-            if (curCount - allowedDrop > writing) {
-              _commitLog('err', `✗ Overwrite guard: server has ${curCount} figures; this commit would write ${writing} (you deleted ${allowedDrop}). Aborted.`);
-              if (btn) { btn.textContent = origLabel; btn.disabled = false; }
-              alert(
-                `Commit blocked to protect your catalog.\n\n` +
-                `The server's figures.json has ${curCount} figures, but this commit would write only ${writing} ` +
-                `(you deleted ${allowedDrop}). Your existing catalog isn't fully loaded — usually because ` +
-                `figures.json wasn't loaded, or another device committed since you opened the editor.\n\n` +
-                `Click "↻ Load from server" to refresh, redo your review, then commit again.`
-              );
-              return;
-            }
-          }
-        }
-      }
+    }
+
+    // v1.11: staged images for figures that will be in figures.json. Each is
+    // committed alongside the JSON in this same atomic commit, so figures.json
+    // never references a missing image. v1.11.1: uses the final merged list,
+    // so manually-added figures are covered too.
+    const finalFigIds = new Set(merged.map(f => f.id));
+    const imagesToUpload = Object.entries(pendingImages).filter(([id]) => finalFigIds.has(id));
+    const fileList = Object.entries(files);
+    if (!fileList.length && !imagesToUpload.length) {
+      _commitLog('ok', '✓ Nothing to commit — GitHub already has all of this.');
+      _afterCommit(built, sent);
+      if (btn) { btn.textContent = origLabel; btn.disabled = false; }
+      setTimeout(() => _clearCommitLog(), 8000);
+      return;
     }
 
     // Create blobs — hard abort on any failure
     const treeItems = [];
-    const fileList = Object.entries(files);
     for (const [filename, data] of fileList) {
       _commitLog('dim', `  Uploading ${filename}…`);
       const content = JSON.stringify(data, null, 2);
@@ -3487,14 +4113,6 @@ async function _doCommit(token) {
       _commitLog('ok', `  ✓ ${filename}`);
     }
 
-    // v1.11: upload staged images for new figures as binary blobs. Each pending
-    // image is committed alongside the JSON in this same atomic commit, so
-    // figures.json never references a missing image. v1.11.1: previous version
-    // only included images whose fig id was in approvedNew (synced+approved),
-    // which silently skipped manualFigs entirely. Now we use the final merged
-    // figures list — covers both AF411-approved AND manually-added figures.
-    const finalFigIds = new Set(merged.map(f => f.id));
-    const imagesToUpload = Object.entries(pendingImages).filter(([id]) => finalFigIds.has(id));
     const uploadedImageIds = [];
     for (const [id, img] of imagesToUpload) {
       _commitLog('dim', `  Uploading image ${img.filename}…`);
@@ -3549,6 +4167,7 @@ async function _doCommit(token) {
     // so future commits don't re-send them (and so they stop sitting in
     // memory).
     for (const id of uploadedImageIds) delete pendingImages[id];
+    _afterCommit(built, sent);   // v1.46.0
 
     _commitLog('ok', `✓ Committed ${treeItems.length} file(s) — ${newCommitSha.slice(0,7)}`);
     _commitLog('ok', '  Data committed — tracking CDN propagation (see the pill, lower-left)');
@@ -3568,6 +4187,49 @@ async function _doCommit(token) {
       document.getElementById('ghTokenModal').style.display = 'flex';
     }
   }
+}
+
+// v1.46.0: after a commit this tab matches GitHub, so what was written
+// becomes the new starting point and the next commit carries only changes
+// made after it. Before, every later commit re-sent all of the session's
+// changes, and could put back an older value someone had changed in
+// between. Anything changed while the commit was running stays a change.
+function _afterCommit(built, sent) {
+  const ld = built.files['loadouts.json'];
+  if (ld && ld.loadouts) {
+    loadouts = { ...ld.loadouts };
+    if (Array.isArray(ld.customAccessories)) { customAccessories = [...ld.customAccessories]; saveCustomAccessories(); }
+    _removedCustoms.clear();
+    const ldSublines = JSON.stringify([ld.customSublines || {}, ld.sublineOrder || {}]);
+    if (!_sublinesChanged() || _sublineKey() === ldSublines) {
+      customSublines = ld.customSublines || {};
+      sublineOrder = ld.sublineOrder || {};
+      _mergeCustomSublines(SUBLINES, customSublines);
+    }
+    _sublineSnap = ldSublines;
+  }
+
+  if (sent.figChange && Array.isArray(built.merged) && built.merged.length) approvedFigs = built.merged;
+  const finalIds = new Set(approvedFigs.map(f => f.id));
+  for (const id of Object.keys(edits)) {
+    if (sent.figChange && finalIds.has(id) && JSON.stringify(edits[id]) === sent.edits[id]) delete edits[id];
+  }
+  for (const id of Object.keys(sent.decisions)) delete decisions[id];
+  pendingFigs = pendingFigs.filter(f => !(f.id in sent.decisions));
+  if (built.files['figures-rejected.json']) rejectedSet = new Set(built.allRejected);
+  if (sent.figChange) {
+    for (const id of sent.deleted) deletedFigs.delete(id);
+    manualFigs = manualFigs.filter(f => !sent.manual.has(f.id));
+  }
+  for (const id of new Set([...Object.keys(figAccessories), ...Object.keys(loadouts)])) {
+    if (!finalIds.has(id)) continue;   // pending figures keep their picks
+    if (JSON.stringify(figAccessories[id] ?? null) !== (sent.accs[id] ?? 'null')) continue;   // changed meanwhile
+    if (loadouts[id]) figAccessories[id] = [...loadouts[id]]; else delete figAccessories[id];
+  }
+  loTouched.clear();
+  const y = window.scrollY;
+  refreshUI();   // also re-saves the draft (now without what was committed)
+  window.scrollTo(0, y);
 }
 
 // ── Audit harness ──────────────────────────────────────────────────
