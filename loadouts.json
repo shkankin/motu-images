@@ -413,9 +413,135 @@
     ],
     "manual-man-e-faces-mxe34v56": [
       "Gun/Blaster"
+    ],
+    "manual-battle-armor-he-man-mqqb8wnj": [
+      "Battle Axe",
+      "Sword of Power"
+    ],
+    "battle-armor-he-man-man-e-faces-11331": [
+      "Sword of Power",
+      "Battle Axe",
+      "Gun/Blaster"
+    ],
+    "manual-battle-armor-skeletor-mqqbafay": [
+      "Havoc Staff",
+      "Sword of Power"
+    ],
+    "battle-cat-2429": [
+      "Helmet",
+      "Saddle"
+    ],
+    "battle-ram-2431": [
+      "3 Missles"
+    ],
+    "manual-beast-man-mqpsgm3u": [
+      "Arm Armor",
+      "Armor",
+      "Whip"
+    ],
+    "bionatops-8431": [
+      "Horn-mounted Laser Weapon",
+      "Minicomic",
+      "2 Horns"
+    ],
+    "blaster-hawk-3791": [
+      "8 Disks"
+    ],
+    "manual-buzz-off-mqqbb4un": [
+      "Wings",
+      "Axe",
+      "Helmet",
+      "Minicomic"
+    ],
+    "manual-camo-kahn-mp0e6owj": [
+      "Axe"
+    ],
+    "castle-grayskull-2432": [
+      "Flag",
+      "Accessory Card",
+      "Laser Cannon",
+      "Ladder",
+      "Combat Training Device",
+      "2 Halberds",
+      "Spear",
+      "Gun/Blaster",
+      "Rifle",
+      "Sword",
+      "Club",
+      "Shield",
+      "Weapons Rack"
+    ],
+    "manual-clawful-mqqbbpxt": [
+      "Harness",
+      "Mace",
+      "Minicomic"
+    ],
+    "eternia-3796": [
+      "Minicomic",
+      "Four Spear & Weapon Clip Mounts",
+      "Three Flag Spears & Flags",
+      "Grappling Ladder",
+      "Weapons Rack",
+      "Star Launcher",
+      "Sword Rifle",
+      "Bow",
+      "Moat Ray",
+      "Dart Launcher",
+      "Rocket Launcher",
+      "4 Grappling Hooks",
+      "Crossbow",
+      "Track Trigger"
+    ],
+    "manual-evil-lyn-mqqapftg": [
+      "Minicomic",
+      "Wand"
+    ],
+    "manual-faker-mqqaqsez": [
+      "Armor",
+      "Sword of Power",
+      "Minicomic"
+    ],
+    "faker-hard-head-4244": [
+      "Sword of Power",
+      "Armor",
+      "Minicomic"
+    ],
+    "fright-fighter-3793": [
+      "2 Cannons",
+      "Radar Dish"
+    ],
+    "manual-he-man-mqpyqjak": [
+      "Axe",
+      "Sword of Power",
+      "Shield",
+      "Minicomic"
+    ],
+    "he-man-the-original-3234": [
+      "Axe",
+      "Shield",
+      "Sword of Power",
+      "Minicomic",
+      "Harness"
+    ],
+    "manual-man-at-arms-mqqaroz6": [
+      "Arm Armor",
+      "Minicomic",
+      "Mace",
+      "Leg Armor"
+    ],
+    "manual-mer-man-mqqassls": [
+      "Harness",
+      "Sword",
+      "Minicomic"
     ]
   },
   "customAccessories": [
+    "2 Cannons",
+    "2 Halberds",
+    "2 Horns",
+    "3 Missles",
+    "4 Grappling Hooks",
+    "8 Disks",
     "8 Missiles",
     "Arm Armor",
     "Bat Shield",
@@ -426,40 +552,57 @@
     "Certificate of Authenticity",
     "Claw",
     "Collar",
+    "Combat Training Device",
     "Cosmic Key",
     "Crown",
     "Crystal Ball",
     "Dagger",
+    "Dart Launcher",
     "Effect - Muzzle Blast",
+    "Flag",
+    "Four Spear & Weapon Clip Mounts",
     "Four-pronged Battle Shield",
     "Grabber",
+    "Grappling Ladder",
     "Hat",
     "Havoc Staff",
     "Hood",
+    "Horn-mounted Laser Weapon",
+    "Ladder",
     "Laser",
+    "Laser Cannon",
     "Laser Sword",
     "Launching Fists",
     "Leg Armor",
     "Magic Trick Discs",
+    "Moat Ray",
     "Morningstar",
     "Mouser",
     "Neck accessory",
     "Pair of hands",
     "Pet Snake",
     "Power Pincer",
+    "Radar Dish",
     "Red Clip",
     "Rifle",
     "Ripcord",
+    "Rocket Launcher",
+    "Saddle",
     "Scepter",
     "Spell Book",
     "Spiked Ball & Chain",
+    "Star Launcher",
     "Sword of Power",
+    "Sword Rifle",
     "Tech Axe",
+    "Three Flag Spears & Flags",
     "Thunder Ball Mace",
+    "Track Trigger",
     "Trigger Cord",
     "Two Swords",
     "Vest",
     "Wand",
+    "Weapons Rack",
     "Wings"
   ],
   "sublineOrder": {
