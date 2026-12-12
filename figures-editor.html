@@ -762,7 +762,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.46.0';   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
+const EDITOR_VERSION = 'v1.47.0';   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
+// prev: v1.46.0   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
 // prev: v1.45.2   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
 // prev: v1.45.1   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
 // prev: v1.45.0   // v1.45.0: ?fig=<id> deep link (from loadouts-checklist.html) opens that figure with its accessories expanded.
@@ -1917,9 +1918,10 @@ async function loadFromFetch(opts) {
                || Object.keys(edits || {}).length
                || (manualFigs && manualFigs.length)
                || deletedFigs.size
-               || approvedFigs.some(f => hasLoadoutChange(f.id));   // v1.46.0: loadouts count too
+               || approvedFigs.some(f => hasLoadoutChange(f.id))   // v1.46.0: loadouts count too
+               || _loMarkChanges() > 0;                            // v1.47.0: and None/✓ marks
     if (dirty) {
-      if (!confirm('Reload everything from the server? Unsaved review decisions, edits and loadouts will be discarded.')) return;
+      if (!confirm('Reload everything from the server? Unsaved review decisions, edits, loadouts and None/✓ marks will be discarded.')) return;
       // v1.46.0: actually discard them — the reload used to keep the old
       // edits and decisions in memory despite saying they'd be discarded.
       decisions = {}; edits = {}; figAccessories = {}; manualFigs = []; deletedFigs = new Set();
@@ -2173,6 +2175,13 @@ function ingestLoadouts(data) {
       sublineOrder = data.sublineOrder;
     }
     _sublineSnap = _sublineKey();   // v1.46.0
+    // v1.47.0: ✓/None checklist marks (this tab's uncommitted ones are put
+    // back by _restoreDraft on the first load).
+    loMarksSaved = {};
+    if (data.checklist && typeof data.checklist === 'object' && !Array.isArray(data.checklist)) {
+      for (const [id, v] of Object.entries(data.checklist)) if (LO_MARK_VALUES.has(v)) loMarksSaved[id] = v;
+    }
+    loMarks = { ...loMarksSaved };
     // Re-seed for both pending and approved (in case loadouts loaded last).
     for (const f of [...pendingFigs, ...approvedFigs]) {
       if (loadouts[f.id]) {
@@ -2425,7 +2434,7 @@ function refreshUI() {
   const dl = document.getElementById('downloadBar');
   // v1.45.2: staged photos show the bar too. v1.37.0 let Commit accept a
   // photo-only change, but the bar holding the Commit button stayed hidden.
-  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || stagedImageCount > 0)) ? 'flex' : 'none';
+  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || stagedImageCount > 0 || _loMarkChanges() > 0)) ? 'flex' : 'none';
   // v1.26: null-guard these. refreshChromeOnly() re-renders the download
   // summary on every field edit; if its markup ever lacks one of these ids,
   // an unguarded textContent set here throws and aborts the whole re-render —
@@ -2443,8 +2452,8 @@ function refreshUI() {
     dlSummary.innerHTML = mode === 'loadouts'
       ? _loDlSummary(approved, rejected, imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : '')
       : mode === 'existing' && editedExistingCount > 0
-      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approved}</strong> pending approved · <strong id="dlRejected">${rejected}</strong> pending rejected${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}`
-      : `<strong id="dlApproved">${approved}</strong> approved · <strong id="dlRejected">${rejected}</strong> rejected · <span id="dlPending">${undecided}</span> still undecided${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}`;
+      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approved}</strong> pending approved · <strong id="dlRejected">${rejected}</strong> pending rejected${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}${_mkNote()}`
+      : `<strong id="dlApproved">${approved}</strong> approved · <strong id="dlRejected">${rejected}</strong> rejected · <span id="dlPending">${undecided}</span> still undecided${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}${_mkNote()}`;
   }
 
   _syncDlh();   // v1.46.0 (after the summary, which sets the bar's height)
@@ -2469,7 +2478,10 @@ function _loDlSummary(approvedN, rejectedN, imgNote) {
     if (hasLoadoutChange(f.id)) lo++;
     if (edits[f.id] && Object.keys(edits[f.id]).length) other++;
   }
-  return `<strong>${lo}</strong> loadout${lo === 1 ? '' : 's'} to commit`
+  const mk = _loMarkChanges();
+  const what = [lo ? `<strong>${lo}</strong> loadout${lo === 1 ? '' : 's'}` : '',
+    mk ? `<strong>${mk}</strong> None/✓ mark${mk === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || '<strong>0</strong> loadouts';
+  return `${what} to commit`
     + (other ? ` · <strong>${other}</strong> figure${other === 1 ? '' : 's'} with other edits` : '')
     + (approvedN || rejectedN ? ` · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> rejected` : '')
     + imgNote;
@@ -2504,12 +2516,22 @@ function catalogGaps(f) {
 // accessories right there, Next. The changes queue in this tab like any
 // edit and go up in one Commit. A figure counts as done when it has
 // accessories (saved, or ticked here), or is marked None (came with
-// nothing) or ✓ by hand. ✓/None marks stay on this device under the same
-// key the old page used, so its ticks carry over; loadouts are committed.
-const LO_MARKS_KEY = 'motu-loadout-checklist';
-let loMarks = {};
-try { loMarks = JSON.parse(localStorage.getItem(LO_MARKS_KEY) || '{}') || {}; } catch { loMarks = {}; }
-function _saveLoMarks() { try { localStorage.setItem(LO_MARKS_KEY, JSON.stringify(loMarks)); } catch {} }
+// nothing) or ✓ by hand.
+// v1.47.0: ✓/None marks are saved in loadouts.json ("checklist": {figId:
+// 'none' | 'done' | 'todo'}) like loadouts: they queue as changes and go up
+// with the next Commit, so every device sees them. Until v1.46 they lived only
+// in the browser that set them — the checklist began as a read-only page with
+// no way to write to GitHub. Marks still in that old browser store are brought
+// into the next commit once (see _restoreDraft). The app ignores the key.
+const LO_MARKS_KEY = 'motu-loadout-checklist';   // the old per-browser store: read once, then cleared
+const LO_MARK_VALUES = new Set(['none', 'done', 'todo']);
+let loMarks = {};        // current marks, uncommitted ones included
+let loMarksSaved = {};   // marks as on GitHub
+const loMarkChanged = id => (loMarks[id] ?? null) !== (loMarksSaved[id] ?? null);
+const _loMarkIds = () => new Set([...Object.keys(loMarks), ...Object.keys(loMarksSaved)]);
+function _loMarkChanges() { let n = 0; for (const id of _loMarkIds()) if (loMarkChanged(id)) n++; return n; }
+const loChanged = id => hasLoadoutChange(id) || loMarkChanged(id);
+function _mkNote() { const n = _loMarkChanges(); return n ? ` · <strong>${n}</strong> None/✓ mark${n === 1 ? '' : 's'}` : ''; }
 let loOpen = null;              // the row whose accessories are open
 const loTouched = new Set();    // rows changed here stay in "To do" until Commit
 const LO_PAGE = 300;
@@ -2570,7 +2592,7 @@ function _loPaint(scope) {
     const c = secs.get(k) || { done: 0, total: 0 };
     c.total++;
     if (loIsDone(st)) { done++; c.done++; }
-    if (hasLoadoutChange(f.id)) pend++;
+    if (loChanged(f.id)) pend++;
     secs.set(k, c);
   }
   const total = scope.length;
@@ -2612,7 +2634,7 @@ function renderLoadoutList() {
     const st = loState(f.id);
     if (show === 'todo' && loIsDone(st) && !keep) continue;
     if (show === 'done' && !loIsDone(st) && !keep) continue;
-    if (show === 'changed' && !hasLoadoutChange(f.id) && !keep) continue;
+    if (show === 'changed' && !loChanged(f.id) && !keep) continue;
     b.figs.push(f);
   }
   const sorted = [...buckets.values()].sort((a, b) => a.sec.sortLine - b.sec.sortLine
@@ -2660,7 +2682,7 @@ function _loRowHtml(f) {
   const st = loState(f.id);
   const staged = pendingImages[f.id];
   const src = staged ? staged.dataUrl : (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
-  return `<div class="lo-row${open ? ' open' : ''}${hasLoadoutChange(f.id) ? ' changed' : ''}" data-id="${esc(f.id)}">
+  return `<div class="lo-row${open ? ' open' : ''}${loChanged(f.id) ? ' changed' : ''}" data-id="${esc(f.id)}">
     <div class="lo-head" onclick="loToggle(${idJs})">
       ${src ? `<img class="lo-thumb" loading="lazy" alt="" src="${esc(src)}" onerror="this.style.visibility='hidden'">` : '<span class="lo-thumb"></span>'}
       <div class="lo-info">${_loInfoHtml(f, st)}</div>
@@ -2682,11 +2704,12 @@ function _loInfoHtml(f, st) {
   const yr = e.year ?? f.year, wv = e.wave ?? f.wave;
   const meta = [yr, wv ? 'W' + wv : ''].filter(Boolean).join(' · ');
   const accs = figAccessories[f.id] || [];
-  const tag = hasLoadoutChange(f.id) ? '<span class="lo-tag changed">not committed</span>'
-    : st === 'file' ? '<span class="lo-tag file">✓ saved</span>'
+  const pend = loChanged(f.id);
+  const tag = (st === 'file' && !pend ? '<span class="lo-tag file">✓ saved</span>'
     : st === 'none' ? '<span class="lo-tag">came with nothing</span>'
     : st === 'done' ? '<span class="lo-tag">✓ ticked</span>'
-    : accs.length ? '<span class="lo-tag">re-check</span>' : '';
+    : st === 'todo' && accs.length ? '<span class="lo-tag">re-check</span>' : '')
+    + (pend ? '<span class="lo-tag changed">not committed</span>' : '');
   return `<div class="lo-name">${esc(e.name ?? f.name)}${tag}</div>`
     + (meta ? `<div class="lo-meta">${esc(meta)}</div>` : '')
     + (accs.length ? `<div class="lo-accs">${esc(accs.join(' · '))}</div>` : '');
@@ -2714,9 +2737,9 @@ function loMark(id, act) {
     else if (st === 'file') loMarks[id] = 'todo';   // re-check a figure that has a loadout
     else delete loMarks[id];
   }
-  _saveLoMarks();
   loTouched.add(id);
   _loRefreshRow(id);
+  refreshChromeOnly();   // v1.47.0: a mark is a change to commit — bar + draft
 }
 
 // Repaint one row's text and buttons (not its picture) plus the counts.
@@ -2726,7 +2749,7 @@ function _loRefreshRow(id) {
   const f = approvedFigs.find(x => x.id === id);
   if (row && f) {
     const st = loState(id);
-    row.classList.toggle('changed', hasLoadoutChange(id));
+    row.classList.toggle('changed', loChanged(id));
     const info = row.querySelector('.lo-info'), acts = row.querySelector('.lo-acts');
     if (info) info.innerHTML = _loInfoHtml(f, st);
     if (acts) acts.innerHTML = _loActsHtml(f, st);
@@ -2811,26 +2834,42 @@ const DRAFT_KEY = 'motu-editor-draft';
 let _draftReady = false;   // false until the first load has restored (so it can't overwrite the draft)
 function _saveDraft() {
   if (!_draftReady) return;
-  const accs = {}, ed = {};
+  const accs = {}, ed = {}, mk = {};
   let n = 0;
   for (const f of approvedFigs) {
     if (deletedFigs.has(f.id)) continue;
     if (hasLoadoutChange(f.id)) { accs[f.id] = [...(figAccessories[f.id] || [])]; n++; }
     if (edits[f.id] && Object.keys(edits[f.id]).length) { ed[f.id] = edits[f.id]; n++; }
   }
+  for (const id of _loMarkIds()) if (loMarkChanged(id)) { mk[id] = loMarks[id] || null; n++; }   // v1.47.0
   try {
     if (!n) localStorage.removeItem(DRAFT_KEY);
-    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), accs, edits: ed }));
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), accs, edits: ed, marks: mk }));
   } catch {}
   if (!n) _hideDraftNote();
 }
 function _restoreDraft() {
   _draftReady = true;
-  let d = null;
+  let d = null, legacy = null;
   try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch {}
-  if (!d || typeof d !== 'object') return;
+  // v1.47.0: marks in the old per-browser store (checklist page / v1.46) —
+  // each one GitHub doesn't have becomes a change for the next commit.
+  try { legacy = JSON.parse(localStorage.getItem(LO_MARKS_KEY) || 'null'); } catch {}
+  if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) legacy = null;
+  if ((!d || typeof d !== 'object') && !legacy) return;
+  if (!d || typeof d !== 'object') d = {};
   const byId = new Map(approvedFigs.map(f => [f.id, f]));
   const got = new Set();
+  let legacyN = 0;
+  const draftMarks = d.marks && typeof d.marks === 'object' ? d.marks : {};
+  for (const [id, v] of Object.entries({ ...(legacy || {}), ...draftMarks })) {
+    if (!byId.has(id) || (v !== null && !LO_MARK_VALUES.has(v))) continue;
+    if (v === 'none' && (loadouts[id] || []).length) continue;   // stale: it has accessories now
+    if ((v ?? null) === (loMarksSaved[id] ?? null)) continue;     // GitHub has it
+    if (v === null) delete loMarks[id]; else loMarks[id] = v;
+    got.add(id);
+    if (legacy && !(id in draftMarks) && id in legacy) legacyN++;
+  }
   for (const [id, arr] of Object.entries(d.accs || {})) {
     if (!byId.has(id) || !Array.isArray(arr)) continue;
     const next = arr.filter(a => typeof a === 'string');
@@ -2850,20 +2889,23 @@ function _restoreDraft() {
       got.add(id);
     }
   }
-  if (got.size) _showDraftNote(got.size, d.at);
+  if (legacy) { _saveDraft(); try { localStorage.removeItem(LO_MARKS_KEY); } catch {} }   // moved into the draft
+  if (got.size) _showDraftNote(got.size, d.at, legacyN);
 }
-function _showDraftNote(n, at) {
+function _showDraftNote(n, at, legacyN = 0) {
   const el = document.getElementById('draftNote');
   if (!el) return;
   const when = at ? new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   document.getElementById('draftNoteTxt').textContent =
-    `↺ Kept changes to ${n} figure${n === 1 ? '' : 's'} that weren't committed${when ? ` (last change ${when})` : ''}. Commit when you're ready.`;
+    `↺ Kept changes to ${n} figure${n === 1 ? '' : 's'} that weren't committed${when ? ` (last change ${when})` : ''}`
+    + (legacyN ? `, including ${legacyN} None/✓ mark${legacyN === 1 ? '' : 's'} that used to stay on this device only` : '')
+    + `. Commit when you're ready.`;
   el.hidden = false;
 }
 function _hideDraftNote() { const el = document.getElementById('draftNote'); if (el) el.hidden = true; }
 // The kept figures count as done, so they aren't in "To do" — list them.
 function showDraftChanges() {
-  const lo = approvedFigs.some(f => !deletedFigs.has(f.id) && hasLoadoutChange(f.id));
+  const lo = approvedFigs.some(f => !deletedFigs.has(f.id) && loChanged(f.id));
   if (lo) {
     if (mode !== 'loadouts') setMode('loadouts');
     document.getElementById('filterStatus').value = 'changed';
@@ -2875,18 +2917,19 @@ function showDraftChanges() {
   document.getElementById('list').scrollIntoView({ block: 'start' });
 }
 function discardDraft() {
-  if (!confirm('Discard every uncommitted loadout and field edit on catalog figures?')) return;
+  if (!confirm('Discard every uncommitted loadout, None/✓ mark and field edit on catalog figures?')) return;
   for (const f of approvedFigs) {
     delete edits[f.id];
     if (loadouts[f.id]) figAccessories[f.id] = [...loadouts[f.id]]; else delete figAccessories[f.id];
   }
+  loMarks = { ...loMarksSaved };   // v1.47.0
   loTouched.clear();
   _hideDraftNote();
   refreshUI();
 }
 window.addEventListener('beforeunload', e => {
   const unsaved = Object.keys(decisions).length || deletedFigs.size || manualFigs.length
-    || Object.keys(pendingImages).length || approvedFigs.some(f => hasEdits(f.id));
+    || Object.keys(pendingImages).length || approvedFigs.some(f => hasEdits(f.id)) || _loMarkChanges() > 0;
   if (unsaved) { e.preventDefault(); e.returnValue = ''; }
 });
 
@@ -3489,7 +3532,7 @@ function toggleAcc(id, acc, el) {
     summary.textContent = `Accessories / Loadout (${figAccessories[id].length} selected${changed})`;
   }
   // v1.46.0: a figure with accessories isn't "came with nothing" any more.
-  if (figAccessories[id].length && loMarks[id] === 'none') { delete loMarks[id]; _saveLoMarks(); }
+  if (figAccessories[id].length && loMarks[id] === 'none') delete loMarks[id];
   if (mode === 'loadouts') { loTouched.add(id); _loRefreshRow(id); }
   // v1.6: also update the EDITED badge, stats, and download bar
   refreshChromeOnly();
@@ -3513,7 +3556,7 @@ function refreshChromeOnly() {
   // v1.45.2: staged photos count here too (this runs on every field edit).
   const imgN = Object.keys(pendingImages).length ? _stagedImageCount(buildPayloads().merged) : 0;
   const imgNote = imgN ? ` · <span id="dlImages" style="color:var(--acc)"><strong>${imgN}</strong> image(s) staged</span>` : '';
-  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || imgN > 0)) ? 'flex' : 'none';
+  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || imgN > 0 || _loMarkChanges() > 0)) ? 'flex' : 'none';
   const dlSummary = document.querySelector('.download-summary');
   if (dlSummary) {
     // v1.26: keep the same id="dl*" attributes the full refreshUI() render uses,
@@ -3521,8 +3564,8 @@ function refreshChromeOnly() {
     // here is what previously made refreshUI() throw and break Approve).
     dlSummary.innerHTML = mode === 'loadouts' ? _loDlSummary(approvedN, rejectedN, imgNote)   // v1.46.0
       : mode === 'existing' && editedExistingCount > 0
-      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected${imgNote}`
-      : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided${imgNote}`;
+      ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected${imgNote}${_mkNote()}`
+      : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided${imgNote}${_mkNote()}`;
   }
   _syncDlh();     // v1.46.0 (after the summary, which sets the bar's height)
   _saveDraft();   // v1.46.0
@@ -3760,6 +3803,16 @@ function buildPayloads(server) {
   const cs = ownSublines ? customSublines : (baseLd.customSublines || {});
   const so = ownSublines ? sublineOrder : (baseLd.sublineOrder || {});
 
+  // v1.47.0: ✓/None checklist marks = GitHub's plus this tab's changes.
+  const baseMarks = baseLd ? (baseLd.checklist && typeof baseLd.checklist === 'object' && !Array.isArray(baseLd.checklist) ? baseLd.checklist : {}) : loMarksSaved;
+  const marksOut = { ...baseMarks };
+  for (const id of _loMarkIds()) {
+    if (!loMarkChanged(id)) continue;
+    if (loMarks[id]) marksOut[id] = loMarks[id]; else delete marksOut[id];
+  }
+  for (const id of deletedFigs) delete marksOut[id];
+  const checklist = Object.fromEntries(Object.keys(marksOut).sort().map(k => [k, marksOut[k]]));
+
   const tabPending = new Map(pendingFigs.map(f => [f.id, f]));
   const basePending = Array.isArray(server.pending) ? server.pending.map(f => tabPending.get(f.id) || f) : pendingFigs;
   const baseRejected = Array.isArray(server.rejected) ? server.rejected
@@ -3775,6 +3828,7 @@ function buildPayloads(server) {
     customAccessories: accNames,
     customSublines: Object.keys(cs).length ? cs : undefined,
     sublineOrder: Object.keys(so).length ? so : undefined,
+    checklist: Object.keys(checklist).length ? checklist : undefined,   // v1.47.0
   };
   // Keep any other top-level keys GitHub's copy has (forward-compatible).
   if (baseLd && baseLd.loadouts) for (const k of Object.keys(baseLd)) if (!(k in ldOut)) ldOut[k] = baseLd[k];
@@ -3809,6 +3863,7 @@ function commitToGitHub() {
   const { approvedNew, rejectedNew, editedExisting, merged } = buildPayloads();
   if (approvedNew.length === 0 && rejectedNew.length === 0 && editedExisting.length === 0
       && !_sublinesChanged()   // v1.46.0: was "has any subline config", which is always true
+      && _loMarkChanges() === 0   // v1.47.0
       && deletedFigs.size === 0 && manualFigs.length === 0 && _stagedImageCount(merged) === 0) {
     alert('No decisions or edits to commit.'); return;
   }
@@ -3950,7 +4005,7 @@ async function _doCommit(token) {
   // v1.46.0: the message says what really changes ("N edited" used to count
   // loadout-only figures, and "subline config" was in every commit).
   const fieldEdited = approvedFigs.filter(f => !deletedFigs.has(f.id) && edits[f.id] && Object.keys(edits[f.id]).length).length;
-  const loChanged = approvedFigs.filter(f => !deletedFigs.has(f.id) && hasLoadoutChange(f.id)).length;
+  const loChangedN = approvedFigs.filter(f => !deletedFigs.has(f.id) && hasLoadoutChange(f.id)).length;
   // v1.46.0: figures.json is only written when a figure itself changes. A
   // loadout-, photo- or subline-only commit used to rewrite it from this
   // tab's copy as well.
@@ -3959,7 +4014,8 @@ async function _doCommit(token) {
   if (pre.approvedNew.length) parts.push(`+${pre.approvedNew.length} figures`);
   if (pre.rejectedNew.length) parts.push(`-${pre.rejectedNew.length} rejected`);
   if (fieldEdited)            parts.push(`${fieldEdited} edited`);
-  if (loChanged)              parts.push(`${loChanged} loadout${loChanged === 1 ? '' : 's'}`);
+  if (loChangedN)             parts.push(`${loChangedN} loadout${loChangedN === 1 ? '' : 's'}`);
+  { const mk = _loMarkChanges(); if (mk) parts.push(`${mk} checklist mark${mk === 1 ? '' : 's'}`); }   // v1.47.0
   if (_sublinesChanged())     parts.push('subline config');
   { const n = _stagedImageCount(pre.merged); if (n) parts.push(`${n} image${n === 1 ? '' : 's'}`); }   // v1.37.0
   const message = `Editor: ${parts.join(', ') || 'loadout update'}`;
@@ -4039,6 +4095,7 @@ async function _doCommit(token) {
       decisions: { ...decisions },
       deleted: new Set(deletedFigs),
       manual: new Set(manualFigs.map(f => f.id)),
+      marks: { ...loMarks },   // v1.47.0
     };
     const built = buildPayloads(server);
     const { merged } = built;
@@ -4207,6 +4264,14 @@ function _afterCommit(built, sent) {
       _mergeCustomSublines(SUBLINES, customSublines);
     }
     _sublineSnap = ldSublines;
+    // v1.47.0: marks GitHub now has become the saved ones; a mark changed
+    // while the commit ran stays a change.
+    const savedMarks = ld.checklist || {};
+    for (const id of new Set([...Object.keys(loMarks), ...Object.keys(savedMarks), ...Object.keys(loMarksSaved)])) {
+      if ((loMarks[id] ?? null) !== ((sent.marks || {})[id] ?? null)) continue;
+      if (savedMarks[id]) loMarks[id] = savedMarks[id]; else delete loMarks[id];
+    }
+    loMarksSaved = { ...savedMarks };
   }
 
   if (sent.figChange && Array.isArray(built.merged) && built.merged.length) approvedFigs = built.merged;
