@@ -533,44 +533,250 @@
       "Harness",
       "Sword",
       "Minicomic"
+    ],
+    "angella-5461": [
+      "Wings",
+      "Comb",
+      "Pantaloons"
+    ],
+    "arrow-5477": [
+      "Brush",
+      "Comb",
+      "Saddle",
+      "Wings"
+    ],
+    "bow-5462": [
+      "Breastplate",
+      "Bow",
+      "Cape",
+      "Headband",
+      "Quiver of Arrows"
+    ],
+    "modulok-3760": [
+      "Two-part Laser",
+      "5 Y-connector Joints",
+      "6 Legs",
+      "3 Waists",
+      "2 Heads",
+      "4 Arms",
+      "Torso",
+      "Tail",
+      "Minicomic"
+    ],
+    "multi-bot-3787": [
+      "5 Y-connector Joints",
+      "6 Legs",
+      "3 Waists",
+      "2 Heads",
+      "2 Torsos",
+      "Two-part Laser",
+      "Minicomic",
+      "4 Arms"
+    ],
+    "panthor-5531": [
+      "Saddle"
+    ],
+    "manual-prince-adam-mqqbca8l": [
+      "Sword of Power",
+      "Minicomic",
+      "Vest",
+      "Belt"
+    ],
+    "road-ripper-3240": [
+      "Ripcord"
+    ],
+    "rotar-3983": [
+      "Axe",
+      "Minicomic",
+      "Gear Blades",
+      "Stand"
+    ],
+    "screeech-2845": [
+      "Armor",
+      "Perch"
+    ],
+    "manual-skeletor-mqqatvmb": [
+      "Belt",
+      "Harness",
+      "Havoc Staff",
+      "Sword of Power",
+      "Minicomic"
+    ],
+    "snake-mountain-3242": [
+      "Ladder",
+      "2 Chains",
+      "Net"
+    ],
+    "stinkor-3754": [
+      "Armor",
+      "Minicomic",
+      "Shield"
+    ],
+    "stonedar-3782": [
+      "Minicomic",
+      "Laser"
+    ],
+    "stratos-2440": [
+      "Jetpack",
+      "Arm Wings",
+      "Minicomic"
+    ],
+    "manual-stratos-mqqbd403": [
+      "Arm Wings",
+      "Jetpack",
+      "Minicomic"
+    ],
+    "sy-klone-3751": [
+      "Minicomic",
+      "Shield"
+    ],
+    "teela-2441": [
+      "Shield",
+      "Snake Staff",
+      "Snake Armor",
+      "Minicomic"
+    ],
+    "manual-teela-mqqauhlm": [
+      "Minicomic",
+      "Snake Armor",
+      "Snake Staff",
+      "Shield"
+    ],
+    "terror-claws-skeletor-3783": [
+      "Claws",
+      "Red Clip",
+      "Minicomic",
+      "Clip-on Dragon"
+    ],
+    "thunder-punch-ammo-3767": [
+      "Ammo Caps"
+    ],
+    "thunder-punch-he-man-3748": [
+      "Minicomic",
+      "Sword of Power",
+      "Shield",
+      "Ammo Caps"
+    ],
+    "trap-jaw-2841": [
+      "Minicomic",
+      "Rifle Arm",
+      "Hook Arm",
+      "Claw Arm",
+      "Warrior's Ring"
+    ],
+    "manual-trap-jaw-mqqav52r": [
+      "Rifle Arm",
+      "Minicomic",
+      "Claw Arm",
+      "Hook Arm"
+    ],
+    "tri-klops-2842": [
+      "Harness",
+      "Minicomic",
+      "Sword",
+      "Warrior's Ring"
+    ],
+    "manual-tri-klops-mqqavra1": [
+      "Harness",
+      "Minicomic",
+      "Sword"
+    ],
+    "tung-lashor-3790": [
+      "Snake Staff",
+      "Dragonfly Weapon",
+      "Minicomic"
+    ],
+    "twistoid-3984": [
+      "Spinning Blades",
+      "Scythe",
+      "Stand",
+      "Minicomic"
+    ],
+    "two-bad-3755": [
+      "Shield"
+    ],
+    "webstor-3226": [
+      "Laser Rifle",
+      "Minicomic",
+      "Backpack w/ Hook"
+    ],
+    "whiplash-3233": [
+      "Spear"
+    ],
+    "zoar-2849": [
+      "Armor",
+      "Perch"
+    ],
+    "zodac-2442": [
+      "Laser Pistol",
+      "Harness",
+      "Minicomic"
+    ],
+    "manual-zodac-mqqbdv0z": [
+      "Laser Pistol",
+      "Minicomic",
+      "Harness"
     ]
   },
   "customAccessories": [
     "2 Cannons",
+    "2 Chains",
     "2 Halberds",
+    "2 Heads",
     "2 Horns",
+    "2 Torsos",
     "3 Missles",
+    "3 Waists",
+    "4 Arms",
     "4 Grappling Hooks",
+    "5 Y-connector Joints",
+    "6 Legs",
     "8 Disks",
     "8 Missiles",
+    "Ammo Caps",
     "Arm Armor",
+    "Arm Wings",
+    "Backpack w/ Hook",
     "Bat Shield",
     "Bat Wing Propeller",
     "Battle Axe",
     "Blasterpak",
+    "Breastplate",
+    "Brush",
     "Buzz Saw Blades",
     "Certificate of Authenticity",
     "Claw",
+    "Claw Arm",
+    "Claws",
+    "Clip-on Dragon",
     "Collar",
+    "Comb",
     "Combat Training Device",
     "Cosmic Key",
     "Crown",
     "Crystal Ball",
     "Dagger",
     "Dart Launcher",
+    "Dragonfly Weapon",
     "Effect - Muzzle Blast",
     "Flag",
     "Four Spear & Weapon Clip Mounts",
     "Four-pronged Battle Shield",
+    "Gear Blades",
     "Grabber",
     "Grappling Ladder",
     "Hat",
     "Havoc Staff",
+    "Headband",
     "Hood",
+    "Hook Arm",
     "Horn-mounted Laser Weapon",
+    "Jetpack",
     "Ladder",
     "Laser",
     "Laser Cannon",
+    "Laser Pistol",
+    "Laser Rifle",
     "Laser Sword",
     "Launching Fists",
     "Leg Armor",
@@ -579,29 +785,42 @@
     "Morningstar",
     "Mouser",
     "Neck accessory",
+    "Net",
     "Pair of hands",
+    "Pantaloons",
+    "Perch",
     "Pet Snake",
     "Power Pincer",
+    "Quiver of Arrows",
     "Radar Dish",
     "Red Clip",
     "Rifle",
+    "Rifle Arm",
     "Ripcord",
     "Rocket Launcher",
     "Saddle",
     "Scepter",
+    "Scythe",
+    "Snake Armor",
+    "Snake Staff",
     "Spell Book",
     "Spiked Ball & Chain",
+    "Spinning Blades",
     "Star Launcher",
     "Sword of Power",
     "Sword Rifle",
+    "Tail",
     "Tech Axe",
     "Three Flag Spears & Flags",
     "Thunder Ball Mace",
+    "Torso",
     "Track Trigger",
     "Trigger Cord",
     "Two Swords",
+    "Two-part Laser",
     "Vest",
     "Wand",
+    "Warrior's Ring",
     "Weapons Rack",
     "Wings"
   ],
@@ -638,5 +857,17 @@
     "mighty-masters": [
       "action"
     ]
+  },
+  "checklist": {
+    "manual-astro-lion-mqprw5f2": "none",
+    "manual-comet-cat-mqps3epj": "none",
+    "manual-cometroid-mqq0jd8k": "none",
+    "manual-crocobite-mqq0uo77": "none",
+    "manual-dinosorb-mqq0vld6": "none",
+    "manual-gore-illa-mqq0webn": "none",
+    "manual-orbear-mqq0xmwx": "none",
+    "manual-rhinorb-mqq1m6yn": "none",
+    "manual-tuskor-mqq1negl": "none",
+    "manual-ty-grrr-mqq1o9nl": "none"
   }
 }
