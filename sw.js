@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.49 changelog:
+//   • CACHE bumped to v8.49. No service-worker logic change.
+//   • FIX (owner screen recording, She-Ra list): scrolling back up a list
+//     jumped ~37px at a time. Rows off screen skip drawing (v8.19) and hold
+//     a size guess until drawn; the guess was 93px of CONTENT, and the
+//     row's 20px padding is added on top, so an undrawn row held 113px
+//     while a drawn one is 76px. Each row above shrank as it came into
+//     view. The guess is now 56px (= 76px with padding). Returning to a
+//     list after opening a figure also lands closer to where you were.
+//   • figures-editor v1.48.0: lists sort by name (Loadouts went year →
+//     wave → name); a figure's accessories open collapsed with Find ready;
+//     picking a pill from a Find search clears the box for the next one.
+//
 // v8.48 changelog (code review of v8.38–v8.47):
 //   • SERVICE-WORKER LOGIC: activate now deletes main-theme.mp3 from the
 //     unversioned image cache. The About-sheet track was removed in v8.41,
@@ -2677,7 +2690,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.48';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.49';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -994,9 +994,13 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   /* v8.19 (audit E): rows that are off screen skip layout and paint. The All
      tab builds 1,300+ rows at once; this is what made switching to it slow.
      The size hint is a first guess only — `auto` remembers each row's real
-     height once it has been drawn, so the scrollbar and scroll-restore hold. */
+     height once it has been drawn, so the scrollbar and scroll-restore hold.
+     v8.49: the hint is the CONTENT height — padding is added on top. It was
+     93px, so an undrawn row held 113px while a drawn one is 76px; each row
+     above the screen shrank 37px as it came into view, and scrolling back up
+     jumped the list (owner's screen recording). 56px + 20px padding = 76px. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 93px;
+  contain-intrinsic-size: auto 56px;
   display: flex;
   align-items: center;
   gap: 12px;
