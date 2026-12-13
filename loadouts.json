@@ -537,7 +537,8 @@
     "angella-5461": [
       "Wings",
       "Comb",
-      "Pantaloons"
+      "Pantaloons",
+      "Minicomic"
     ],
     "arrow-5477": [
       "Brush",
@@ -550,7 +551,8 @@
       "Bow",
       "Cape",
       "Headband",
-      "Quiver of Arrows"
+      "Quiver of Arrows",
+      "Minicomic"
     ],
     "modulok-3760": [
       "Two-part Laser",
@@ -716,11 +718,156 @@
       "Laser Pistol",
       "Minicomic",
       "Harness"
+    ],
+    "bubble-power-she-ra-5473": [
+      "Sword",
+      "Shield",
+      "Comb",
+      "Cape",
+      "Minicomic",
+      "Skirt",
+      "Tiara",
+      "Bubble Solution",
+      "Bubble Blower"
+    ],
+    "castaspella-5459": [
+      "Hypnotic Wheel",
+      "Comb",
+      "Collar",
+      "Skirt",
+      "Minicomic"
+    ],
+    "catra-5460": [
+      "Cat Mask",
+      "Shield",
+      "Comb",
+      "Skirt",
+      "Minicomic"
+    ],
+    "clawdeen-5478": [
+      "Brush",
+      "Comb",
+      "Harness",
+      "Saddle",
+      "Hair Ribbons"
+    ],
+    "crystal-castle-5479": [
+      "Plush Rug",
+      "Castle Flag",
+      "Mirror Vanity",
+      "Clothes Stand",
+      "Canopy Bed",
+      "Pillow",
+      "Bedspread",
+      "Fireplace",
+      "Treasure Chest w/ Jewels",
+      "Table",
+      "2 Chairs"
+    ],
+    "crystal-falls-5482": [
+      "2 Goblets",
+      "Shell Cushion",
+      "Towel",
+      "Brush",
+      "Hand Mirror",
+      "Comb",
+      "Perfume Bottle"
+    ],
+    "crystal-moonbeam-6139": [
+      "Brush",
+      "Comb",
+      "Wings",
+      "Saddle"
+    ],
+    "double-trouble-5458": [
+      "Comb",
+      "Cape",
+      "Skirt",
+      "Minicomic"
+    ],
+    "enchanta-5476": [
+      "Brush",
+      "Comb",
+      "Wings",
+      "Tail",
+      "Saddle",
+      "Skirt",
+      "Birdie & Reins"
+    ],
+    "entrapta-5468": [
+      "Comb",
+      "Shield",
+      "Crown",
+      "Collar",
+      "Skirt",
+      "Minicomic"
+    ],
+    "flutterina-5469": [
+      "Backpack w/ Wings",
+      "Comb",
+      "Shield",
+      "Skirt",
+      "Minicomic",
+      "Choker"
+    ],
+    "frosta-5455": [
+      "Snowflake Wand",
+      "Comb",
+      "Cape",
+      "Skirt",
+      "Minicomic"
+    ],
+    "glimmer-5457": [
+      "Staff",
+      "Crown",
+      "Comb",
+      "Collar",
+      "Skirt",
+      "Minicomic"
+    ],
+    "kowl-5456": [
+      "Minicomic"
+    ],
+    "loo-kee-5471": [
+      "Brush",
+      "Comb",
+      "Minicomic"
+    ],
+    "mermista-5494": [
+      "Shield",
+      "Comb",
+      "Tail",
+      "Minicomic",
+      "Shell Backpack"
+    ],
+    "netossa-5472": [
+      "Shield",
+      "Comb",
+      "Skirt",
+      "Cape",
+      "Minicomic",
+      "Headdress"
+    ],
+    "peekablue-5467": [
+      "Feather Backpack",
+      "Comb",
+      "Shield",
+      "Skirt",
+      "Minicomic"
+    ],
+    "perfuma-5466": [
+      "Flower Backpack",
+      "Comb",
+      "Shield",
+      "Dress",
+      "Minicomic"
     ]
   },
   "customAccessories": [
     "2 Cannons",
     "2 Chains",
+    "2 Chairs",
+    "2 Goblets",
     "2 Halberds",
     "2 Heads",
     "2 Horns",
@@ -737,18 +884,28 @@
     "Arm Armor",
     "Arm Wings",
     "Backpack w/ Hook",
+    "Backpack w/ Wings",
     "Bat Shield",
     "Bat Wing Propeller",
     "Battle Axe",
+    "Bedspread",
+    "Birdie & Reins",
     "Blasterpak",
     "Breastplate",
     "Brush",
+    "Bubble Blower",
+    "Bubble Solution",
     "Buzz Saw Blades",
+    "Canopy Bed",
+    "Castle Flag",
+    "Cat Mask",
     "Certificate of Authenticity",
+    "Choker",
     "Claw",
     "Claw Arm",
     "Claws",
     "Clip-on Dragon",
+    "Clothes Stand",
     "Collar",
     "Comb",
     "Combat Training Device",
@@ -758,19 +915,27 @@
     "Dagger",
     "Dart Launcher",
     "Dragonfly Weapon",
+    "Dress",
     "Effect - Muzzle Blast",
+    "Feather Backpack",
+    "Fireplace",
     "Flag",
+    "Flower Backpack",
     "Four Spear & Weapon Clip Mounts",
     "Four-pronged Battle Shield",
     "Gear Blades",
     "Grabber",
     "Grappling Ladder",
+    "Hair Ribbons",
+    "Hand Mirror",
     "Hat",
     "Havoc Staff",
     "Headband",
+    "Headdress",
     "Hood",
     "Hook Arm",
     "Horn-mounted Laser Weapon",
+    "Hypnotic Wheel",
     "Jetpack",
     "Ladder",
     "Laser",
@@ -781,6 +946,7 @@
     "Launching Fists",
     "Leg Armor",
     "Magic Trick Discs",
+    "Mirror Vanity",
     "Moat Ray",
     "Morningstar",
     "Mouser",
@@ -789,7 +955,10 @@
     "Pair of hands",
     "Pantaloons",
     "Perch",
+    "Perfume Bottle",
     "Pet Snake",
+    "Pillow",
+    "Plush Rug",
     "Power Pincer",
     "Quiver of Arrows",
     "Radar Dish",
@@ -801,20 +970,28 @@
     "Saddle",
     "Scepter",
     "Scythe",
+    "Shell Backpack",
+    "Shell Cushion",
+    "Skirt",
     "Snake Armor",
     "Snake Staff",
+    "Snowflake Wand",
     "Spell Book",
     "Spiked Ball & Chain",
     "Spinning Blades",
     "Star Launcher",
     "Sword of Power",
     "Sword Rifle",
+    "Table",
     "Tail",
     "Tech Axe",
     "Three Flag Spears & Flags",
     "Thunder Ball Mace",
+    "Tiara",
     "Torso",
+    "Towel",
     "Track Trigger",
+    "Treasure Chest w/ Jewels",
     "Trigger Cord",
     "Two Swords",
     "Two-part Laser",
