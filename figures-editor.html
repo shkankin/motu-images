@@ -762,7 +762,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.47.0';   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
+const EDITOR_VERSION = 'v1.48.0';   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
+// prev: v1.47.0   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
 // prev: v1.46.0   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
 // prev: v1.45.2   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
 // prev: v1.45.1   // v1.45.1: a ticked accessory spelled with different capitals ('power sword') shows ticked and can be unticked (rewritten to the listed spelling).
@@ -806,7 +807,6 @@ function openFigInExisting(f) {
   const st = document.getElementById('filterStatus');
   if (st && [...st.options].some(o => o.value === '')) st.value = '';
   document.getElementById('searchBox').value = f.name || '';
-  accExpanded[f.id] = true;
   renderList();
   const card = document.querySelector(`[data-id="${CSS.escape(f.id)}"]`);
   if (card) {
@@ -2646,7 +2646,10 @@ function renderLoadoutList() {
   let html = '', drawn = 0, hidden = 0;
   for (const b of sorted) {
     if (!b.figs.length) continue;
-    b.figs.sort((x, y) => yr(x) - yr(y) || wv(x) - wv(y) || nm(x).localeCompare(nm(y)));
+    // v1.48.0: by name, like the app's Name sort. Was year → wave → name (from
+    // the old checklist page), so each new wave started again at A and its
+    // figures looked out of order further down.
+    b.figs.sort((x, y) => nm(x).localeCompare(nm(y)) || yr(x) - yr(y) || wv(x) - wv(y));
     for (const f of b.figs) _loOrder.push(f.id);
     if (drawn >= loLimit) { hidden += b.figs.length; continue; }
     const lineName = (LINES.find(l => l.id === b.sec.lineId) || {}).name || b.sec.lineId || '(unknown line)';
@@ -2760,9 +2763,13 @@ function _loRefreshRow(id) {
 function loToggle(id) {
   const prev = loOpen;
   loOpen = prev === id ? null : id;
-  if (loOpen) accExpanded[loOpen] = true;   // the whole list, not just ticked ones
+  _loOpenFind(loOpen);
   _loSwapRows(prev, loOpen);
 }
+// v1.48.0: an opened figure shows only its ticked accessories ("Show all"
+// still lists every one — 80+ and growing) with the Find box open, so the
+// way in is: tap the box, type, pick. v1.46 opened the full list.
+function _loOpenFind(id) { if (id && accFind[id] === undefined) accFind[id] = ''; }
 function _loSwapRows(prev, next) {
   for (const id of new Set([prev, next])) {
     if (!id) continue;
@@ -2783,7 +2790,7 @@ function loNext(id) {
     if (show !== 'todo' || !loIsDone(loState(_loOrder[j]))) { next = _loOrder[j]; break; }
   }
   loOpen = next;
-  if (next) accExpanded[next] = true;
+  _loOpenFind(next);
   const pos = next ? _loOrder.indexOf(next) : -1;
   if (pos >= loLimit) {   // past "Show more": draw further, then jump there
     loLimit = pos + LO_PAGE;
@@ -2986,8 +2993,10 @@ function renderList() {
   // list of 1138 figures without losing context. Sticky headers keep the
   // current section visible during scroll. Render cap of 300 prevents
   // browser lockup on full unfiltered loads.
+  // v1.48.0: the cap now applies after sorting (it took the first 300 in file
+  // order, then sorted those), and the sort uses the name as shown (edited).
   const HARDCAP = 300;
-  const pool = visible.length > HARDCAP ? visible.slice(0, HARDCAP) : visible;
+  const pool = visible;
   const lineOrder = Object.fromEntries(LINES.map((l, i) => [l.id, i]));
   const lineName = Object.fromEntries(LINES.map(l => [l.id, l.name]));
 
@@ -3024,18 +3033,22 @@ function renderList() {
   });
 
   // Sort figures within each bucket by name
+  const shownName = f => String((edits[f.id]?.name) ?? f.name ?? '');
   for (const b of sortedBuckets) {
-    b.figs.sort((x, y) => (x.name || '').localeCompare(y.name || ''));
+    b.figs.sort((x, y) => shownName(x).localeCompare(shownName(y)));
   }
 
-  let html = '';
+  let html = '', drawn = 0;
   for (const b of sortedBuckets) {
+    if (drawn >= HARDCAP) break;
+    const part = b.figs.slice(0, HARDCAP - drawn);
+    drawn += part.length;
     html += `<div class="section-header">
       <span class="line-tag">${esc(b.meta.lineName)}</span>
       <h3>${esc(b.meta.sublineLabel)}</h3>
-      <span class="count">${b.figs.length}</span>
+      <span class="count">${part.length < b.figs.length ? `${part.length} of ${b.figs.length}` : b.figs.length}</span>
     </div>`;
-    html += b.figs.map(f => mode === 'pending' ? renderCard(f) : renderExistingCard(f)).join('');
+    html += part.map(f => mode === 'pending' ? renderCard(f) : renderExistingCard(f)).join('');
   }
   if (visible.length > HARDCAP) {
     html += `<div class="empty" style="padding:30px"><div>Showing first ${HARDCAP} of ${visible.length} matches. Use filters above to narrow.</div></div>`;
@@ -3196,7 +3209,7 @@ function renderAccessoriesPanel(figId, selectedAccs) {
   const added = new Set(customAccessories);
   const chips = all.map(a => {
     const removable = added.has(a) && !builtIn.has(a);
-    return `<span class="acc-chip${selectedAccs.includes(a)?' checked':''}" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)">${esc(a)}${removable
+    return `<span class="acc-chip${selectedAccs.includes(a)?' checked':''}" onmousedown="accChipDown(event)" onclick="toggleAcc(${figIdJs},${jsArg(a)},this)">${esc(a)}${removable
       ? `<span class="acc-chip-x" onclick="event.stopPropagation();confirmRemoveCustom(${jsArg(a)})" title="Remove “${esc(a)}” from the accessory list">×</span>` : ''}</span>`;
   }).join('');
   // v1.44.0: collapsed by default — only the ticked accessories show until
@@ -3270,6 +3283,23 @@ function filterAccChips(input, figId) {
   });
   row.querySelector('.acc-find-none').hidden = !(q && !shown);
   panel.classList.toggle('collapsed', !q && !accExpanded[figId]);   // v1.44.0
+}
+// v1.48.0: tapping a pill while typing in Find keeps the focus (and the
+// phone keyboard) in the box — a chip press would otherwise blur it.
+function accChipDown(e) {
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('acc-find-input')) e.preventDefault();
+}
+// …and once a pill is picked from a search, the box empties and stays
+// focused for the next one (type "sw", pick Sword, type the next).
+function _accFindNext(chip, figId) {
+  const panel = chip.closest('.accessories');
+  const row = panel && panel.previousElementSibling;
+  const inp = row && row.classList.contains('acc-find-row') ? row.querySelector('.acc-find-input') : null;
+  if (!inp || inp.hidden || !inp.value.trim()) return;
+  inp.value = '';
+  filterAccChips(inp, figId);
+  inp.focus({ preventScroll: true });
 }
 function applyAccFind(root) {
   (root || document).querySelectorAll('.acc-find-input:not([hidden])').forEach(inp =>
@@ -3536,6 +3566,7 @@ function toggleAcc(id, acc, el) {
   if (mode === 'loadouts') { loTouched.add(id); _loRefreshRow(id); }
   // v1.6: also update the EDITED badge, stats, and download bar
   refreshChromeOnly();
+  _accFindNext(el, id);   // v1.48.0
 }
 
 // v1.6: refresh stats + download bar + the edited-badge state on the
