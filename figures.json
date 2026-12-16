@@ -4187,6 +4187,20 @@
     "upc": "194735158232"
   },
   {
+    "id": "manual-snake-mountain-v-2-mxpxzs1d",
+    "name": "Snake Mountain v.2",
+    "sourceName": "Snake Mountain v.2",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "Vehicles & Playsets",
+    "sourceGroup": "Vehicles & Playsets",
+    "faction": "Evil Warriors",
+    "year": 2027,
+    "retail": 109.99,
+    "slug": "manual-snake-mountain-v-2-mxpxzs1d",
+    "source": "manual"
+  },
+  {
     "id": "snake-teela-5840",
     "name": "Snake Teela",
     "line": "origins",
