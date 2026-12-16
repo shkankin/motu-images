@@ -7827,6 +7827,22 @@
     "upc": "194735350773"
   },
   {
+    "id": "manual-man-at-arms-v2-mxqs4h8s",
+    "name": "Man-At-Arms V2",
+    "sourceName": "Man-At-Arms V2",
+    "line": "chronicles",
+    "sourceLine": "chronicles",
+    "group": "Movie",
+    "sourceGroup": "Movie",
+    "faction": "Heroic Warriors",
+    "wave": "4",
+    "year": 2026,
+    "upc": "194735450589",
+    "retail": 27,
+    "slug": "manual-man-at-arms-v2-mxqs4h8s",
+    "source": "manual"
+  },
+  {
     "id": "manual-mekaneck-mw1j6qy1",
     "name": "Mekaneck",
     "sourceName": "Mekaneck",
@@ -7919,6 +7935,22 @@
     "sourceLine": "chronicles",
     "sourceGroup": "",
     "upc": "194735350735"
+  },
+  {
+    "id": "manual-skeletor-2-0-mxqs19zo",
+    "name": "Skeletor 2.0",
+    "sourceName": "Skeletor 2.0",
+    "line": "chronicles",
+    "sourceLine": "chronicles",
+    "group": "Movie",
+    "sourceGroup": "Movie",
+    "faction": "Evil Warriors",
+    "wave": "4",
+    "year": 2026,
+    "upc": "194735428120",
+    "retail": 27,
+    "slug": "manual-skeletor-2-0-mxqs19zo",
+    "source": "manual"
   },
   {
     "id": "teela-camila-mendes-13555",
