@@ -183,6 +183,36 @@ export function getPriceAge(figId) {
 // Async fetch + cache. Returns the same shape getCachedPricing returns.
 // Background-refreshes if cached data is older than CACHE_TTL but younger
 // than STALE_TTL (stale-while-revalidate).
+// v8.53: a figure's catalog variants, for the price server (v6.114+) to leave
+// out — the extra words of every figure in the same line whose name contains
+// this one: Catra → "storm|scratchin sound|scratchin sound clawdeen|shower power".
+// Measured on real eBay results: Scratchin' Sound Catras were counted as
+// Catra, Battle Armor Skeletors as Skeletor. Generic words never count.
+const _VAR_STOP = new Set(['and', 'with', 'the', 'for', 'original', 'vintage', 'variant', 'version', 'loose', 'figure', 'action',
+  'mattel', 'motu', 'masters', 'universe', 'toy', 'edition', 'new', 'reissue', 'repaint']);
+let _varFigs = null, _varMemo = new Map();
+function _variantParam(figId) {
+  const figs = Array.isArray(S.figs) ? S.figs : [];
+  if (_varFigs !== figs) { _varFigs = figs; _varMemo = new Map(); }
+  if (_varMemo.has(figId)) return _varMemo.get(figId);
+  const norm = t => ' ' + String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const f = figs.find(x => x.id === figId);
+  const me = f ? norm(f.name) : ' ';
+  const groups = new Set();
+  if (me.trim()) {
+    for (const g of figs) {
+      if (g === f || g.line !== f.line || !g.name) continue;
+      const n = norm(g.name);
+      if (!n.includes(me)) continue;
+      const ws = n.replace(me, ' ').trim().split(' ').filter(w => w.length >= 3 && w.length <= 24 && !_VAR_STOP.has(w)).slice(0, 6);
+      if (ws.length) groups.add(ws.join(' '));
+    }
+  }
+  const out = [...groups].slice(0, 20).join('|');
+  _varMemo.set(figId, out);
+  return out;
+}
+
 export async function fetchPricing(figId, opts = {}) {
   if (!figId) return null;
   const force = !!opts.force;
@@ -207,6 +237,9 @@ export async function fetchPricing(figId, opts = {}) {
       if (opts.line) urlObj.searchParams.set('line', opts.line);
       if (opts.wave) urlObj.searchParams.set('wave', opts.wave);
       if (opts.year) urlObj.searchParams.set('year', String(opts.year));
+      // v8.53: the figure's catalog variants, so their listings aren't counted (worker v6.114+).
+      const vx = _variantParam(figId);
+      if (vx) urlObj.searchParams.set('x', vx);
       // v6.59: force=true also bypasses the WORKER's KV cache, not just the
       // client cache. Without this the refresh button just re-reads the same
       // cached eBay result the worker stored 24h ago.
@@ -297,7 +330,8 @@ export async function fetchPricingBulk(figs, onProgress) {
     try {
       const res = await fetch(backend.url + '/pricing/bulk', {
         method: 'POST', headers, signal: ctl.signal,
-        body: JSON.stringify({ figIds: ch.figs.map(f => f.id), meta: { line: ch.line || undefined } }),
+        body: JSON.stringify({ figIds: ch.figs.map(f => f.id), meta: { line: ch.line || undefined },
+          x: Object.fromEntries(ch.figs.map(f => [f.id, _variantParam(f.id)]).filter(([, v]) => v)) }),   // v8.53
       });
       if (res.status === 401 && !_keyWarned) {
         _keyWarned = true;

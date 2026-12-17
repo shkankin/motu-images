@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.53 changelog:
+//   • CACHE bumped to v8.53. No service-worker logic change.
+//   • Price lookups send the figure's catalog variants (?x= / bulk "x") —
+//     the extra words of same-line figures whose name contains this one,
+//     e.g. Catra → "storm|scratchin sound|…|shower power" — so price server
+//     v6.114+ leaves their listings out. Older servers ignore it.
+//
 // v8.52 changelog:
 //   • CACHE bumped to v8.52. No service-worker logic change.
 //   • See listings (owner: a vintage Netossa alert said $53 and the listing
@@ -2727,7 +2734,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.52';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.53';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
