@@ -43,7 +43,7 @@ import {
 } from './share.js';
 import { renderStatsSheet, renderMissingDetailsSheet, renderSoldSheet } from './stats.js';
 import { pushNav } from './handlers.js';
-import { isPricingConfigured, fetchPricing, getPriceAge, renderEbaySalesSheet, getCachedAskingPrice, getCachedPriceKind } from './pricing.js';   // v8.13: offline prices; v8.18: sales list; v8.50: Price Watch
+import { isPricingConfigured, fetchPricing, getPriceAge, renderEbaySalesSheet, renderEbayListingsSheet, getCachedPriceInfo, getCachedPriceKind } from './pricing.js';   // v8.13: offline prices; v8.18: sales list; v8.50: Price Watch; v8.52: listings
 
 // § RENDER-SHEETS ── renderSheet, filter/sort/import/export/theme/menu/stats/edit/batch/share sheets ──
 // v7.60: the sheet-body builder, extracted from renderSheet so a sheet can
@@ -82,6 +82,7 @@ function buildSheetBody() {
   else if (S.sheet === 'packEdit') body = renderPackEditSheet();   // v7.82
   else if (S.sheet === 'ebaySales') body = renderEbaySalesSheet();   // v8.18
   else if (S.sheet === 'priceWatch') body = renderPriceWatchSheet();   // v8.50
+  else if (S.sheet === 'ebayListings') body = renderEbayListingsSheet();   // v8.52
   return body;
 }
 
@@ -100,7 +101,7 @@ window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
   const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
-    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch',
+    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings',
   };
   let body = buildSheetBody();
 
@@ -697,8 +698,9 @@ function _priceWatchRows() {
     if (!c || (c.status !== 'wishlist' && c.status !== 'ordered')) continue;
     const t = parseFloat(c.targetPrice);
     if (!Number.isFinite(t)) continue;
-    const p = getCachedAskingPrice(f);
-    rows.push({ f, t, p, deal: p != null && p <= t, ordered: c.status === 'ordered' });
+    const info = getCachedPriceInfo(f);   // v8.52: + how many listings it rests on
+    const p = info ? info.price : null;
+    rows.push({ f, t, p, n: info ? info.n : null, deal: p != null && p <= t, ordered: c.status === 'ordered' });
   }
   return rows;
 }
@@ -711,9 +713,11 @@ function renderPriceWatchSheet() {
   const head = t => `<div class="text-xs text-upper text-dim" style="padding:14px 4px 6px;letter-spacing:1.2px">${t}</div>`;
   const figRow = r => {
     const img = (S.customPhotos[r.f.id] && photoStore.get(r.f.id)) || (!S.imgErrors[r.f.id] && r.f.image) || '';
-    const word = getCachedPriceKind(r.f) === 'sold' ? 'Selling for' : 'Asking';
+    const sold = getCachedPriceKind(r.f) === 'sold';
+    const word = sold ? 'Selling for' : 'Asking';
+    const one = r.n === 1 ? ` (1 ${sold ? 'sale' : 'listing'})` : '';   // v8.52: same note as the figure screen
     const line = r.p == null ? `No price fetched yet · your target ${money(r.t)}`
-      : `${word} ${money(r.p)} · your target ${money(r.t)}`;
+      : `${word} ${money(r.p)}${one} · your target ${money(r.t)}`;
     return `<button data-action="loc-open-fig" data-fig-id="${esc(r.f.id)}" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 0;border:none;background:none;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);text-align:left;cursor:pointer">
       <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--bg3);flex-shrink:0;display:flex;align-items:center;justify-content:center">
         ${img ? `<img src="${esc(img)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(r.f.name[0] || '?')}</span>`}
@@ -740,7 +744,7 @@ function renderPriceWatchSheet() {
     const items = Array.isArray(a.items) ? a.items : [];
     h += `<div style="padding:9px 4px;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent)">
       <div style="font-size:12px;font-weight:600;color:var(--t2)">${esc(when(a.ts))} · ${items.length} figure${items.length === 1 ? '' : 's'} at or below target</div>
-      ${items.map(it => `<div style="font-size:11px;color:var(--t3);margin-top:2px">${esc(it.name || it.id)} — ${money(it.price)} (target ${money(it.target)})</div>`).join('')}
+      ${items.map(it => `<div style="font-size:11px;color:var(--t3);margin-top:2px">${esc(it.name || it.id)} — ${money(it.price)}${it.n === 1 ? ', 1 listing' : ''} (target ${money(it.target)})</div>`).join('')}
     </div>`;
   }
   return h;

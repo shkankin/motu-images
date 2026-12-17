@@ -392,8 +392,9 @@ async function init() {
         if (!c || (c.status !== 'wishlist' && c.status !== 'ordered')) continue;
         const t = parseFloat(c.targetPrice);
         if (!Number.isFinite(t)) continue;
-        const a = pricing.getCachedAskingPrice(f);
-        if (a != null && a <= t) { deals++; items.push({ id: f.id, name: f.name, price: a, target: t }); }
+        const info = pricing.getCachedPriceInfo(f);   // v8.52: + n, for "1 listing" in Past alerts
+        const a = info ? info.price : null;
+        if (a != null && a <= t) { deals++; items.push({ id: f.id, name: f.name, price: a, target: t, n: info.n }); }
       }
       if (!deals) return;
       store.set(DEAL_TS_KEY, Date.now());

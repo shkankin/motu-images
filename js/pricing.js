@@ -455,6 +455,13 @@ export function renderMarketLine(f) {
   }
   const link = sales.length && !pending
     ? ` <button class="mk-link" data-action="open-ebay-sales" data-fig-id="${esc(f.id)}">See sales</button>` : '';
+  // v8.52: which listings the Asking price came from (owner couldn't find
+  // the one behind a price alert). Worker v6.113+ sends them; until then the
+  // link opens the same eBay search the price server ran.
+  const listLink = !askB || pending ? ''
+    : _askListings(d).length
+      ? ` <button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">See listings</button>`
+      : ` <a class="mk-link" href="${esc(_ebaySearchUrl(_askQuery(d, f)))}" target="_blank" rel="noopener noreferrer">See on eBay</a>`;
   const btn = pending
     ? `<button class="mk-btn mk-round mk-spin" disabled aria-label="Checking sold prices">${_ICO_REFRESH}</button>`
     : paidLookup
@@ -462,8 +469,59 @@ export function renderMarketLine(f) {
       : d ? `<button class="mk-btn mk-pill" data-action="check-sold-price" data-fig-id="${esc(f.id)}">Check sold</button>` : '';
   // The button sits on the caption row so both price rows get the full width.
   return `<div class="market-line">
-    <div class="mk-text">${rows}<div class="mk-foot"><div class="mk-cap">${pending ? 'Checking eBay sold listings…' : cap + link}</div>${btn}</div></div>
+    <div class="mk-text">${rows}<div class="mk-foot"><div class="mk-cap">${pending ? 'Checking eBay sold listings…' : cap + link + listLink}</div>${btn}</div></div>
   </div>`;
+}
+
+// v8.52: the Buy It Now listings behind the Asking price (worker v6.113+).
+// Only eBay item links are kept — the sheet links straight to them.
+function _askListings(d) {
+  const L = d?.asking?.listings;
+  if (!Array.isArray(L)) return [];
+  return L.filter(l => l && typeof l.t === 'string' && Number.isFinite(Number(l.p)))
+    .map(l => ({ t: l.t, p: Number(l.p), b: l.b === 'sealed' || l.b === 'loose' ? l.b : '', u: /^https:\/\/www\.ebay\.com\/itm\/\d{6,20}$/.test(l.u || '') ? l.u : '' }));
+}
+// The eBay search the price server ran: sent as asking.q (v6.113+), else read
+// from its note ('… for "netossa Masters of the Universe vintage" …').
+function _askQuery(d, f) {
+  if (typeof d?.asking?.q === 'string' && d.asking.q.trim()) return d.asking.q.trim();
+  const m = /for "([^"]+)"/.exec(String(d?.note || ''));
+  if (m) return m[1];
+  return `${f?.name || ''} Masters of the Universe${VINTAGE_LINES.has(f?.line) ? ' vintage' : ''}`.trim();
+}
+// Buy It Now, lowest price first — the listings the Asking price looks at.
+function _ebaySearchUrl(q) {
+  return 'https://www.ebay.com/sch/i.html?' + new URLSearchParams({ _nkw: q, LH_BIN: '1', _sop: '15' });
+}
+window.openEbayListings = (figId) => { S._listingsFig = figId; window.openSheet?.('ebayListings'); };
+export function renderEbayListingsSheet() {
+  const id = S._listingsFig;
+  const f = (S.figs || []).find(x => x.id === id) || (S.activeFig?.id === id ? S.activeFig : null);
+  const cached = id ? getCachedPricing(id, { anyAge: true }) : null;
+  const d = cached?.data;
+  const askB = d ? _askingOf(d) : null;
+  if (!f || !askB) return `<div style="padding:24px 8px;text-align:center;color:var(--t3);font-size:13px">No eBay listings saved for this figure.</div>`;
+  const L = _askListings(d);
+  const q = _askQuery(d, f);
+  const fmt = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
+  const pick = b => Number.isFinite(b.median) ? b.median : b.avg;
+  const cells = [['Sealed', askB.sealed], ['Loose', askB.loose]].filter(([, x]) => x)
+    .map(([k, x]) => `<span>${k} <b>${fmt(pick(x))}</b> <i>(${x.n} listing${x.n === 1 ? '' : 's'})</i></span>`).join('');
+  const total = (askB.sealed?.n || 0) + (askB.loose?.n || 0);
+  const age = Number.isFinite(cached.age) ? (cached.age < 3600e3 ? 'within the hour' : cached.age < 86400e3 ? `${Math.round(cached.age / 3600e3)} h ago` : `${Math.round(cached.age / 86400e3)} days ago`) : '';
+  const rows = L.map(l => {
+    const inner = `<div class="es-main"><div class="es-title">${esc(l.t)}</div>
+        <div class="es-meta">${[l.b === 'sealed' ? 'Sealed' : l.b === 'loose' ? 'Loose' : '', l.u ? 'Open on eBay ↗' : ''].filter(Boolean).join(' · ')}</div></div>
+      <div class="es-price">${fmt(l.p)}</div>`;
+    return l.u ? `<a class="es-row es-a" href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<div class="es-row">${inner}</div>`;
+  }).join('');
+  return `<div class="es-head">
+      <div class="es-fig">${esc(f.name || '')}</div>
+      <div class="es-sum"><span class="es-kind">Asking</span>${cells}</div>
+      <div class="es-note">Asking is the middle price of these Buy It Now listings, sealed and loose separately. Cheapest first${total > L.length ? ` — the ${L.length} cheapest of ${total}` : ''}. Prices before shipping, checked ${esc(age)}. Listings that don't say sealed or loose, or that name another line, aren't counted.</div>
+    </div>
+    <div class="es-list">${rows}</div>
+    <div class="es-note" style="text-align:center;margin-top:14px"><a class="es-search" href="${esc(_ebaySearchUrl(q))}" target="_blank" rel="noopener noreferrer">Search eBay for “${esc(q)}” ↗</a></div>`;
 }
 
 // v8.18: the sales behind the Sold price, newest first (AF411-style list).
@@ -650,16 +708,23 @@ export function renderMarketValueBlock(figId, paidArr, condition) {
 // vintage → loose median, fall back to the populated bucket). Used by the
 // collection-value dashboard to aggregate without any network traffic.
 export function getCachedAskingPrice(fig) {
+  return getCachedPriceInfo(fig)?.price ?? null;
+}
+// v8.52: the same price plus what it rests on — n listings (or sales), and
+// whether it's the sealed or loose price. Price Watch shows "(1 listing)".
+export function getCachedPriceInfo(fig) {
   if (!fig || !fig.id) return null;
   const cached = getCachedPricing(fig.id, { anyAge: true });   // v7.91: dated, not dropped
   if (!cached || !cached.data) return null;
   const d = _valueOf(cached.data);   // v8.18: sold when known, else asking
   if (!d) return null;
   const prefersSealed = !VINTAGE_LINES.has(fig.line);
-  const bucket = (prefersSealed ? d.sealed : d.loose) || (prefersSealed ? d.loose : d.sealed);
+  const which = (prefersSealed ? (d.sealed ? 'sealed' : 'loose') : (d.loose ? 'loose' : 'sealed'));
+  const bucket = d[which];
   if (!bucket) return null;
   const price = Number.isFinite(bucket.median) ? bucket.median : bucket.avg;
-  return (Number.isFinite(price) && price > 0) ? price : null;
+  if (!(Number.isFinite(price) && price > 0)) return null;
+  return { price, n: Number.isFinite(bucket.n) ? bucket.n : null, bucket: which, kind: _soldOf(cached.data) ? 'sold' : 'asking' };
 }
 
 // ── v6.69: price history + sparkline ────────────────────────────────

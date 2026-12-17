@@ -4103,6 +4103,10 @@ select.ghost-input.vendor-select {
 .es-meta { font-size: var(--fs-xs); color: var(--t3); margin-top: 3px; }
 .es-price { flex-shrink: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--gold); }
 .es-gray { opacity: .5; }
+/* v8.52: eBay Listings sheet — each row opens the listing on eBay */
+a.es-row { text-decoration: none; color: inherit; }
+a.es-row .es-meta { color: var(--acc); }
+.es-search { color: var(--acc); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .es-gray .es-price { text-decoration: line-through; }
 .market-line .mk-val { white-space: nowrap; }
 .market-line .mk-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }

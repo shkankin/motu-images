@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.52 changelog:
+//   • CACHE bumped to v8.52. No service-worker logic change.
+//   • See listings (owner: a vintage Netossa alert said $53 and the listing
+//     couldn't be found — it was a sealed Classics Netossa): the figure
+//     screen's eBay line links to the listings behind the Asking price. With
+//     price server v6.113+ that's an eBay Listings sheet (title, sealed or
+//     loose, price, a link to each); before that, "See on eBay" opens the
+//     same Buy It Now search the server ran, cheapest first.
+//   • Price Watch and Past alerts say "(1 listing)" when a price rests on one
+//     listing, as the figure screen does.
+//
 // v8.51 changelog:
 //   • CACHE bumped to v8.51. No service-worker logic change.
 //   • The "Ordered from: X" lines older versions wrote into a copy's notes
@@ -2716,7 +2727,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.51';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.52';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
