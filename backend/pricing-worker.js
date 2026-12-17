@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.114
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.115
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,18 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.115 — ACCESSORIES ALONE DON'T COUNT. A listing whose title names an
+// accessory (shield, comb, armor, whip, staff, sword, helmet, cape, belt,
+// bow, net, mask, comic, cardback, replacement part…) but no sign of the
+// figure itself (figure, doll, complete, with / w / w/, no / without, MOC,
+// MIB, carded, sealed, AFA; "new" on modern lines) is left out. The
+// figure's own name words don't count as accessories (Battle Armor He-Man).
+// Measured on real eBay results for nine vintage figures: 26 counted
+// listings removed — shields, combs, armor, whips, a saddle, a cardback,
+// belts, a Bow figure — and one real figure ("Beast Man … MOTU Armor Whip",
+// no figure word). Mermista loose $30.60 from 11 → $39.99 from her 5
+// actual figures; bigger samples move a few dollars up. Origins: none.
 //
 // v6.114 — WHICH LISTINGS COUNT (app v8.53). Measured on real eBay results
 // for six vintage figures before building: vintage LOOSE prices — the ones
@@ -704,6 +716,19 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   let rejJunk = 0, rejLine = 0, rejAmbig = 0;
   const keptSealed = [], keptLoose = [];
   const isModernLine = ['origins', 'masterverse', 'classics', 'super7', 'mondo', 'kids-core', 'eternia-minis', 'chronicles', 'cross-brand', 'mighty-masters', 'motu-giants'].includes(meta.line);
+  // v6.115: accessory named, figure not. The figure's own name words are
+  // taken out first, so "Battle Armor He-Man" isn't an accessory.
+  const ACC_RE = /\b(shields?|combs?|weapons?|accessor(?:y|ies)|armou?r|staffs?|swords?|axes?|whips?|helmets?|capes?|belts?|bows?|crossbow|nets?|harness|masks?|replacement|part|pieces?|mini ?comics?|comics?|card ?backs?|cardback|backer card|box only|empty box|instructions?)\b/;
+  const FIG_RE = isModernLine
+    ? /(\b(figures?|dolls?|complete|cmplt|with|w|no|without|moc|mib|misb|nrfb|carded|sealed|nib|nip|afa|new)\b|\bw\/)/
+    : /(\b(figures?|dolls?|complete|cmplt|with|w|no|without|moc|mib|misb|nrfb|carded|sealed|nib|nip|afa)\b|\bw\/)/;
+  const ownWords = [...new Set(figName.split(/[^a-z0-9]+/).filter(Boolean))];
+  const isAccessoryOnly = (title, normTitle) => {
+    if (FIG_RE.test(title)) return false;
+    let t = normTitle;
+    for (const w of ownWords) t = t.split(' ' + w + ' ').join(' ');
+    return ACC_RE.test(t);
+  };
   for (const it of rows) {
     const price = Number(it?.price);
     const rawTitle = it?.title || '';
@@ -716,6 +741,8 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
     if (JUNK_RE.test(title)) { rejJunk++; if (debug && dbg.junk.length < 8) dbg.junk.push(rawTitle.slice(0, 80)); continue; }
     // v6.114: merchandise, not a figure (cross-brand may list Funko etc. on purpose).
     if (meta.line !== 'cross-brand' && MERCH_RE.test(title)) { rejJunk++; if (debug && dbg.junk.length < 8) dbg.junk.push(`[merch] ${rawTitle.slice(0, 80)}`); continue; }
+    // v6.115: an accessory on its own ("Mermista Shield", "Beast Man Whip").
+    if (isAccessoryOnly(title, normTitle)) { rejJunk++; if (debug && dbg.junk.length < 8) dbg.junk.push(`[accessory] ${rawTitle.slice(0, 80)}`); continue; }
     // v6.114: one of the figure's catalog variants ("Scratchin Sound Catra" for Catra).
     if (variants.length && variants.some(ws => ws.every(w => normTitle.includes(' ' + w + ' ')))) {
       rejLine++; if (debug && dbg.line.length < 8) dbg.line.push(`[variant] ${rawTitle.slice(0, 80)}`);
