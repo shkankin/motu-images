@@ -1727,12 +1727,12 @@ function migrateOrderedToOwned(id) {
   // here, so tapping Owned and then back to Ordered (a mis-tap, or "not
   // arrived after all") showed an empty Order Details box. They're harmless
   // while Owned (only the Ordered tab shows them), and orderedFrom also feeds
-  // Stats → By shop. The note and price copies are added once, never twice.
+  // Stats → By shop. The price copy is added once, never twice.
+  // v8.50 (owner: notes are personal): the shop goes ONLY to Where Purchased.
+  // It was also written into the copy's notes as "Ordered from: X" (v8.16,
+  // before Where Purchased existed in v8.39). Old notes are left as they are;
+  // getVendorOf still reads them for figures from before v8.39.
   if (e.orderedFrom && !copy.purchasedFrom) copy.purchasedFrom = e.orderedFrom;   // v8.39
-  if (e.orderedFrom) {
-    const prefix = `Ordered from: ${e.orderedFrom}`;
-    if (!(copy.notes || '').includes(prefix)) copy.notes = copy.notes ? `${prefix}\n${copy.notes}` : prefix;
-  }
   if (e.orderedPaid != null && e.orderedPaid !== '' && !copy.paid) copy.paid = String(e.orderedPaid);
 }
 

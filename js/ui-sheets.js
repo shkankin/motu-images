@@ -43,7 +43,7 @@ import {
 } from './share.js';
 import { renderStatsSheet, renderMissingDetailsSheet, renderSoldSheet } from './stats.js';
 import { pushNav } from './handlers.js';
-import { isPricingConfigured, fetchPricing, getPriceAge, renderEbaySalesSheet } from './pricing.js';   // v8.13: offline prices; v8.18: sales list
+import { isPricingConfigured, fetchPricing, getPriceAge, renderEbaySalesSheet, getCachedAskingPrice, getCachedPriceKind } from './pricing.js';   // v8.13: offline prices; v8.18: sales list; v8.50: Price Watch
 
 // § RENDER-SHEETS ── renderSheet, filter/sort/import/export/theme/menu/stats/edit/batch/share sheets ──
 // v7.60: the sheet-body builder, extracted from renderSheet so a sheet can
@@ -81,6 +81,7 @@ function buildSheetBody() {
   else if (S.sheet === 'locations') body = renderLocationsSheet();
   else if (S.sheet === 'packEdit') body = renderPackEditSheet();   // v7.82
   else if (S.sheet === 'ebaySales') body = renderEbaySalesSheet();   // v8.18
+  else if (S.sheet === 'priceWatch') body = renderPriceWatchSheet();   // v8.50
   return body;
 }
 
@@ -99,7 +100,7 @@ window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
   const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
-    packEdit: 'Edit Pack', ebaySales: 'eBay Sales',
+    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch',
   };
   let body = buildSheetBody();
 
@@ -419,6 +420,15 @@ function renderMenuSheet() {
   html += _menuBtn({ action: 'open-sheet', sheet: 'stats',   glyph: icon(ICO.chart, 20), label: 'Stats' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'share',   glyph: icon(ICO.heart, 20), label: 'Want List',   // v8.31 (#18): heart, like the Wishlist tab
                      hint: 'Share yours, and revisit lists you\'ve viewed' });
+  // v8.50: the daily "at or below your target price" alert had nowhere to
+  // find it again once the toast was gone.
+  {
+    const pw = _priceWatchRows();
+    const nDeal = pw.filter(r => r.deal).length;
+    html += _menuBtn({ action: 'open-sheet', sheet: 'priceWatch', glyph: icon(ICO.tag, 20), label: 'Price Watch',
+                       hint: pw.length ? `${pw.length} figure${pw.length === 1 ? '' : 's'} with a target price · past price alerts` : 'Set a Target Price on a Wishlist figure to watch it',
+                       badge: nDeal ? `<span style="padding:3px 8px;border-radius:999px;background:var(--gn);color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px">${nDeal} at target</span>` : '' });
+  }
   html += _menuBtn({ action: 'menu-open-locations',          glyph: icon(ICO.pin, 20),   // v8.31 (#18): was the Ordered box icon
                      label: nLoc ? `Locations (${nLoc})` : 'Locations' });
   html += _menuBtn({ action: 'menu-manage-collections',      glyph: icon(ICO.sort, 20), label: 'Manage Collections' });
@@ -673,6 +683,69 @@ function renderAboutSheet() {
 // v6.31: Wishlist history sheet. Lists previously-viewed shared want
 // lists with timestamps, names of the first few figures, and a
 // re-open button for each.
+// § PRICE WATCH (v8.50) ──────────────────────────────────────────────
+// Owner: "a popup said a figure I'm watching was below my wanted price, I
+// missed it and have no idea how to find that info now." The alert is a
+// once-a-day toast (app.js). This sheet is where it lives afterwards: every
+// Wishlist/Ordered figure with a Target Price — the ones at or below it
+// first — and the last 10 alerts as they were shown. Prices are the last
+// ones the app fetched (no network here), same as the alert and DEAL badge.
+function _priceWatchRows() {
+  const rows = [];
+  for (const f of S.figs) {
+    const c = S.coll[f.id];
+    if (!c || (c.status !== 'wishlist' && c.status !== 'ordered')) continue;
+    const t = parseFloat(c.targetPrice);
+    if (!Number.isFinite(t)) continue;
+    const p = getCachedAskingPrice(f);
+    rows.push({ f, t, p, deal: p != null && p <= t, ordered: c.status === 'ordered' });
+  }
+  return rows;
+}
+function renderPriceWatchSheet() {
+  const rows = _priceWatchRows();
+  let log = store.get('motu-deal-alerts');
+  if (!Array.isArray(log)) log = [];
+  const money = n => '$' + Number(n).toFixed(2);
+  const when = ts => { const d = new Date(ts); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`; };
+  const head = t => `<div class="text-xs text-upper text-dim" style="padding:14px 4px 6px;letter-spacing:1.2px">${t}</div>`;
+  const figRow = r => {
+    const img = (S.customPhotos[r.f.id] && photoStore.get(r.f.id)) || (!S.imgErrors[r.f.id] && r.f.image) || '';
+    const word = getCachedPriceKind(r.f) === 'sold' ? 'Selling for' : 'Asking';
+    const line = r.p == null ? `No price fetched yet · your target ${money(r.t)}`
+      : `${word} ${money(r.p)} · your target ${money(r.t)}`;
+    return `<button data-action="loc-open-fig" data-fig-id="${esc(r.f.id)}" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 0;border:none;background:none;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);text-align:left;cursor:pointer">
+      <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--bg3);flex-shrink:0;display:flex;align-items:center;justify-content:center">
+        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(r.f.name[0] || '?')}</span>`}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.f.name)}${r.ordered ? ' <span style="color:var(--t3);font-size:11px;font-weight:400">· Ordered</span>' : ''}</div>
+        <div style="font-size:11px;color:${r.deal ? 'var(--gn)' : 'var(--t3)'}">${r.deal ? '✓ ' : ''}${line}</div>
+      </div>
+      <span style="color:var(--t3)">${icon(ICO.chevR, 14)}</span>
+    </button>`;
+  };
+  if (!rows.length && !log.length) {
+    return `<div style="text-align:center;padding:28px 12px;color:var(--t3);font-size:13px;line-height:1.5">Nothing watched yet.<br>Open a Wishlist figure and set a <strong>Target Price</strong> under Price Watch. Once a day the app tells you when one is at or below it, and the alerts are kept here.</div>`;
+  }
+  const deals = rows.filter(r => r.deal).sort((a, b) => a.p / a.t - b.p / b.t);
+  const rest = rows.filter(r => !r.deal).sort((a, b) => (a.p == null) - (b.p == null) || a.p / a.t - b.p / b.t);
+  let h = `<div style="font-size:12px;color:var(--t3);line-height:1.5;margin-bottom:4px">Wishlist figures with a Target Price, using the last eBay price the app fetched. Open a figure to refresh its price.</div>`;
+  h += head(`At or below your target (${deals.length})`);
+  h += deals.length ? deals.map(figRow).join('') : `<div style="font-size:12px;color:var(--t3);padding:4px">None right now.</div>`;
+  if (rest.length) h += head(`Watching (${rest.length})`) + rest.map(figRow).join('');
+  h += head('Past alerts');
+  if (!log.length) h += `<div style="font-size:12px;color:var(--t3);padding:4px">No alerts yet. They're kept here once one has shown.</div>`;
+  for (const a of log) {
+    const items = Array.isArray(a.items) ? a.items : [];
+    h += `<div style="padding:9px 4px;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent)">
+      <div style="font-size:12px;font-weight:600;color:var(--t2)">${esc(when(a.ts))} · ${items.length} figure${items.length === 1 ? '' : 's'} at or below target</div>
+      ${items.map(it => `<div style="font-size:11px;color:var(--t3);margin-top:2px">${esc(it.name || it.id)} — ${money(it.price)} (target ${money(it.target)})</div>`).join('')}
+    </div>`;
+  }
+  return h;
+}
+
 function renderWishlistHistorySheet() {
   const arr = (typeof window.getWishlistHistory === 'function') ? window.getWishlistHistory() : [];
   if (!arr.length) {

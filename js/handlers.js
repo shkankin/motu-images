@@ -988,6 +988,27 @@ window.addEventListener('popstate', e => {
       return;
     }
 
+    // v8.50 (owner: "back usually only exits"): the All, Collection and
+    // Wishlist lists aren't the top. Back used to land here from any of them
+    // and offer "Press back again to exit". It now returns to the screen you
+    // came from — the history entry being popped TO (pushNav records the
+    // state after each move) — or, with nothing to return to, to Lines.
+    // Only Lines asks before exiting.
+    if (S.tab !== 'lines') {
+      const st = e.state;
+      if (st && st.tab && !st.sheet && (st.tab !== S.tab || st.activeLine)) {
+        S.tab = st.tab;
+        S.activeLine = st.activeLine || null;
+        S.activeSubline = st.activeLine ? (st.activeSubline || null) : null;
+      } else {
+        S.tab = 'lines'; S.activeLine = null; S.activeSubline = null;
+      }
+      S.savedScroll = 0;
+      S._justNavigated = true;
+      render();
+      return;
+    }
+
     // At root — show "tap again to exit" toast on the FIRST root-level back.
     // v6.07: The previous implementation called history.pushState() to absorb
     // the back, which was growing the history stack on every root-level back

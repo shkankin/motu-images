@@ -495,7 +495,10 @@ registerAll({
 
   // Location sheet
   'loc-sheet-back': () => window.patchLocSheet?.(null),
-  'loc-open-fig':   (e, el, d) => { window.closeSheet?.(); window.openFig?.(d.figId); },
+  // v8.50: openFig dismisses the sheet itself. closeSheet() first queued a
+  // history.back() that landed AFTER openFig's push and closed the figure
+  // again — tapping a figure in Locations (and Price Watch) did nothing.
+  'loc-open-fig':   (e, el, d) => window.openFig?.(d.figId),
   'loc-drill':      (e, el, d) => window.patchLocSheet?.(d.loc),
 
   // v7.79: Community Packs (Manage Collections section). The file input

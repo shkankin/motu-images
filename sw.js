@@ -3,6 +3,24 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.50 changelog:
+//   • CACHE bumped to v8.50. No service-worker logic change.
+//   • Price Watch (owner missed the "at or below your target price" alert
+//     and couldn't find it again): Menu → Price Watch lists every Wishlist
+//     or Ordered figure with a Target Price — the ones at or below it first,
+//     with the price and the target — and the last 10 alerts as shown. The
+//     alert's View opens it (it opened the whole Wishlist).
+//   • Marking an Ordered figure Owned no longer writes "Ordered from: X"
+//     into the copy's notes (owner: notes are personal). The shop still
+//     goes to Where Purchased. Existing notes are left alone.
+//   • Back on the All, Collection or Wishlist list returns to the screen you
+//     came from, or to Lines — it offered "Press back again to exit" there.
+//     Only Lines asks before exiting.
+//   • FIX: tapping a figure in Locations didn't open it (closing the sheet
+//     went back in history after the figure had opened, and closed it).
+//   • figures-editor v1.49.0: the field you're typing in stays above the
+//     phone keyboard.
+//
 // v8.49 changelog:
 //   • CACHE bumped to v8.49. No service-worker logic change.
 //   • FIX (owner screen recording, She-Ra list): scrolling back up a list
@@ -2690,7 +2708,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.49';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.50';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

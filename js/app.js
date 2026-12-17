@@ -380,17 +380,23 @@ async function init() {
       const last = store.get(DEAL_TS_KEY) || 0;
       if (Date.now() - last < 24 * 60 * 60 * 1000) return;
       let deals = 0;
+      const items = [];
       for (const f of S.figs) {
         const c = S.coll[f.id];
         if (!c || (c.status !== 'wishlist' && c.status !== 'ordered')) continue;
         const t = parseFloat(c.targetPrice);
         if (!Number.isFinite(t)) continue;
         const a = pricing.getCachedAskingPrice(f);
-        if (a != null && a <= t) deals++;
+        if (a != null && a <= t) { deals++; items.push({ id: f.id, name: f.name, price: a, target: t }); }
       }
       if (!deals) return;
       store.set(DEAL_TS_KEY, Date.now());
-      renderMod.toastAction(`${deals} want-list figure${deals === 1 ? '' : 's'} at or below your target price`, 'View', () => window.goToFiltered?.('wishlist'));
+      // v8.50 (owner missed the alert and couldn't find it again): keep what
+      // it said — Menu → Price Watch lists the last 10 alerts — and View
+      // opens that sheet instead of the whole Wishlist.
+      const log = store.get('motu-deal-alerts');
+      store.set('motu-deal-alerts', [{ ts: Date.now(), items: items.slice(0, 30) }, ...(Array.isArray(log) ? log : [])].slice(0, 10));
+      renderMod.toastAction(`${deals} want-list figure${deals === 1 ? '' : 's'} at or below your target price`, 'View', () => window.openSheet?.('priceWatch'));
     } catch {}
   }, 6000);
 
