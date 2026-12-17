@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.112
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.113
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,19 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.113 — WHICH LISTINGS (app v8.52; owner: a vintage Netossa price alert
+// said $53 and the listing couldn't be found):
+//   • Asking answers carry the listings they were worked out from:
+//     asking.listings = [{ t: title, p: price, b: 'sealed'|'loose', u: link }],
+//     cheapest first (up to 12), and asking.q = the eBay search used. The app
+//     lists them under "See listings". Titles and prices only — what eBay's
+//     search already shows anyone.
+//   • Vintage ('original'): titles naming a modern line (Classics, MOTUC,
+//     Origins, Masterverse, Super7, Matty…) are rejected even when they also
+//     say "vintage", "1980s" or "Filmation". The $53 was a sealed Classics
+//     Netossa titled "…NETOSSA Filmation Princess of Power MOTU SEALED".
+//     Other lines keep the old order (their line word wins), on purpose.
 //
 // v6.112 — HARDENING (hostile review #6, #22, #23, #31, #37):
 //   • With APP_KEY set, a request WITHOUT the key is answered from the cache
@@ -107,6 +120,7 @@ const CACHE_TTL_SECONDS = 24 * 60 * 60;
 const MIN_SAMPLES_DEFAULT = 1;          // v6.56: keep low-sample data, flag confidence
 const DEFAULT_CHAIN = 'community,ebay-active';
 const BULK_MAX = 50;
+const LISTINGS_MAX = 12;                // v6.113: asking listings sent back per figure (cheapest first)
 const BULK_LIVE_MAX = 20;               // v6.112 (#22): live provider lookups per bulk request (Free plan: 50 subrequests)
 const NEG_TTL_SECONDS = 60 * 60;        // v6.112 (#6): "no data" answers
 const ERR_TTL_SECONDS = 5 * 60;         // v6.112 (#6): provider errors
@@ -372,6 +386,9 @@ function shapeResult(figId, raw, providerName, env) {
   };
   // v6.60-fix2: pass _debug through when present so ?debug=1 actually works.
   if (raw?._debug) out._debug = raw._debug;
+  // v6.113: the asking listings and the search they came from.
+  if (Array.isArray(raw?.listings)) out.listings = raw.listings;
+  if (typeof raw?.q === 'string') out.q = raw.q;
   return out;
 }
 
@@ -553,9 +570,14 @@ async function ebayActiveProvider(figId, env, meta = {}) {
   const data = JSON.parse(rawBody);
   const items = data.itemSummaries || [];
 
-  const rows = items.map(it => ({ title: it?.title || '', price: parseFloat(it?.price?.value) }));
+  const rows = items.map(it => ({ title: it?.title || '', price: parseFloat(it?.price?.value), id: String(it?.legacyItemId || String(it?.itemId || '').split('|')[1] || '') }));
   const debug = !!meta._debug;
-  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta);
+  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta, { tagRows: true });
+  // v6.113: the listings behind the price, cheapest first, so the app can
+  // show which ones they were ("See listings").
+  const listings = rows.filter(r => r._bucket && Number.isFinite(r.price))
+    .sort((a, b) => a.price - b.price).slice(0, LISTINGS_MAX)
+    .map(r => ({ t: r.title.slice(0, 100), p: round2(r.price), b: r._bucket, ...(/^\d{6,20}$/.test(r.id) ? { u: 'https://www.ebay.com/itm/' + r.id } : {}) }));
   const filterParts = [];
   if (rejJunk)  filterParts.push(`${rejJunk} junk`);
   if (rejLine)  filterParts.push(`${rejLine} off-line`);
@@ -565,6 +587,7 @@ async function ebayActiveProvider(figId, env, meta = {}) {
     loose:  bucketStats(loose),
     source: 'ebay-active',
     note:   `Active listings (asking prices) for "${queryName}" — not sold prices${filterParts.length ? ` · filtered ${filterParts.join(', ')}` : ''}`,
+    listings, q: queryName,   // v6.113
   };
   if (debug) out._debug = { query: queryName, total: items.length, kept: sealed.length + loose.length, rejected: dbg, keptSealed, keptLoose };
   return out;
@@ -665,6 +688,14 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
     // also requires every significant word of the figure's own name.
     if (nameTokens.length && !nameTokens.every(t => new RegExp('\\b' + t + '\\b').test(normTitle))) {
       rejLine++; if (debug && dbg.line.length < 8) dbg.line.push(`[name] ${rawTitle.slice(0, 80)}`);
+      continue;
+    }
+    // v6.113: vintage only — a modern line named in the title rejects it even
+    // when it also says "vintage"/"Filmation" ("Masters of Universe Classics
+    // NETOSSA Filmation … SEALED" counted as a $53 sealed vintage Netossa).
+    // Other lines keep required-first: "Origins … vintage style" is Origins.
+    if (meta.line === 'original' && lineNegative && lineNegative.test(title)) {
+      rejLine++; if (debug && dbg.line.length < 8) dbg.line.push(rawTitle.slice(0, 80));
       continue;
     }
     const hasRequired = !lineRequired || lineRequired.test(title);
@@ -859,7 +890,9 @@ const LINE_NEGATIVE_TERMS = {
   'origins':        /\b(vintage|vtg|198[0-9]|199[0-9]|1980s?|1990s?|filmation|motuc|classics|masterverse|super ?7|club grayskull|mondo|200x toy line|new adventures of he[- ]?man)\b/i,
   'classics':       /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|masterverse|super ?7|mondo|200x|new adventures|kids[- ]?core)\b/i,
   'masterverse':    /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|super ?7|mondo|200x|new adventures|kids[- ]?core)\b/i,
-  'original':       /\b(origins|motuc|classics|masterverse|super ?7|mondo|200x|kids[- ]?core|movie 2025|2023 reissue|retro play)\b/i,
+  // v6.113: checked FIRST for vintage (see classifyListings) — modern lines
+  // put "vintage", "1980s" and "Filmation" in their titles too.
+  'original':       /\b(origins|motuc|classics|masterverse|masters ?verse|super ?7|mondo|200x|kids[- ]?core|movie 2025|2023 reissue|retro play|matty(?: ?collector)?|mattel creations|chronicles|netflix)\b/i,
   '200x':           /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|masterverse|super ?7|mondo|new adventures|kids[- ]?core)\b/i,
   'new-adventures': /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|masterverse|super ?7|mondo|200x|kids[- ]?core)\b/i,
   'super7':         /\b(vintage|vtg|198[0-9]|1980s?|origins|motuc|classics|masterverse|mondo|200x|new adventures|kids[- ]?core)\b/i,
@@ -1340,14 +1373,16 @@ async function addMarketDetail(figId, out, env, ctx, meta = {}, opts = {}) {
   if (!out || typeof out !== 'object' || out.source === 'error') return out;
   const res = { ...out };
   try {
+    // v6.113: listings + search go inside asking only — not twice.
+    delete res.listings; delete res.q;
     if (out.source === 'ebay-active') {
-      if (out.sealed || out.loose) res.asking = { sealed: out.sealed, loose: out.loose, asof: out.asof };
+      if (out.sealed || out.loose) res.asking = { sealed: out.sealed, loose: out.loose, asof: out.asof, ...(out.listings ? { listings: out.listings } : {}), ...(out.q ? { q: out.q } : {}) };
     } else {
       let ask = await env.PRICING_CACHE.get('ask:' + figId, { type: 'json' });
       if (!ask && !opts.bulk && env.EBAY_APP_ID && !meta._debug && !(opts.request && await checkMissRateLimit(opts.request, env, ctx))) {
         const raw = await ebayActiveProvider(figId, env, meta);
         const shaped = shapeResult(figId, raw, 'ebay-active', env);
-        ask = { sealed: shaped.sealed, loose: shaped.loose, asof: shaped.asof };
+        ask = { sealed: shaped.sealed, loose: shaped.loose, asof: shaped.asof, ...(shaped.listings ? { listings: shaped.listings } : {}), ...(shaped.q ? { q: shaped.q } : {}) };
         ctx.waitUntil(env.PRICING_CACHE.put('ask:' + figId, JSON.stringify(ask), { expirationTtl: CACHE_TTL_SECONDS }));
       }
       if (ask && (ask.sealed || ask.loose)) res.asking = ask;
