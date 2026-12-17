@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <!-- ════════════════════════════════════════════════════════════════
      figures-editor.html  v1.29.0  (real Pages status, not CDN propagation)
        • v1.29.0: The "is it live?" pill (v1.23.0 below) checked raw CDN
@@ -484,6 +484,9 @@
   /* The "is it live?" pill floats just above the bottom bar instead of on it
      (on a phone it sat on top of the Commit button). --dlh = bar height. */
   #liveStatus { bottom: calc(var(--dlh, 0px) + 14px) !important; }
+  /* v1.49.0: while the phone keyboard is up, the bottom bar and the pill
+     step aside — on a phone they took ~110px of what the keyboard leaves. */
+  body.kb-open #downloadBar, body.kb-open #liveStatus { display: none !important; }
   @media (max-width: 600px) {
     .container { padding: 12px; padding-bottom: 150px; }
     .download-bar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
@@ -762,7 +765,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.48.0';   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
+const EDITOR_VERSION = 'v1.49.0';   // v1.49.0: the field you're typing in stays above the phone keyboard — the keyboard shrinks the page (interactive-widget=resizes-content), the bottom Commit bar steps aside while it's up, and a field it still covers is scrolled into view.
+// prev: v1.48.0   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
 // prev: v1.47.0   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
 // prev: v1.46.0   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
 // prev: v1.45.2   // v1.45.2: a staged photo shows the bottom bar with Commit (a photo-only change left it hidden), and the "image(s) staged" note survives field edits.
@@ -2469,6 +2473,42 @@ function _syncDlh() {
   document.documentElement.style.setProperty('--dlh', h + 'px');
 }
 window.addEventListener('resize', () => _syncDlh());
+
+// v1.49.0 (owner: "the keyboard is constantly covering the text block I'm
+// typing in"). Three parts:
+//  • the viewport meta asks for interactive-widget=resizes-content, so on
+//    Android Chrome the keyboard shrinks the page instead of sliding over
+//    it, and the browser keeps the focused field in the part that's left;
+//  • while the keyboard is up (touch screens) the bottom Commit bar and the
+//    "is it live?" pill step aside (body.kb-open), then come back;
+//  • a field still covered (another browser, a field low in a modal) is
+//    scrolled to the middle of what's visible — when it gets focus, or when
+//    the keyboard opens, not on every resize, so scrolling isn't fought.
+(function keepFieldAboveKeyboard() {
+  const TEXT = /^(text|search|number|email|url|tel|password|date|month)$/;
+  const isText = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && TEXT.test(el.type || 'text')) || el.isContentEditable);
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const vv = window.visualViewport;
+  const viewH = () => (vv ? vv.height : window.innerHeight);
+  let fullH = viewH(), lastW = window.innerWidth, wasKb = false, timer = 0;
+  function check(reveal) {
+    if (window.innerWidth !== lastW) { lastW = window.innerWidth; fullH = viewH(); }   // rotated
+    const h = viewH(), el = document.activeElement;
+    if (!isText(el)) fullH = Math.max(fullH, h);
+    const kb = isText(el) && h < fullH - 120;   // the address bar alone is ~56px
+    if (touch) { document.body.classList.toggle('kb-open', kb); _syncDlh(); }
+    if (isText(el) && (reveal || (kb && !wasKb))) {
+      const top = vv ? vv.offsetTop : 0;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > top + h - 8 || r.top < top + 8) el.scrollIntoView({ block: 'center' });
+    }
+    wasKb = kb;
+  }
+  const soon = (d, reveal) => { clearTimeout(timer); timer = setTimeout(() => check(reveal), d); };
+  document.addEventListener('focusin', e => { if (isText(e.target)) soon(350, true); });
+  document.addEventListener('focusout', () => soon(80, false));
+  (vv || window).addEventListener('resize', () => soon(60, false));
+})();
 
 // v1.46.0: the bottom bar's summary in 🎒 Loadouts.
 function _loDlSummary(approvedN, rejectedN, imgNote) {
