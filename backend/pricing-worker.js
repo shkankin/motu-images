@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.113
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.114
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,28 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.114 — WHICH LISTINGS COUNT (app v8.53). Measured on real eBay results
+// for six vintage figures before building: vintage LOOSE prices — the ones
+// the app uses for vintage — rested on 0–4 listings (Catra 2, He-Man 1,
+// Skeletor 1, Netossa and Mermista none) and some were other figures.
+//   • Vintage: a listing must name the figure (as sold prices already did) —
+//     "1984 Princess of Power She-Ra … Loose" counted toward Catra.
+//   • Vintage: eBay's condition "Pre-owned"/"Used" counts as loose when the
+//     title doesn't say. "Brand New" does NOT count as sealed for vintage:
+//     it brought in 2024 Vintage Collection reissues, Funko, party plates,
+//     erasers. After: Catra loose 71 listings, Netossa 8, Mermista 11,
+//     Beast Man 84, Skeletor 40 — spot-checked, nearly all the right figure.
+//   • Every line: the app sends the figure's variants (?x= / bulk "x": the
+//     extra words of catalog figures whose name contains this one —
+//     "scratchin sound|shower power|storm" for Catra); a title with all the
+//     words of one is left out. Skeletor's sealed price was mostly Battle
+//     Armor Skeletor.
+//   • Every line but cross-brand: merchandise words (kite, eraser, crayons,
+//     wallet, flashlight, lunch box, puzzle, costume, VHS, Funko, tote…)
+//     reject a listing. Vintage also rejects "Vintage Collection".
+//   • Known limit: "He-Man" is in most MOTU titles, so his own listings
+//     still include other figures; no worse than before.
 //
 // v6.113 — WHICH LISTINGS (app v8.52; owner: a vintage Netossa price alert
 // said $53 and the listing couldn't be found):
@@ -172,6 +194,12 @@ export default {
       if (invalid.length) return json({ error: 'invalid figIds', invalid }, 400, cors);
       const rawMeta = (body.meta && typeof body.meta === 'object') ? body.meta : {};
       const meta = { line: cleanLine(rawMeta.line), wave: rawMeta.wave, year: rawMeta.year };
+      // v6.114: per-figure variants — body.x = { figId: "scratchin sound|storm" }.
+      const xs = (body.x && typeof body.x === 'object' && !Array.isArray(body.x)) ? body.x : {};
+      const metaFor = id => {
+        const x = Object.prototype.hasOwnProperty.call(xs, id) ? parseVariants(xs[id]) : undefined;
+        return x ? { ...meta, x } : meta;
+      };
       const fresh = body.fresh === true;
       const keyed = await hasAppKey(request, env);
       // v6.112: live lookups are shared out — at most BULK_LIVE_MAX per request;
@@ -187,8 +215,8 @@ export default {
       const results = await Promise.all(
         // v6.105: bulk never starts paid sold runs (noStart) — it only reads
         // sold results that single-figure lookups already paid for.
-        ids.map(id => getPricing(id, env, ctx, meta, { fresh, noStart: true, live, request, keyed })
-          .then(d => addMarketDetail(id, d, env, ctx, meta, { bulk: true }))   // v6.110
+        ids.map(id => getPricing(id, env, ctx, metaFor(id), { fresh, noStart: true, live, request, keyed })
+          .then(d => addMarketDetail(id, d, env, ctx, metaFor(id), { bulk: true }))   // v6.110
           .catch(e => {
           // v6.111: log the upstream text, don't hand it to the caller.
           console.log('bulk pricing error', id, String(e?.stack || e));
@@ -208,6 +236,7 @@ export default {
         line: cleanLine(url.searchParams.get('line')),
         wave: url.searchParams.get('wave') || undefined,
         year: url.searchParams.get('year') || undefined,
+        x: parseVariants(url.searchParams.get('x')),   // v6.114
       };
       // v6.59: ?fresh=1 bypasses the worker KV cache so the in-app refresh
       // button can re-query eBay through the new filters without manual KV deletes.
@@ -570,9 +599,14 @@ async function ebayActiveProvider(figId, env, meta = {}) {
   const data = JSON.parse(rawBody);
   const items = data.itemSummaries || [];
 
-  const rows = items.map(it => ({ title: it?.title || '', price: parseFloat(it?.price?.value), id: String(it?.legacyItemId || String(it?.itemId || '').split('|')[1] || '') }));
+  // v6.114: vintage — eBay's used conditions count as loose when the title
+  // doesn't say (never "new" as sealed: reissues and merchandise are "new").
+  const vintage = meta.line === 'original';
+  const used = it => /^[3-6]\d{3}$/.test(String(it?.conditionId || '')) || /^(pre-?owned|used)\b/i.test(String(it?.condition || ''));
+  const rows = items.map(it => ({ title: it?.title || '', price: parseFloat(it?.price?.value), id: String(it?.legacyItemId || String(it?.itemId || '').split('|')[1] || ''),
+    ...(vintage && used(it) ? { condition: 'Used' } : {}) }));
   const debug = !!meta._debug;
-  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta, { tagRows: true });
+  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta, { tagRows: true, requireName: vintage });
   // v6.113: the listings behind the price, cheapest first, so the app can
   // show which ones they were ("See listings").
   const listings = rows.filter(r => r._bucket && Number.isFinite(r.price))
@@ -599,6 +633,9 @@ async function ebayActiveProvider(figId, env, meta = {}) {
 // additions are opt-in (requireName, condition) so ebay-active is unchanged.
 function classifyListings(rows, figId, meta = {}, opts = {}) {
   const nameTokens = opts.requireName ? figNameTokens(figId) : [];
+  const variants = Array.isArray(meta.x) ? meta.x : [];   // v6.114: from parseVariants
+  // v6.114: merchandise that names a figure and says "sealed"/"new".
+  const MERCH_RE = /\b(kites?|erasers?|crayons?|wallets?|flashlights?|zipper|napkins|party plates|paper plates|slime can|lunch ?box(?:es)?|thermos|puzzles?|costumes?|toothbrush|bubble bath|sleeping bag|coloring book|story ?book|cassette|vhs|dvd|pillow(?:case)?|board game|card game|trading cards?|mugs?|funko|tote|satchel|backpack|duffle|gym bag)\b/i;
   // v6.58: sealed markers — strict, no bare \bnew\b.
   // v6.60-fix4: expanded with real-world phrasings seen in eBay listings.
   // v6.60-fix5: split into STRICT (always sealed) and HINT (sealed only for
@@ -677,6 +714,13 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
     const title = rawTitle.toLowerCase();
     const normTitle = ' ' + title.replace(/[^a-z0-9]+/g, ' ') + ' ';
     if (JUNK_RE.test(title)) { rejJunk++; if (debug && dbg.junk.length < 8) dbg.junk.push(rawTitle.slice(0, 80)); continue; }
+    // v6.114: merchandise, not a figure (cross-brand may list Funko etc. on purpose).
+    if (meta.line !== 'cross-brand' && MERCH_RE.test(title)) { rejJunk++; if (debug && dbg.junk.length < 8) dbg.junk.push(`[merch] ${rawTitle.slice(0, 80)}`); continue; }
+    // v6.114: one of the figure's catalog variants ("Scratchin Sound Catra" for Catra).
+    if (variants.length && variants.some(ws => ws.every(w => normTitle.includes(' ' + w + ' ')))) {
+      rejLine++; if (debug && dbg.line.length < 8) dbg.line.push(`[variant] ${rawTitle.slice(0, 80)}`);
+      continue;
+    }
     // v6.60-fix5: multi-figure bundle rejection. If the title names another
     // MOTU character, it's almost certainly priced as a multi-figure bundle.
     if (countOtherCharacters(title) >= 1) {
@@ -892,7 +936,7 @@ const LINE_NEGATIVE_TERMS = {
   'masterverse':    /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|super ?7|mondo|200x|new adventures|kids[- ]?core)\b/i,
   // v6.113: checked FIRST for vintage (see classifyListings) — modern lines
   // put "vintage", "1980s" and "Filmation" in their titles too.
-  'original':       /\b(origins|motuc|classics|masterverse|masters ?verse|super ?7|mondo|200x|kids[- ]?core|movie 2025|2023 reissue|retro play|matty(?: ?collector)?|mattel creations|chronicles|netflix)\b/i,
+  'original':       /\b(origins|motuc|classics|masterverse|masters ?verse|super ?7|mondo|200x|kids[- ]?core|movie 2025|2023 reissue|retro play|matty(?: ?collector)?|mattel creations|chronicles|netflix|vintage collection)\b/i,
   '200x':           /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|masterverse|super ?7|mondo|new adventures|kids[- ]?core)\b/i,
   'new-adventures': /\b(vintage|vtg|198[0-9]|1980s?|filmation|origins|motuc|classics|masterverse|super ?7|mondo|200x|kids[- ]?core)\b/i,
   'super7':         /\b(vintage|vtg|198[0-9]|1980s?|origins|motuc|classics|masterverse|mondo|200x|new adventures|kids[- ]?core)\b/i,
@@ -946,6 +990,17 @@ function figIdToQuery(figId, meta = {}) {
 // cached eBay OAuth token back through the normal cache path (pre-launch
 // review, blocker). Internal keys now also use a ':' prefix, which no figure
 // id can contain — two independent locks.
+// v6.114: "scratchin sound|storm" → [['scratchin','sound'],['storm']]. Only
+// short lowercase words; anything else is dropped, never echoed back.
+function parseVariants(v) {
+  if (typeof v !== 'string' || !v) return undefined;
+  const out = [];
+  for (const g of v.toLowerCase().split('|').slice(0, 20)) {
+    const ws = g.split(/\s+/).filter(w => /^[a-z0-9]{3,24}$/.test(w)).slice(0, 6);
+    if (ws.length) out.push(ws);
+  }
+  return out.length ? out : undefined;
+}
 function isValidFigId(s) {
   return typeof s === 'string' && s.length > 0 && s.length < 200 && /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(s);
 }
