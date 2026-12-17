@@ -22,7 +22,7 @@ import {
   photoStore, _opfsReady,
 } from './photos.js';
 import {
-  loadOverrides, applyOverrides, fetchFigs, migrateColl,
+  loadOverrides, applyOverrides, fetchFigs, migrateColl, moveOrderedFromNotes,
   rebuildFigIndex, saveColl, loadPersistedNewFigIds, mergeCustomSublines,
   backupDue, getBackupMeta, resetCollBaseline,
 } from './data.js';
@@ -151,6 +151,7 @@ async function init() {
   const storedColl = c;
   const rec = journalRecover(c, seqOf('motu-c2'), !readFailed('motu-c2'));
   if (rec.changed) c = rec.coll;
+  let notesMoved = null;   // v8.51
   if (c) {
     let _stripped = false;
     let loaded = Object.fromEntries(Object.entries(c).map(([id, entry]) => {
@@ -169,11 +170,12 @@ async function init() {
     // this used to serialize the whole collection twice on every cold start.
     const mig = {};
     loaded = migrateColl(loaded, mig);
+    notesMoved = moveOrderedFromNotes(loaded);   // v8.51: "Ordered from: X" note lines → Where Purchased
     S.coll = loaded;
     // v8.24: the save baseline is what is STORED, so journal entries and
     // migrated entries go out as a patch; untouched entries are never rewritten.
     resetCollBaseline(storedColl || {});
-    if (rec.changed || mig.changed || _stripped) saveColl();
+    if (rec.changed || mig.changed || _stripped || notesMoved.moved) saveColl();
   }
   // v6.72 CRITICAL: only after this point is it safe to persist S.coll.
   // The pagehide/beforeunload/visibilitychange flush in data.js previously
@@ -192,6 +194,10 @@ async function init() {
     S._collReadFailed = true;
   } else {
     S._collLoaded = true;
+  }
+  if (notesMoved?.moved && S._collLoaded) {
+    const { moved, kept } = notesMoved;
+    setTimeout(() => toast(`Moved ${moved} "Ordered from" note${moved === 1 ? '' : 's'} into Where Purchased${kept ? ` · ${kept} left in notes: Where Purchased names another shop` : ''}`), 1500);
   }
   // Load persisted recent changes
   const rc = store.get('motu-recent');

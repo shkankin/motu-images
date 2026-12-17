@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.51 changelog:
+//   • CACHE bumped to v8.51. No service-worker logic change.
+//   • The "Ordered from: X" lines older versions wrote into a copy's notes
+//     (v8.16–v8.49) move into that copy's Where Purchased on load — when it's
+//     blank or already names the same shop — and leave the notes. A line
+//     naming a different shop than Where Purchased stays. A toast says how
+//     many moved, once. Restoring an old backup tidies its lines the same way.
+//
 // v8.50 changelog:
 //   • CACHE bumped to v8.50. No service-worker logic change.
 //   • Price Watch (owner missed the "at or below your target price" alert
@@ -2708,7 +2716,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.50';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.51';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

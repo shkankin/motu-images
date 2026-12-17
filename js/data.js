@@ -1730,8 +1730,8 @@ function migrateOrderedToOwned(id) {
   // Stats → By shop. The price copy is added once, never twice.
   // v8.50 (owner: notes are personal): the shop goes ONLY to Where Purchased.
   // It was also written into the copy's notes as "Ordered from: X" (v8.16,
-  // before Where Purchased existed in v8.39). Old notes are left as they are;
-  // getVendorOf still reads them for figures from before v8.39.
+  // before Where Purchased existed in v8.39). v8.51: moveOrderedFromNotes
+  // moves those old lines into Where Purchased on load.
   if (e.orderedFrom && !copy.purchasedFrom) copy.purchasedFrom = e.orderedFrom;   // v8.39
   if (e.orderedPaid != null && e.orderedPaid !== '' && !copy.paid) copy.paid = String(e.orderedPaid);
 }
@@ -1750,6 +1750,54 @@ function getVendorOf(c) {
   const n = isMigrated(c) ? c.copies?.[0]?.notes : '';
   const m = n ? /^Ordered from: (.+)$/m.exec(n) : null;
   return m ? m[1].trim() : '';
+}
+// v8.51 (owner: "clean up the old Ordered from notes but populate the
+// actual field"): v8.16–v8.49 wrote a received order's shop into the copy's
+// notes as a line "Ordered from: X". Each such line now moves to that copy's
+// Where Purchased — when it's blank, or already names the same shop — and
+// leaves the notes. A line naming a different shop than Where Purchased
+// stays, so nothing is lost. Runs on every load (nothing to do once clean;
+// it also tidies an old backup restored later). The lines it removes are
+// kept in localStorage motu-ordered-notes-moved, should one need restoring.
+const _ORDERED_LINE = /^\s*Ordered from: (.+?)\s*$/;
+function moveOrderedFromNotes(coll) {
+  let moved = 0, kept = 0;
+  const log = [];
+  for (const id in coll) {
+    const e = coll[id];
+    if (!isMigrated(e) || !e.copies.some(cp => cp && typeof cp.notes === 'string' && cp.notes.includes('Ordered from: '))) continue;
+    // New objects, never edits in place: at boot these entries are also the
+    // stored copy the save baseline is taken from, and an in-place edit made
+    // the cleanup look already saved — it was never written.
+    const copies = e.copies.map(cp => {
+      if (!cp || typeof cp.notes !== 'string' || !cp.notes.includes('Ordered from: ')) return cp;
+      const out = { ...cp };
+      const lines = cp.notes.split('\n');
+      const keep = [];
+      for (const line of lines) {
+        const m = _ORDERED_LINE.exec(line);
+        if (!m) { keep.push(line); continue; }
+        const shop = m[1];
+        const pf = String(out.purchasedFrom || '').trim();
+        if (!pf) out.purchasedFrom = shop;
+        else if (pf.toLowerCase() !== shop.toLowerCase()) { keep.push(line); kept++; continue; }
+        log.push({ id, copy: cp.id, line: line.trim() });
+        moved++;
+      }
+      if (keep.length === lines.length) return cp;
+      const rest = keep.join('\n').replace(/^\n+/, '');   // the line was put first, above the owner's own notes
+      if (rest.trim()) out.notes = rest; else delete out.notes;
+      return out;
+    });
+    if (copies.some((cp, i) => cp !== e.copies[i])) coll[id] = { ...e, copies };
+  }
+  if (log.length) {
+    try {
+      const old = store.get('motu-ordered-notes-moved');
+      store.set('motu-ordered-notes-moved', [...(Array.isArray(old) ? old : []), ...log].slice(-2000));
+    } catch {}
+  }
+  return { moved, kept };
 }
 function getAllVendors() {
   const seen = new Map(VENDOR_PRESETS.map(v => [v.toLowerCase(), v]));
@@ -3372,6 +3420,7 @@ async function applyImportedBackup(backup) {
       }
       imported++;
     });
+    moveOrderedFromNotes(S.coll);   // v8.51: an old backup brings the "Ordered from" lines back
     saveColl();
     // Restore photos (handle both v1 single-photo and v2/v3/v4 multi-photo formats)
     if (backup.photos) {
@@ -4207,5 +4256,5 @@ function bafPieceName(f) {
 export {
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };
