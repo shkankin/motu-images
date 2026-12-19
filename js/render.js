@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.57</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.58</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1902,6 +1902,22 @@ function renderFigList() {
 
 // § RENDER-DETAIL ── renderDetail, renderDetailStatusBlock, renderCopyCard, patchDetailStatus, renderPhotoViewer ──
 
+// v8.58: its own function, so a new target can refresh the line beside it
+// (patchPriceWatchNote) without redrawing the field you're leaving.
+function _priceWatchNote(f, c) {
+  const target = parseFloat(c?.targetPrice);
+  if (!Number.isFinite(target)) return '';
+  const now = getCachedAskingPrice(f), isDeal = now != null && now <= target;
+  const word = getCachedPriceKind(f) === 'sold' ? 'Selling for' : 'Asking';   // v8.09
+  return `<div class="price-watch-note" role="status" style="color:${isDeal ? 'var(--gn)' : 'var(--t3)'}">
+    ${now == null ? 'No eBay price cached yet' : isDeal ? `✓ Deal! ${word} $${now.toFixed(2)} ≤ your $${target.toFixed(2)} target` : `${word} $${now.toFixed(2)} — above your $${target.toFixed(2)} target`}
+  </div>`;
+}
+window.patchPriceWatchNote = id => {
+  const el = document.getElementById('priceWatchNote');
+  if (el && S.activeFig?.id === id) el.innerHTML = _priceWatchNote(S.activeFig, S.coll[id]);
+};
+
 // The status buttons + collection-details block. Factored out so we can swap
 // just this chunk on status change without re-rendering the whole detail
 // screen (which would otherwise reset scroll to the top).
@@ -1937,11 +1953,9 @@ function renderDetailStatusBlock(f, c) {
     }
 
     // v6.69: Price Watch — wishlist/ordered figures can carry a target price.
-    if (c.status === 'wishlist') {
-      const target = parseFloat(c.targetPrice);
-      const askingNow = getCachedAskingPrice(f);
-      const isDeal = Number.isFinite(target) && askingNow != null && askingNow <= target;
-      const priceWord = getCachedPriceKind(f) === 'sold' ? 'Selling for' : 'Asking';   // v8.09
+    // v8.58: and Ordered ones that have a target. The daily alert covers them, but
+    // there was nowhere to change or clear it once the figure was on order.
+    if (c.status === 'wishlist' || (c.status === 'ordered' && c.targetPrice)) {
       h += `<div class="databox">
         <div class="databox-header">
           <div class="databox-title-wrap">
@@ -1953,13 +1967,7 @@ function renderDetailStatusBlock(f, c) {
             <label>Target Price</label>
             <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(c.targetPrice || '')}" placeholder="Alert at or below…" data-change-action="update-ordered-field" data-fig-id="${eId}" data-field="targetPrice">
           </div>
-          ${Number.isFinite(target) ? `<div class="input-group" style="justify-content:flex-end">
-            <div class="price-watch-note" style="color:${isDeal ? 'var(--gn)' : 'var(--t3)'}">
-            ${askingNow != null
-              ? (isDeal ? `✓ Deal! ${priceWord} $${askingNow.toFixed(2)} ≤ your $${target.toFixed(2)} target` : `${priceWord} $${askingNow.toFixed(2)} — above your $${target.toFixed(2)} target`)
-              : 'No eBay price cached yet'}
-            </div>
-          </div>` : ''}
+          <div class="input-group" id="priceWatchNote" style="justify-content:flex-end">${_priceWatchNote(f, c)}</div>
         </div>
       </div>`;
     }
@@ -2243,7 +2251,7 @@ function relatedChip(m, label, sl, mark) {
   const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';
   const badge = mark === 'tick' ? `<div class="variant-chip-dot chip-tick">${icon(ICO.check, 10, 3)}</div>` : mark === 'dot' ? '<div class="variant-chip-dot"></div>' : '';
   return `<div class="variant-chip related-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(m.name)}${sl ? ', ' + esc(sl) : ''}${mark ? ', owned' : ''}">
-    <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy">` : `<span>${esc((m.name || '?')[0])}</span>`}${badge}</div>
+    <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc((m.name || '?')[0])}">` : `<span>${esc((m.name || '?')[0])}</span>`}${badge}</div>
     <div class="variant-chip-label">${esc(label)}</div>
     ${sl ? `<div class="variant-chip-sub">${esc(sl)}</div>` : ''}
   </div>`;
@@ -2444,9 +2452,9 @@ function renderDetail() {
         const cur = m.id === f.id;
         const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';  // v7.81: URL-keyed
         const label = m.id === root.id ? 'Original' : (m.variantName || m.name);
-        const owned = S.coll[m.id]?.status === 'owned';
+        const owned = ['owned', 'for-sale'].includes(S.coll[m.id]?.status);   // v8.58: For Sale is still yours
         return `<div class="variant-chip${cur ? ' current' : ''}" ${cur ? 'aria-current="true"' : `data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(label)}"`}>
-          <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy">` : `<span>${esc(m.name[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
+          <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(m.name[0])}">` : `<span>${esc(m.name[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
           <div class="variant-chip-label">${esc(label)}</div>
         </div>`;
       };
@@ -2470,7 +2478,7 @@ function renderDetail() {
         const par = (String(m.name || '').match(/\(([^)]*)\)/) || [])[1];
         return [par || (orig ? '' : (m.group !== 'Action Figures' ? m.group : '')), m.year].filter(Boolean).join(' · ');
       };
-      const chip = m => relatedChip(m, short(m.name), sub(m), S.coll[m.id]?.status === 'owned' ? 'dot' : '');
+      const chip = m => relatedChip(m, short(m.name), sub(m), ['owned', 'for-sale'].includes(S.coll[m.id]?.status) ? 'dot' : '');
       return `<div class="variant-section related-section">
         <div class="related-title">${title}</div>
         <div class="variant-strip">${members.map(chip).join('')}</div>

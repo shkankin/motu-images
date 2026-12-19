@@ -708,7 +708,7 @@ window.openSheet = name => {
   if (!S.sheet) S._sheetOpener = _openerSelector(document.activeElement);
   // v8.54: a sheet opened from a sheet (Menu → Stats) records the ones under
   // it, so Back and the ‹ button return there. Only when the open sheet owns
-  // the current history entry (Edit Pack, for one, opens without its own).
+  // the current history entry.
   const cur = S.sheet, st = history.state;
   let under = null;
   if (cur && cur !== name) {

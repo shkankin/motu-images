@@ -164,6 +164,9 @@ function _locIndex() {
   for (const id in S.coll) {
     const e = S.coll[id];
     if (!e || !Array.isArray(e.copies)) continue;
+    // v8.58 FIX: only figures you have. A copy's details outlive its status (so a
+    // mis-tap loses nothing), and figures no longer owned were still listed here.
+    if (e.status !== 'owned' && e.status !== 'for-sale') continue;
     const f = figById(id);
     if (!f || figIsHidden(f)) continue;
     const byLoc = {};
@@ -187,11 +190,11 @@ function renderLocationsSheet() {
     let h = `<button data-action="loc-sheet-back" style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;margin-bottom:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg3);color:var(--t2);font-size:12px;font-weight:600">‹ All locations</button>
       <div style="font-family:'Cinzel',serif;font-size:16px;font-weight:700;color:var(--gold);margin-bottom:10px">${esc(S._locView)}</div>`;
     entries.forEach(({ fig, copies }) => {
-      const img = (S.customPhotos[fig.id] && photoStore.get(fig.id)) || (!S.imgErrors[fig.id] && fig.image) || '';
+      const img = (S.customPhotos[fig.id] && photoStore.get(fig.id)) || (!S.imgErrors[fig.image] && fig.image) || '';
       const condStr = copies.map(cp => cp.condition).filter(Boolean).join(', ');
       h += `<button data-action="loc-open-fig" data-fig-id="${esc(fig.id)}" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 0;border:none;background:none;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);text-align:left;cursor:pointer">
         <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--bg3);flex-shrink:0;display:flex;align-items:center;justify-content:center">
-          ${img ? `<img src="${esc(img)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(fig.name[0])}</span>`}
+          ${img ? `<img src="${esc(img)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(fig.name[0])}" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(fig.name[0])}</span>`}
         </div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:600;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fig.name)}${copies.length > 1 ? ` <span style="color:var(--gold);font-size:11px">×${copies.length}</span>` : ''}</div>
@@ -424,7 +427,7 @@ window.stopOfflineSave = () => { if (S._offline) S._offline.stop = true; };
 window.setOfflineScope = sc => { if (S._offline) return; S._offlineScope = sc === 'all' ? 'all' : 'mine'; refreshSheetBody(); };
 
 function renderMenuSheet() {
-  const nLoc = getAllLocations().length;
+  const nLoc = _locIndex().size;   // v8.58: the places the sheet lists
   // v8.28 (UI review #10): neutral "N changes since backup"; red only when due.
   const nCh = getBackupMeta().changes || 0;
   const unsaved = !nCh ? '' : backupDue()
@@ -728,7 +731,7 @@ function renderPriceWatchSheet() {
   const when = ts => { const d = new Date(ts); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`; };
   const head = t => `<div class="text-xs text-upper text-dim" style="padding:14px 4px 6px;letter-spacing:1.2px">${t}</div>`;
   const figRow = r => {
-    const img = (S.customPhotos[r.f.id] && photoStore.get(r.f.id)) || (!S.imgErrors[r.f.id] && r.f.image) || '';
+    const img = (S.customPhotos[r.f.id] && photoStore.get(r.f.id)) || (!S.imgErrors[r.f.image] && r.f.image) || '';
     const sold = getCachedPriceKind(r.f) === 'sold';
     const word = sold ? 'Selling for' : 'Asking';
     const one = r.n === 1 ? ` (1 ${sold ? 'sale' : 'listing'})` : '';   // v8.52: same note as the figure screen
@@ -736,7 +739,7 @@ function renderPriceWatchSheet() {
       : `${word} ${money(r.p)}${one} · your target ${money(r.t)}`;
     return `<button data-action="loc-open-fig" data-fig-id="${esc(r.f.id)}" style="width:100%;display:flex;align-items:center;gap:12px;padding:9px 0;border:none;background:none;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);text-align:left;cursor:pointer">
       <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--bg3);flex-shrink:0;display:flex;align-items:center;justify-content:center">
-        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(r.f.name[0] || '?')}</span>`}
+        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(r.f.name[0] || '?')}" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-family:'Cinzel',serif;color:var(--t3);font-size:16px">${esc(r.f.name[0] || '?')}</span>`}
       </div>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.f.name)}${r.ordered ? ' <span style="color:var(--t3);font-size:11px;font-weight:400">· Ordered</span>' : ''}</div>
@@ -959,6 +962,7 @@ function renderBatchEditSheet() {
   const be = S.batchEdit || (S.batchEdit = _freshBatchEdit());
   if (!be.mode) be.mode = 'update';
   const isUpdate = be.mode === 'update';
+  if (!isUpdate && (be.status === 'wishlist' || be.status === 'ordered')) be.status = '';   // v8.58: see batchAddCopy
   const orderMode = _batchOrderMode(be);
   // v8.56 (audit): what's filled in but won't be saved with this status. Copy
   // details only fit figures you have; order details only fit Ordered.
@@ -972,7 +976,7 @@ function renderBatchEditSheet() {
 
   // Status: update mode can leave it alone; add mode always assigns one.
   const statusOpts = `<option value="" ${!be.status?'selected':''}>${isUpdate ? '— Keep current —' : '— Keep current (new figures become Owned) —'}</option>` +
-    STATUSES.map(s => `<option value="${s}" ${be.status===s?'selected':''}>${STATUS_LABEL[s]}</option>`).join('');
+    STATUSES.filter(s => isUpdate || s === 'owned' || s === 'for-sale').map(s => `<option value="${s}" ${be.status===s?'selected':''}>${STATUS_LABEL[s]}</option>`).join('');
 
   const h = `
     <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -1028,7 +1032,7 @@ function renderBatchEditSheet() {
     </div>
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Date Acquired (optional)</div>
-      <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" value="${esc(be.acquired || '')}" placeholder="MM/YYYY" pattern="\\d{1,2}/\\d{4}" data-input-action="batch-format-acquired">
+      <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" value="${esc(be.acquired || '')}" placeholder="MM/YYYY${isUpdate ? '' : ' — blank: this month'}" pattern="\\d{1,2}/\\d{4}" data-input-action="batch-format-acquired">
     </div>
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Location (optional)</div>
@@ -1117,15 +1121,15 @@ function renderEditFigureSheet() {
   // For each editable field, show current effective value with an "overridden" hint.
   const row = (key, label, inputHtml, hint = '') => `
     <div style="margin-bottom:12px">
-      <div class="field-label text-dim text-sm" style="display:flex;align-items:center;gap:6px">
+      <div class="field-label text-dim text-sm" data-live style="display:flex;align-items:center;gap:6px">
         <span>${label}</span>
         ${ov[key] != null ? '<span style="font-size:var(--fs-badge);color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent);padding:1px 6px;border-radius:6px;letter-spacing:.3px">EDITED</span>' : ''}
       </div>
       ${inputHtml}
-      ${hint ? `<div class="field-hint text-dim text-sm" style="margin-top:4px">${hint}</div>` : ''}
+      <div data-live>${hint ? `<div class="field-hint text-dim text-sm" style="margin-top:4px">${hint}</div>` : ''}</div>
     </div>`;
 
-  let h = `<div class="text-sm text-dim" style="line-height:1.5;margin-bottom:14px">
+  let h = `<div class="text-sm text-dim" data-live style="line-height:1.5;margin-bottom:14px">
     Editing local info for <strong style="color:var(--gold)">${esc(f.name)}</strong>. Changes survive AF411 syncs and stay on this device. Leave a field blank to keep the source value.
   </div>`;
 
@@ -1160,7 +1164,7 @@ function renderEditFigureSheet() {
   const lineGroups = [...new Set([...fromFigs, ...fromSublines])].sort();
   const curGroup = ov.group || f.group || '';
   const groupInput = `
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+    <div data-live style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
       ${lineGroups.map(g => `<button type="button" data-action="edit-set-group" data-fig-id="${esc(figId)}" data-group="${esc(g)}" style="padding:5px 12px;border-radius:20px;border:1px solid ${curGroup===g?'var(--acc)':'var(--bd)'};background:${curGroup===g?'color-mix(in srgb,var(--acc) 18%,transparent)':'var(--bg2)'};color:${curGroup===g?'var(--acc)':'var(--t2)'};font-size:12px;font-weight:500">${esc(g)}</button>`).join('')}
     </div>
     <input autocomplete="off" type="text" value="${esc(curGroup)}" placeholder="Or type a custom group…" data-change-action="edit-set-group-text" data-fig-id="${esc(figId)}">`;
@@ -1192,21 +1196,31 @@ function renderEditFigureSheet() {
     f.sourceName && !ov.name ? `Source: ${esc(f.sourceName)}` : ''
   );
 
+  h += '<div data-live>';
   if (has) {
     h += `<div style="height:1px;background:var(--bd);margin:18px 0"></div>
     <button data-action="reset-fig-overrides" data-fig-id="${esc(figId)}" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:12px;border:1px solid var(--rd);background:color-mix(in srgb,var(--rd) 10%,transparent);color:var(--rd);font-size:14px;font-weight:600">
       Reset all edits to source
     </button>`;
   }
-
-  return h;
+  return h + '</div>';
 }
 
 // Re-render the edit sheet body in place after a field change so the
 // "EDITED" badge and Reset button update without closing/reopening.
 window.refreshEditSheet = () => {
   const body = document.querySelector('.sheet-body');
-  if (body && S.sheet === 'edit') body.innerHTML = renderEditFigureSheet();
+  if (!body || S.sheet !== 'edit') return;
+  // v8.58 FIX: update the labels, hints and group buttons, and leave the fields
+  // in place. A field saves when you leave it, so rebuilding the sheet there
+  // removed the next field while it was being tapped, and what you typed was lost.
+  const next = document.createElement('div');
+  next.innerHTML = renderEditFigureSheet();
+  const cur = body.querySelectorAll('[data-live]'), upd = next.querySelectorAll('[data-live]');
+  if (!cur.length || cur.length !== upd.length) { _redraw(body, next.innerHTML); return; }
+  cur.forEach((el, i) => { if (el.innerHTML !== upd[i].innerHTML) _redraw(el, upd[i].innerHTML); });
+  const fields = next.querySelectorAll('[data-change-action]');
+  body.querySelectorAll('[data-change-action]').forEach((el, i) => { if (fields[i] && el.value !== fields[i].value) el.value = fields[i].value; });
 };
 
 window.resetFigureOverrides = async figId => {
@@ -1281,9 +1295,7 @@ window.openFigureEditor = figId => {
   const ca = document.getElementById('contentArea');
   if (ca && ca.scrollTop > 0) S.savedScroll = ca.scrollTop;
   S.editingFigId = figId;
-  S.sheet = 'edit';
-  pushNav();
-  render();
+  window.openSheet('edit');   // v8.58: from Edit Pack, Back returns to it
 };
 
 // v8.19 (audit G4): each theme row used to show two hex codes under its

@@ -27,7 +27,7 @@ import {
   rebuildFigIndex, applyOverrides, fetchFigs,
   clearOverrides, _derived, getSortedFigs,
   isMigrated, migrateEntry, migrateOrderedToOwned, autofillCopyAccessories,
-  recordSale, getSoldLog, nextCopyId, applyStatusChange, saveRecent,
+  recordSale, getSoldLog, nextCopyId, applyStatusChange, saveRecent, _isBareCopy,
 } from './data.js';
 import { render, toast, haptic, appConfirm, appPromptText, patchFigRow, toastUndo, triggerPulse, renderContent, renderSelectActionbar } from './render.js';
 import { checkCompletion } from './eggs.js';
@@ -1582,38 +1582,34 @@ window.batchSetStatus = status => {
 window.batchAddCopy = (presetCondition = '', extras = {}) => {
   const ids = Array.from(S.selected);
   if (!ids.length) return;
-  const explicit = extras.status || '';   // v7.99: '' = keep current (new figures become Owned)
+  // v7.99: '' = keep current (new figures become Owned). v8.58: a copy is
+  // something you have, so Wishlist and Ordered aren't choices here.
+  const explicit = extras.status === 'owned' || extras.status === 'for-sale' ? extras.status : '';
   // v7.99: one Undo for the whole batch.
   const _snap = {};
   ids.forEach(id => { _snap[id] = S.coll[id] ? JSON.parse(JSON.stringify(S.coll[id])) : null; });
-  let added = 0, promoted = 0;
+  const d = new Date(), stamp = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  let added = 0;
   ids.forEach(id => {
-    let cur = S.coll[id];
-    const wasStatus = cur?.status;
-    if (!cur || (cur.status !== 'owned' && cur.status !== 'for-sale')) {
-      cur = cur ? (isMigrated(cur) ? {...cur, copies: [...cur.copies]} : migrateEntry(cur)) : { copies: [] };
-      cur.status = explicit || 'owned';
-      promoted++;
-    } else {
-      cur = isMigrated(cur) ? {...cur, copies: [...cur.copies]} : migrateEntry(cur);
-      // v7.99: only change status when one was explicitly chosen — "add a
-      // copy" used to flip a For Sale figure to Owned.
-      if (explicit) cur.status = explicit;
-    }
+    const was = S.coll[id], had = was?.status === 'owned' || was?.status === 'for-sale';
+    const real = !!was && (!isMigrated(was) || was.copies.some(cp => !_isBareCopy(id, cp)));
+    // v8.58 FIX: the same status change as a single tap. This had its own, so the
+    // change never reached the history and the new copy had no date: figures
+    // added in bulk were missing from Stats → Activity.
+    if (!had || (explicit && explicit !== was.status)) applyStatusChange(id, explicit || 'owned');
+    const cur = isMigrated(S.coll[id]) ? { ...S.coll[id], copies: [...S.coll[id].copies] } : migrateEntry(S.coll[id]);
     if (!cur.copies) cur.copies = [];
-    const newId = cur.copies.reduce((m, cp) => Math.max(m, cp.id || 0), 0) + 1;
-    const copy = { id: newId };
+    const copy = {};
     if (presetCondition) copy.condition = presetCondition;
     if (extras.variant) copy.variant = extras.variant;
     if (extras.paid) copy.paid = extras.paid;
     if (extras.acquired) copy.acquired = extras.acquired;
     if (extras.location) copy.location = extras.location;
     if (extras.notes) copy.notes = extras.notes;
-    cur.copies.push(autofillCopyAccessories(id, copy));   // v8.16: same accessory fill as the single-copy field
+    // A figure you didn't have gets its first copy with the status; these fields go on it.
+    if (!had && !real && cur.copies.length) cur.copies = [autofillCopyAccessories(id, { ...cur.copies[0], acquired: cur.copies[0].acquired || stamp, ...copy })];
+    else cur.copies.push(autofillCopyAccessories(id, { id: nextCopyId(cur), acquired: stamp, ...copy }));   // v8.16: same accessory fill as the single-copy field
     S.coll[id] = cur;
-    // v4.87: same ordered→owned migration setStatus/cycleStatus/batchSetStatus do.
-    // Must run after S.coll[id] = cur so migrateOrderedToOwned sees the updated entry.
-    if (wasStatus === 'ordered' && cur.status === 'owned') migrateOrderedToOwned(id);
     added++;
     S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
   });
@@ -1730,6 +1726,7 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
     if (!touched) { skipped++; return; }
     S.coll[id] = cur;
     if (wasStatus === 'ordered' && cur.status === 'owned') migrateOrderedToOwned(id);
+    window.logStatusEvent?.(id, wasStatus, cur.status);   // v8.58: batch edits are history too (a no-op when unchanged)
     S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
     updated++;
   });
@@ -1763,6 +1760,7 @@ window.batchUpdateOrders = (f = {}) => {
       if (cur.copies && cur.copies.length) cur.copies[0] = { ...cur.copies[0], notes: f.notes };
       else cur.entryNotes = f.notes;
     }
+    window.logStatusEvent?.(id, S.coll[id]?.status, 'ordered');   // v8.58
     S.coll[id] = cur;
     S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
   });

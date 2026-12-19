@@ -90,11 +90,12 @@ function buildShareURL(onlyIds = null) {   // v8.02: optional explicit figure li
     } else { continue; }
     if (extras && e.id) {
       const c = coll[e.id];
-      const note = String(c?.copies?.[0]?.notes || '').trim().slice(0, 120);
-      if (note) {
-        const nb = enc.encode(note);
-        if (nb.length <= 255) bytes.push(0x02, nb.length, ...nb);
-      }
+      // v8.58 FIX: a Wishlist figure's note is on the entry since v8.16, so the
+      // link left every one of them out. Also cut to fit (emoji, accents), not dropped.
+      const note = [..._wishNote(c)].slice(0, 120);
+      let nb = enc.encode(note.join(''));
+      while (nb.length > 255) { note.pop(); nb = enc.encode(note.join('')); }
+      if (nb.length) bytes.push(0x02, nb.length, ...nb);
       const tp = Math.round(parseFloat(c?.targetPrice));
       if (Number.isFinite(tp) && tp > 0 && tp <= 0xFFFF) bytes.push(0x03, (tp >> 8) & 0xFF, tp & 0xFF);
     }
@@ -110,6 +111,8 @@ function buildShareURL(onlyIds = null) {   // v8.02: optional explicit figure li
   const base = location.href.split('#')[0].replace(/[^/]*$/, '') + 'desktop.html';
   return `${base}#wl=${payload}`;
 }
+
+const _wishNote = c => String(c?.copies?.[0]?.notes || c?.entryNotes || '').trim();
 
 function decodeShareURL(hash) {
   const m = hash.match(/[#&]wl=([A-Za-z0-9\-_]+)/);
@@ -442,7 +445,7 @@ function renderShareSheet() {
       let carrying = 0;
       for (const f2 of wishFigs) {
         const c2 = S.coll[f2.id];
-        if (String(c2?.copies?.[0]?.notes || '').trim() || (parseFloat(c2?.targetPrice) > 0)) carrying++;
+        if (_wishNote(c2) || (parseFloat(c2?.targetPrice) > 0)) carrying++;
       }
       if (!carrying) return '';
       return `<button data-action="toggle-share-extras" role="switch" aria-checked="${on ? 'true' : 'false'}" style="width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;border:1px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);margin-bottom:12px;text-align:left">

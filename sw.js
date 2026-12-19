@@ -3,6 +3,32 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.58 changelog:
+//   • CACHE bumped to v8.58. No service-worker logic change.
+//   • Bugs found by simulated use of other recent areas (owner asked):
+//   • FIX: Edit Figure Info and Edit Pack: typing in one field and tapping
+//     straight into the next lost what you typed there. Saving a field
+//     rebuilt the sheet under your finger.
+//   • FIX: CSV export left out an Ordered figure's shop, price, date and
+//     notes, the asking price and the target price. All are in the file now
+//     and come back on import. A second copy with only a shop or country
+//     filled in is no longer dropped on import, and copies keep their number.
+//   • FIX: Edit Selected Figures: changes made there weren't in your history,
+//     and "Add new copy" left new figures without a date, so Stats → Activity
+//     missed them. It also offered Wishlist and Ordered, which hid the copy.
+//   • FIX: Locations listed figures you no longer have.
+//   • FIX: Missing Details skipped For Sale figures, counted figures as
+//     copies, and included lines you've hidden.
+//   • FIX: Price (low → high) started with the figures that have no price.
+//   • Price Watch: a new target shows how it compares right away, and an
+//     Ordered figure's target can be changed or cleared (its alert kept going).
+//   • A picture that can't load shows the figure's letter in Locations, Price
+//     Watch and the variant strip, not a broken-picture icon.
+//   • FIX: Manage Collections: after editing a pack, Done closed the app.
+//   • FIX: Want List link: "Include notes" left out every Wishlist note.
+//   • FIX: Table view (desktop): marking an Ordered figure Owned lost its shop
+//     and price, and changes made there weren't in your history.
+//
 // v8.57 changelog:
 //   • CACHE bumped to v8.57. No service-worker logic change.
 //   • Collection Stats, bugs found by simulated use (owner asked):
@@ -2803,7 +2829,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.57';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.58';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

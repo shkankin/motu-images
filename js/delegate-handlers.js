@@ -250,6 +250,15 @@ registerAll({
   // repo link must not poison a figure's valid user-photo thumbnails).
   'img-error': (e, el, d) => window.imgErr?.(d.figId, el.currentSrc || el.getAttribute('src') || ''),
   'img-hide':  (e, el) => { el.style.display = 'none'; },
+  // v8.58: small pictures (Locations, Price Watch, variant chips) fall back to
+  // the figure's letter; they showed the browser's broken-picture icon.
+  'img-letter': (e, el, d) => {
+    window.imgErr?.(null, el.getAttribute('src') || '');
+    const s = document.createElement('span');
+    s.textContent = d.letter || '?';
+    if (el.style.width) s.style.cssText = "font-family:'Cinzel',serif;color:var(--t3);font-size:16px";
+    el.replaceWith(s);
+  },
   // v7.19: img-fallback previously only tried a different filename (.jpg ->
   // .png), which assumes the failure is "wrong extension." It never
   // considered that the SW's cached response for this exact URL could
@@ -684,7 +693,10 @@ registerAll({
   },
 
   // Ordered figure fields
-  'update-ordered-field': (e, el, d) => window.updateOrderedField?.(d.figId, d.field, el.value),
+  'update-ordered-field': (e, el, d) => {
+    window.updateOrderedField?.(d.figId, d.field, el.value);
+    if (d.field === 'targetPrice') window.patchPriceWatchNote?.(d.figId);   // v8.58
+  },
 
   // Kids Core faction select
   'kc-set-faction': (e, el) => {

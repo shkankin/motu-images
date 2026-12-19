@@ -268,7 +268,7 @@ export function renderMissingDetailsSheet() {
     if (!anyGap) {
       html += `<div style="font-size:13px;color:var(--gn);padding:4px 0 10px">✓ Every owned figure has condition, date, price, and location filled.</div>`;
     } else {
-      html += `<div style="font-size:12px;color:var(--t3);margin-bottom:8px">${comp._figs} of ${comp._rows} owned ${comp._rows === 1 ? 'copy is' : 'copies are'} missing data</div>`;
+      html += `<div style="font-size:12px;color:var(--t3);margin-bottom:8px">${comp._gapRows} of ${comp._rows} owned ${comp._rows === 1 ? 'copy is' : 'copies are'} missing data</div>`;
       for (const [k, label] of FIELD_ORDER) {
         const n = comp[k];
         if (!n) continue;

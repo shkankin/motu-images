@@ -116,8 +116,8 @@ Tap any figure to open its page.
 - **Menu → Stats** shows completion per line, which waves you're close to
   finishing (tap one to see what's missing), spending by year, and your
   collection's value over time.
-- **Menu → Missing Details** lists owned figures that still need a
-  condition, price, date or location.
+- **Menu → Missing Details** lists figures you own or have for sale that
+  still need a condition, price, date or location.
 
 ### Share your want list
 
@@ -185,9 +185,9 @@ and saves the same collection as the app in that browser. Click
   whether you own it.
 - **Sharing** — short want-list links with a QR code that open a
   read-only view. Nobody needs an account.
-- **Import/Export** — JSON backup and restore, CSV export, CSV import
-  (including ActionFigure411 format), and a settings-only transfer for
-  new devices.
+- **Import/Export** — JSON backup and restore, CSV export (order details
+  and notes included), CSV import (including ActionFigure411 format), and
+  a settings-only transfer for new devices.
 - **Desktop and tools** — `desktop.html` is a table view and editor for
   computers. Desktop browsers are sent there automatically; "Open the app
   view →" opts out, and the choice is remembered. `figures-editor.html`

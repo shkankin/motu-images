@@ -143,12 +143,31 @@ document.addEventListener('visibilitychange', () => {
 
 // ── Status mutation (faithful to data.js setStatus, minus the toggle —
 //    the checkbox/select express explicit intent, so null clears) ──────
+// v1.19 (app v8.58): and to applyStatusChange: an order's shop and price go to
+// the copy when it arrives, clearing a figure leaves no empty copy with an old
+// date behind, and the change is in the history that Stats → Activity reads.
+function isBareCopy(id, cp){
+  if (!cp || typeof cp !== 'object') return true;
+  if (Object.keys(cp).some(k => k !== 'id' && k !== 'acquired' && cp[k] != null && cp[k] !== '' && !(Array.isArray(cp[k]) && !cp[k].length))) return false;
+  let links; try { links = JSON.parse(localStorage.getItem('motu-photo-copy') || '{}')[id]; } catch { return false; }
+  return !links || !Object.values(links).some(n => Number(n) === Number(cp.id));
+}
+function logEvent(id, from, to){
+  if ((from || null) === (to || null)) return;
+  try {
+    const arr = JSON.parse(localStorage.getItem('motu-events') || '[]');
+    if (!Array.isArray(arr)) return;
+    arr.push({ t: Date.now(), id, from: from || null, to: to || null });
+    localStorage.setItem('motu-events', JSON.stringify(arr.slice(-2000)));
+  } catch {}
+}
 const todayMMYYYY = () => { const d=new Date(); return String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); };
 function applyStatus(id, status){            // status ∈ STATUSES or null
   if (!_loaded || _readOnly){ updateRow(id); return; }   // v1.14: read-only — put the control back
   const was = coll[id] ? coll[id].status : undefined;
   const rec = coll[id] ? {...coll[id]} : {};
   if (!Array.isArray(rec.copies)) rec.copies = rec.copies || [];
+  if (status == null || !was) rec.copies = rec.copies.filter(cp => !isBareCopy(id, cp));
   if (status == null){
     delete rec.status;
     if (!rec.status && (!rec.copies || rec.copies.length === 0)) { delete coll[id]; }
@@ -158,6 +177,12 @@ function applyStatus(id, status){            // status ∈ STATUSES or null
     if ((status === 'owned' || status === 'for-sale') && (!rec.copies || rec.copies.length === 0)){
       rec.copies = [{ id:1 }];
     }
+    if (was === 'ordered' && status === 'owned'){
+      const cp = { ...rec.copies[0] };
+      if (rec.orderedFrom && !cp.purchasedFrom) cp.purchasedFrom = rec.orderedFrom;
+      if (rec.orderedPaid != null && rec.orderedPaid !== '' && !cp.paid) cp.paid = String(rec.orderedPaid);
+      rec.copies = [cp, ...rec.copies.slice(1)];
+    }
     if (status === 'owned' && was !== 'owned'){
       const cps = rec.copies || [];
       if (cps.length && !cps[0].acquired) cps[0] = { ...cps[0], acquired: todayMMYYYY() };
@@ -165,6 +190,7 @@ function applyStatus(id, status){            // status ∈ STATUSES or null
     }
     coll[id] = rec;
   }
+  logEvent(id, was, coll[id] && coll[id].status);
   saveEntry(id);
   updateRow(id);
   renderSummary();
@@ -290,7 +316,7 @@ function renderSummary(){
     const s = statusOf(f.id);
     if (s==='owned') owned++; else if (s==='wishlist') wl++; else if (s==='ordered') ord++; else if (s==='for-sale') sale++;
   }
-  const pct = CAT.length ? Math.round(owned/CAT.length*100) : 0;
+  const pct = !owned ? 0 : owned >= CAT.length ? 100 : Math.min(99, Math.max(1, Math.round(owned/CAT.length*100)));   // v1.19: 100% only when complete, as in the app
   const cell = (n,label,color)=>`<div class="sm"><span class="n">${color?`<span class="dot" style="background:${color}"></span>`:''}${n.toLocaleString()}</span><span class="l">${label}</span></div>`;
   $('summary').innerHTML =
     `<div class="sm"><span class="n">${owned.toLocaleString()}<span class="l" style="margin-left:4px">/ ${CAT.length.toLocaleString()}</span></span><span class="l">owned · <span class="pct">${pct}%</span></span></div>`

@@ -619,12 +619,14 @@ async function importPackBundle(buf) {
 // ── Pack mutation API (Edit Pack sheet) ──
 // Every mutation: write stored pack, mark _edited (drives the version
 // bump on next export), clear-then-merge via applyPacks, re-render.
-function _savePack(packId, pack) {
+function _savePack(packId, pack, quiet) {
   const packs = getPacks();
   packs[packId] = { ...pack, _edited: true };
   bigSet(PACKS_KEY, packs);
   applyPacks();
-  render();
+  // v8.58 FIX: quiet = no redraw. A text field saves as you leave it, and the
+  // redraw took the next field away while it was being tapped.
+  if (!quiet) render();
 }
 
 function updatePackMeta(packId, field, value) {
@@ -638,7 +640,7 @@ function updatePackMeta(packId, field, value) {
   else if (field === 'mfr') pack.line.mfr = v.slice(0, 40);
   else if (field === 'sc') pack.line.sc = v.slice(0, 20);
   else return;
-  _savePack(packId, pack);
+  _savePack(packId, pack, true);
 }
 
 async function packAddSubline(packId) {
@@ -692,8 +694,9 @@ async function packRemoveFigure(packId, figId) {
 function openPackEdit(packId) {
   if (!getPacks()[packId]) return;
   S.editingPackId = packId;
-  S.sheet = 'packEdit';
-  render();
+  // v8.58 FIX: through openSheet, so it has its own Back step. Closing it used
+  // up the Manage Collections one, and Done there then left the app.
+  openSheet('packEdit');
 }
 
 window.handlePackFile = handlePackFile;
@@ -1095,6 +1098,8 @@ function suspendCollSaves(on) {
 function collSavesSuspended() { return _savesSuspended; }   // v8.57: is the tour's demo data in S.coll?
 function saveRecent() { if (!_savesSuspended) store.set('motu-recent', S._recentChanges); }
 
+// v8.58: the desktop table logs its changes too. Read the list again after it does.
+window.addEventListener('storage', e => { if (e.key === EVENTS_KEY) _events = null; });
 function logStatusEvent(id, from, to) {
   // Skip no-ops and identical writes (defensive — setStatus won't call
   // here in those cases, but if a future caller does we don't pollute
@@ -2798,7 +2803,7 @@ function _sortFigs(list, sb) {
       || wv(a) - wv(b) || String(a.wave || '').localeCompare(String(b.wave || '')) || a.name.localeCompare(b.name));
   }
   else if (sb === 'wave') list.sort((a,b) => { const na=parseFloat(a.wave||''),nb=parseFloat(b.wave||''); return (isNaN(na)?99:na)-(isNaN(nb)?99:nb); });
-  else if (sb === 'retail') list.sort((a,b) => (a.retail||0)-(b.retail||0));
+  else if (sb === 'retail') list.sort((a,b) => (a.retail||Infinity) === (b.retail||Infinity) ? 0 : (a.retail||Infinity)-(b.retail||Infinity));   // v8.58: no known price → last, not first
   else if (sb === 'retail-desc') list.sort((a,b) => (b.retail||0)-(a.retail||0));
   // v6.82: "Recently Added" — sort by durable catalog-add timestamp, newest
   // first. Figures with no recorded add-date (the entire pre-v6.82 catalog)
@@ -2899,7 +2904,7 @@ function exportCSV(filter) {
   // v7.90: 'Acquired' added — the main export omitted the one date field
   // collectors actually record. Import maps columns BY NAME (col('Acquired')
   // already existed for the gaps CSV), so older exports without it still import.
-  const h = ['Name','Line','Group','Wave','Year','Retail','Faction','Status','Copy #','Condition','Paid','Acquired','Variant','Accessories','Location','Where Purchased','Country of Origin','Notes'];   // v8.42: Country of Origin
+  const h = ['Name','Line','Group','Wave','Year','Retail','Faction','Status','Copy #','Condition','Paid','Acquired','Variant','Accessories','Location','Where Purchased','Country of Origin','Notes','Asking Price','Expected Date','Target Price'];   // v8.42: Country of Origin; v8.58: the last three
   let list = S.figs;
   if (filter === 'owned') list = list.filter(f => S.coll[f.id]?.status === 'owned');
   else if (filter === 'wishlist') list = list.filter(f => S.coll[f.id]?.status === 'wishlist');
@@ -2917,16 +2922,19 @@ function exportCSV(filter) {
       c.copies.forEach((cp, i) => {
         const acc = Array.isArray(cp.accessories) ? cp.accessories.join('; ') : '';
         // v8.23 (#4): Copy # is the copy id, so a gap-fill re-import patches the right copy.
-        rows.push([...base, cp.id || i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.purchasedFrom || '', cp.origin || '', cp.notes || '']);
+        rows.push([...base, cp.id || i + 1, cp.condition || '', cp.paid || '', cp.acquired || '', cp.variant || '', acc, cp.location || '', cp.purchasedFrom || '', cp.origin || '', cp.notes || '', cp.asking || '', c.status === 'ordered' ? c.orderedDate || '' : '', i ? '' : c.targetPrice || '']);
         totalRowCount++;
       });
     } else if (!isMigrated(c) && (c.condition || c.paid || c.notes || c.variants)) {
       // Defensive: legacy entry that somehow escaped migration
-      rows.push([...base, 1, c.condition || '', c.paid || '', '', c.variants || '', '', '', '', '', c.notes || '']);
+      rows.push([...base, 1, c.condition || '', c.paid || '', '', c.variants || '', '', '', '', '', c.notes || '', '', '', '']);
       totalRowCount++;
     } else {
       // No copies (wishlist / ordered / unowned with status only)
-      rows.push([...base, '', '', '', '', '', '', '', '', '', '']);
+      // v8.58 FIX: with the order details, notes and target price. An Ordered
+      // export listed the figures without the shop, the price or the date.
+      const o = c.status === 'ordered';
+      rows.push([...base, '', '', o ? c.orderedPaid || '' : '', '', '', '', '', o ? c.orderedFrom || '' : '', '', c.entryNotes || '', '', o ? c.orderedDate || '' : '', c.targetPrice || '']);
       totalRowCount++;
     }
   }
@@ -2956,20 +2964,23 @@ function copyGaps(cp) {
   }
   return out;
 }
+// v8.58 FIX: For Sale figures too (they're still yours), and not the lines
+// you've hidden — the same figures Stats covers.
+const _hasGapRow = (f, c) => !!c && (c.status === 'owned' || c.status === 'for-sale') && !figIsHidden(f);
 // Count, across all owned copies, how many are missing each priority field —
 // powers the Data Completeness panel. { condition: n, acquired: n, ... , _figs: n, _rows: n }
 function getCompletenessStats() {
-  const tally = { _figs: 0, _rows: 0 };
+  const tally = { _figs: 0, _rows: 0, _gapRows: 0 };
   for (const k of PRIORITY_GAP_FIELDS) tally[k] = 0;
   for (const f of S.figs) {
     const c = S.coll[f.id];
-    if (!c || c.status !== 'owned') continue;
+    if (!_hasGapRow(f, c)) continue;
     const copies = isMigrated(c) && c.copies.length ? c.copies : [getPrimaryCopy(c) || {}];
     let figHasGap = false;
     for (const cp of copies) {
       tally._rows++;
       const gaps = copyGaps(cp);
-      if (gaps.length) { figHasGap = true; for (const g of gaps) tally[g]++; }
+      if (gaps.length) { figHasGap = true; tally._gapRows++; for (const g of gaps) tally[g]++; }
     }
     if (figHasGap) tally._figs++;
   }
@@ -2981,7 +2992,7 @@ function getGapFigures(field) {
   const out = [];
   for (const f of S.figs) {
     const c = S.coll[f.id];
-    if (!c || c.status !== 'owned') continue;
+    if (!_hasGapRow(f, c)) continue;
     const copies = isMigrated(c) && c.copies.length ? c.copies : [getPrimaryCopy(c) || {}];
     if (copies.some(cp => copyGaps(cp).includes(field))) out.push({ id: f.id, name: f.name });
   }
@@ -2993,7 +3004,7 @@ function exportGaps() {
   let figCount = 0;
   for (const f of S.figs) {
     const c = S.coll[f.id];
-    if (!c || c.status !== 'owned') continue;
+    if (!_hasGapRow(f, c)) continue;
     const copies = isMigrated(c) && c.copies.length ? c.copies : [getPrimaryCopy(c) || {}];
     let figCounted = false;
     copies.forEach((cp, i) => {
@@ -3949,6 +3960,7 @@ function doImportVault(csvText, overwrite) {
   // v4.95: read Copy # for multi-copy round-trip. If absent (older exports
   // or single-copy lines), each row gets a unique copy id.
   const iCopyNum = col('Copy #');
+  const iAsk = col('Asking Price'), iDue = col('Expected Date'), iTarget = col('Target Price');   // v8.58
 
   const {idx4, idx3, idx2} = buildFigIndexes();
 
@@ -3974,6 +3986,7 @@ function doImportVault(csvText, overwrite) {
     const where = iWhere >= 0 ? (c[iWhere]?.trim() || '') : '';
     const origin = iOrigin >= 0 ? (c[iOrigin]?.trim() || '') : '';
     const acquired = iAcquired >= 0 ? (c[iAcquired]?.trim() || '') : '';
+    const asking = iAsk >= 0 ? (c[iAsk]?.trim() || '') : '', due = iDue >= 0 ? (c[iDue]?.trim() || '') : '', target = iTarget >= 0 ? (c[iTarget]?.trim() || '') : '';   // v8.58
 
     const k4 = normalize(name)+'|'+lineId+'|'+normalize(group)+'|'+normalize(wave);
     const k3 = normalize(name)+'|'+lineId+'|'+normalize(group);
@@ -4048,6 +4061,18 @@ function doImportVault(csvText, overwrite) {
       } else {
         base = isMigrated(S.coll[fig.id]) ? {...S.coll[fig.id], copies: [...S.coll[fig.id].copies]} : { copies: [], status };
       }
+      if (isFirstRow && Number(target) > 0) base.targetPrice = target;
+      if (isFirstRow && status === 'ordered' && /^\d{4}-(0[1-9]|1[0-2])$/.test(due)) base.orderedDate = due;
+      // v8.58: a Wishlist or Ordered row without a copy number carries order
+      // details and notes, which belong to the figure, not to a copy.
+      if (isFirstRow && (status === 'wishlist' || status === 'ordered') && !Number.isInteger(copyNum) && !cond && !variant && !accessories.length && !location && !acquired && !origin) {
+        if (notes) base.entryNotes = notes;
+        if (status === 'ordered' && paid) base.orderedPaid = paid;
+        if (status === 'ordered' && where) base.orderedFrom = where;
+        S.coll[fig.id] = base;
+        matchedIds.add(fig.id);
+        return;
+      }
       // Build the copy from this row
       const copy = { id: 0 };  // id assigned below
       if (cond) copy.condition = cond;
@@ -4058,17 +4083,20 @@ function doImportVault(csvText, overwrite) {
       if (location) copy.location = location;
       if (where) copy.purchasedFrom = where;
       if (origin) copy.origin = origin;
+      if (asking) copy.asking = asking;   // v8.58
       // v6.83: accept Acquired only in MM/YYYY form (same validation the
       // per-copy editor enforces); silently ignore malformed dates so a
       // typo in the spreadsheet doesn't poison the field.
       if (acquired && /^(0[1-9]|1[0-2])\/\d{4}$/.test(acquired)) copy.acquired = acquired;
       // Decide whether this row defines a copy (any data field set, OR
       // status is owned/for-sale which always needs at least one copy)
-      const rowDefinesCopy = cond || paid || variant || notes || accessories.length || location || copy.acquired ||
+      // v8.58 FIX: or the row has a copy number. A second copy with only a shop,
+      // a country or nothing filled in was dropped.
+      const rowDefinesCopy = cond || paid || variant || notes || accessories.length || location || copy.acquired || where || origin || copyNum >= 1 ||
                               (isFirstRow && (status === 'owned' || status === 'for-sale'));
       if (rowDefinesCopy) {
         const nextId = base.copies.reduce((m, cp) => Math.max(m, cp.id || 0), 0) + 1;
-        copy.id = nextId;
+        copy.id = copyNum >= 1 && !base.copies.some(cp => Number(cp.id) === copyNum) ? copyNum : nextId;   // v8.58: keep the number, photos are linked by it
         base.copies.push(copy);
       }
       S.coll[fig.id] = base;
@@ -4264,5 +4292,5 @@ function bafPieceName(f) {
 export {
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };
