@@ -228,6 +228,107 @@ class Matching(unittest.TestCase):
         self.assertEqual([r["value"] for r in b.sugg["manual-eldor-1"]["upc"]], ["111", "222"])
 
 
+class Likely(unittest.TestCase):
+    """Listings worded differently from the catalog, as on the first real run."""
+    YEAR = int(R.today()[:4])
+    UPC, KEY = "194735350476", "manual-man-at-arms-9|upc|194735350476"
+    CAT = CATALOG + [
+        {"id": "manual-vs-8", "name": "He-Man vs. Skeletor", "line": "chronicles", "group": "Movie", "year": YEAR, "retail": 50},
+        {"id": "manual-man-at-arms-9", "name": "Man-At-Arms", "line": "kids-core", "group": "Movie (2026)", "year": YEAR, "retail": 9.99},
+        {"id": "man-at-arms-10", "name": "Man-At-Arms", "line": "chronicles", "group": "Movie", "year": YEAR, "retail": 24.99, "upc": "194735350773"},
+        {"id": "man-at-arms-11", "name": "Man-at-Arms", "line": "original", "group": "Action Figures", "year": 1982, "retail": 9.99},
+        {"id": "manual-teela-12", "name": "Teela MOTU x Barbie Signature Collection", "line": "cross-brand", "group": "Fashion & Collector Dolls", "year": YEAR, "retail": 60},
+    ]
+    TITLE = "Masters of the Universe 2026 Movie Man-At-Arms Action Figure"
+
+    def maa(self, **kw):
+        return listing(self.TITLE, **{"sku": "JKH95", "price": 10, "retail": 10, "upc": self.UPC, **kw})
+
+    def test_vs_and(self):
+        b = book(self.CAT)
+        li = listing("Masters of the Universe Chronicles He-Man and Skeletor Action Figure 2-Pack", sku="JRT38", price=50, retail=50, upc="194735427642")
+        self.assertEqual(R.handle(b, li)["to"], "manual-vs-8")
+        self.assertEqual(b.sugg["manual-vs-8"]["upc"][0]["value"], "194735427642")
+
+    def test_no_line_in_the_title(self):
+        b = book(self.CAT)
+        rec = R.handle(b, self.maa())
+        self.assertEqual((rec["to"], rec["as"], b.pending), ("manual-man-at-arms-9", "likely", []))
+        self.assertIn(self.TITLE, b.sugg["manual-man-at-arms-9"]["upc"][0]["note"])
+
+    def test_dolls(self):
+        b = book(self.CAT)
+        li = listing("Barbie Signature Teela Collectible Doll in MOTU Movie Fashions", sku="JKG65", price=59.4, retail=59.4, upc="194735349357")
+        self.assertEqual(R.handle(b, li)["to"], "manual-teela-12")
+
+    def test_something_does_not_fit(self):
+        for kw in ({"price": 17, "retail": 17}, {"price": None, "retail": None}, {"upc": None}, {"published": f"{self.YEAR + 2}-01-01"}):
+            b = book(self.CAT)
+            self.assertNotEqual(R.handle(b, self.maa(**kw))["as"], "likely", kw)
+        taken = copy.deepcopy(self.CAT)
+        taken[8]["upc"] = "194735350469"
+        self.assertEqual(R.handle(book(taken), self.maa())["as"], "new")
+        two = self.CAT + [{**self.CAT[8], "id": "twin-13", "line": "masterverse"}]
+        b = book(two)
+        self.assertEqual(R.handle(b, self.maa())["as"], "new")
+        self.assertIn("twin-13", b.pending[0]["_maybeSame"])
+
+    def test_dismissed_means_new(self):
+        p = {"id": 5, "handle": "maa", "title": self.TITLE, "published_at": R.today(), "variants": [{"id": 1, "sku": "JKH95", "price": "10.00"}]}
+        b = book(self.CAT)
+        with mock.patch.dict(FIX["creations"]["details"], {"maa": {"variants": [{"sku": "JKH95", "barcode": self.UPC}]}}):
+            go(b, [FakeStore("creations", products=[p])])
+            self.assertEqual(b.listings["creations:5"]["as"], "likely")
+            again = R.Book(b.catalog, b.pending, [], {"listings": b.listings}, {"suggestions": {}, "dismissed": [self.KEY]})
+            st = FakeStore("creations", products=[p])
+            go(again, [st])
+            self.assertEqual([f["upc"] for f in again.pending], [self.UPC])
+            self.assertFalse([a for a in st.asked if a.endswith(".js")], "the page was read once already")
+            third = R.Book(again.catalog, again.pending, [], {"listings": again.listings}, {"suggestions": {}, "dismissed": [self.KEY]})
+            R.recheck_queue(third)
+            go(third, [FakeStore("creations", products=[p])])
+            self.assertEqual(len(third.pending), 1)
+
+    def queued(self, catalog):
+        """A find queued before it counted as a match."""
+        b = book(catalog)
+        with mock.patch.object(R.Book, "likely", lambda *a: None):
+            R.handle(b, self.maa())
+            R.handle(b, listing("Anything", sku="OTHER", id=7, upc="194735244287"))
+        self.assertEqual(len(b.pending), 2)
+        return b
+
+    def test_queue_is_checked_again(self):
+        b = self.queued(self.CAT)
+        R.recheck_queue(b)
+        self.assertEqual([f["name"] for f in b.pending], ["Anything"])
+        self.assertEqual(list(b.sugg), ["manual-man-at-arms-9"])
+        self.assertEqual(b.listings["creations:999"]["to"], "manual-man-at-arms-9")
+        R.recheck_queue(b)
+        self.assertEqual((len(b.pending), len(b.moved)), (1, 1))
+
+    def test_queue_after_the_owner_typed_the_barcode(self):
+        b = self.queued(self.CAT)
+        cat = copy.deepcopy(self.CAT)
+        cat[8]["upc"] = self.UPC
+        b = R.Book(cat, b.pending, [], {"listings": b.listings}, {})
+        R.recheck_queue(b)
+        self.assertEqual(([f["name"] for f in b.pending], b.sugg), (["Anything"], {}))
+
+    def test_queue_leaves_the_rest_alone(self):
+        for change in ({"name": "Duncan"}, {"source": "af411"}, {"upc": ""}):
+            b = self.queued(self.CAT)
+            b.pending[0].update(change)
+            b = R.Book(b.catalog, b.pending, [], {"listings": b.listings}, {})
+            before = copy.deepcopy(b.pending)
+            R.recheck_queue(b)
+            self.assertEqual(b.pending, before, change)
+        b = self.queued(self.CAT)
+        b = R.Book(b.catalog, b.pending, [], {"listings": b.listings}, {"dismissed": [self.KEY]})
+        R.recheck_queue(b)
+        self.assertEqual(len(b.pending), 2)
+
+
 class Manners(unittest.TestCase):
     def test_second_run_asks_nothing_twice(self):
         seen, sugg = {}, {}

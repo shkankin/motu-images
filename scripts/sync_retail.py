@@ -7,7 +7,9 @@ once a day and:
   • puts figures the catalog doesn't have into figures-pending.json, for review
     in figures-editor.html (source "retail", with the listing in _sources);
   • writes data a catalog entry is missing (UPC, retail price, BAF piece) to
-    figures-suggestions.json, for the editor's Suggestions tab.
+    figures-suggestions.json, for the editor's Suggestions tab. That includes a
+    listing that only probably is a catalog figure (see Book.likely); dismissing
+    its UPC puts the listing in the queue as a new figure after all.
 It never changes figures.json.
 
 Politeness rules, on purpose and not to be loosened:
@@ -354,7 +356,7 @@ def name_key(s):
     """Name for comparing: 'Tri-Klops' = 'Triklops', 'Deluxe X' = 'X (Deluxe)'.
     Too coarse to prove anything alone; the barcode decides."""
     s = _plain(re.sub(r"\((?!baf)[^)]*\)", "", str(s or ""), flags=re.I))
-    return re.sub(r"\b(?:the|and|deluxe|figures?|playset|vehicle|collector|\d|packs?|movie|20\d\d)\b|\s", "", s)
+    return re.sub(r"\b(?:the|and|vs|versus|deluxe|figures?|playset|vehicle|collector|\d|packs?|movie|20\d\d)\b|\s", "", s)
 
 
 # ── Matching ────────────────────────────────────────────────────────────
@@ -379,10 +381,39 @@ class Book:
         for f in catalog:
             if f.get("group"):
                 self.groups.setdefault(f["line"], set()).add(f["group"])
-        self.added, self.suggested, self.linked = [], [], []
+        self.added, self.suggested, self.linked, self.moved = [], [], [], []
+        self.barcodes = {}      # listing → barcode, for listings looked at again
+        self.reopen()
 
     def get(self, fid):
         return self.in_catalog.get(fid) or self.in_pending.get(fid)
+
+    def was_dismissed(self, fid, upc):
+        return f"{fid}|upc|{upc}" in self.dismissed
+
+    def reopen(self):
+        """The owner dismissed a likely match, so the listing is some other
+        figure: forget the answer and look at it again."""
+        wrong = {(r["to"], r["upc"]) for r in self.listings.values() if r.get("as") == "likely" and self.was_dismissed(r["to"], r["upc"])}
+        for key in [k for k, r in self.listings.items() if (r.get("to"), r.get("upc")) in wrong]:
+            self.barcodes[key] = self.listings.pop(key)["upc"]
+
+    def likely(self, li, alike):
+        """The one look-alike this listing must be, or None. `alike` share its
+        name, which proves little (most characters have a dozen figures), so the
+        rest has to fit as well: a catalog figure with no barcode yet, from about
+        the year the store put it up, at about the same price. The result is only
+        ever a suggestion."""
+        prices = [p for p in (li["price"], li["retail"]) if p]
+        if not li["upc"] or not prices:
+            return None
+        if "movie" in li["title"].lower():
+            alike = [f for f in alike if "movie" in str(f.get("group")).lower()] or alike
+        year = int((li["published"] or today())[:4])
+        fits = [f for f in alike if f["id"] in self.in_catalog and not f.get("upc") and f.get("year") and f.get("retail")
+                and abs(f["year"] - year) <= 1 and any(abs(p - f["retail"]) <= 0.1 * f["retail"] for p in prices)
+                and not self.was_dismissed(f["id"], li["upc"])]
+        return fits[0] if len(fits) == 1 else None
 
     def same_product(self, li):
         """An earlier listing of the same toy (other store, or relisted)."""
@@ -394,8 +425,9 @@ class Book:
         return None
 
     def find(self, li, info):
-        """→ (figure, how, maybe) — `maybe` are look-alikes to show the owner
-        when nothing is certain."""
+        """→ (figure, how, maybe) — `how` is what it was recognized by; "likely"
+        means the owner should check. `maybe` are look-alikes to show the owner
+        when nothing fits well enough."""
         key = name_key(info["name"])
         uk = upc_key(li["upc"])
         if uk and uk in self.by_upc:
@@ -424,11 +456,15 @@ class Book:
         if info["line"] and len(open_) == 1 and (uk or len(exact) == 1):
             return open_[0], "name", []
         if exact:
-            return None, "", exact
+            one = self.likely(li, exact)
+            return (one, "likely", []) if one else (None, "", exact)
         near = [f for f in pool if info["line"] and SequenceMatcher(None, name_key(f["name"]), key).ratio() >= 0.88]
         if not near and "barbie" in li["title"].lower():      # "Teela MOTU x Barbie Signature Collection"
             words = set(_plain(info["name"]).split()) - {"doll", "signature", "in", "fashions"}
             near = [f for f in pool if len(words) > 1 and words <= set(_plain(f["name"]).split())]
+            one = self.likely(li, near)
+            if one:
+                return one, "likely", []
         return None, "", near
 
     @staticmethod
@@ -490,7 +526,7 @@ def handle(book, li):
 
     fig, how, maybe = book.find(li, info)
     if fig is not None:
-        rec.update(to=fig["id"], **{"as": "known"})
+        rec.update(to=fig["id"], **{"as": "likely" if how == "likely" else "known"})
         if fig["id"] in book.in_pending:
             srcs = fig.setdefault("_sources", [])
             if not any(s.get("url") == li["url"] for s in srcs):
@@ -501,7 +537,8 @@ def handle(book, li):
         else:
             if how != "upc":
                 now = f" (the catalog has {fig['upc']}, which another figure has too)" if fig.get("upc") else ""
-                book.suggest(fig, "upc", li["upc"], li, "check packaging" + now)
+                said = f" · listed as “{li['title']}”" if how == "likely" else ""
+                book.suggest(fig, "upc", li["upc"], li, "check packaging" + said + now)
             book.suggest(fig, "retail", li["retail"], li, "" if STORES[li["store"]]["list_price"] else "today's price, may be below list")
             if fig.get("bafOf"):
                 book.suggest(fig, "bafPart", info["part"], li)
@@ -529,6 +566,38 @@ def handle(book, li):
     rec.update(to=new["id"], **{"as": "new"})
     book.listings[book_key] = rec
     return rec
+
+
+def recheck_queue(book):
+    """Queued finds that are a catalog figure after all: the owner has typed the
+    barcode into it since, or it now counts as a match. They leave the queue, and
+    a barcode the catalog lacks becomes a suggestion."""
+    by_name = {s["name"]: k for k, s in STORES.items()}
+    for i in range(len(book.pending) - 1, -1, -1):
+        q = book.pending[i]
+        rows = [r for r in q.get("_sources") or [] if r.get("store") in by_name]
+        if q.get("source") != "retail" or not q.get("upc") or not rows or (q["name"], q["line"]) != (q.get("sourceName"), q.get("sourceLine")):
+            continue      # not from here, no barcode to go by, or changed by hand
+        lis = [{"store": by_name[r["store"]], "title": q.get("_sourceTitle") or q["name"], "url": r.get("url"), "sku": r.get("sku") or "",
+                "price": r.get("price"), "retail": r.get("price"), "upc": q["upc"], "published": r.get("seen") or ""} for r in rows]
+        same_code = book.by_upc[upc_key(q["upc"])]
+        del book.pending[i], book.in_pending[q["id"]]
+        same_code.remove(q)
+        if not same_code:
+            del book.by_upc[upc_key(q["upc"])]
+        fig, how, _ = book.find(lis[0], read_title(lis[0]["title"], book.groups))
+        if fig is None or fig["id"] not in book.in_catalog or (how != "upc" and book.was_dismissed(fig["id"], q["upc"])):
+            book.pending.insert(i, q)
+            book.in_pending[q["id"]] = q
+            book.by_upc.setdefault(upc_key(q["upc"]), []).append(q)
+            continue
+        for rec in book.listings.values():
+            if rec.get("to") == q["id"]:
+                rec.update(to=fig["id"], **{"as": "likely" if how == "likely" else "known"})
+        if how != "upc":
+            for li in lis:
+                book.suggest(fig, "upc", li["upc"], li, f"check packaging · listed as “{li['title']}”")
+        book.moved.append((q, fig))
 
 
 def new_figure(book, li, info, maybe):
@@ -625,6 +694,8 @@ def run(book, stores, max_details, refused):
             twin = book.same_product(li)
             if twin and twin.get("upc"):
                 li["upc"] = twin["upc"]      # same toy number: no need to ask again
+            elif f"{store.key}:{li['lid']}" in book.barcodes:
+                li["upc"] = book.barcodes[f"{store.key}:{li['lid']}"]      # read before
             elif li["handle"] in pages:
                 li["upc"] = parse_detail(pages[li["handle"]], li["sku"])
             else:
@@ -667,6 +738,7 @@ def main():
     print(f"Retail watch · {'commit' if args.commit else 'audit only'} · {len(catalog)} catalog, {len(pending)} pending")
     book = Book(catalog, pending, rejected, seen, sugg)
     refused = {}
+    recheck_queue(book)
     stores = [Store(k) for k in STORES if not args.store or k == args.store]
     stats = run(book, stores, max(0, args.max_details), refused)
     prune(book)
@@ -691,6 +763,8 @@ def main():
     for f, li in book.added:
         extra = f" · looks like {', '.join(f['_maybeSame'])}" if f.get("_maybeSame") else ""
         print(f"    + [{f['line'] or 'line?'}{' / ' + f['group'] if f['group'] else ''}] {f['name']} · ${f['retail']} · UPC {f.get('upc', '—')}{extra}")
+    for q, f in book.moved:
+        print(f"  Left the queue: {q['name']} is {f['name']} [{f['line']}] {f['id']}")
     print(f"  Suggestions: {len(book.suggested)}")
     for f, field, value, li in book.suggested:
         print(f"    ? {f['name']} [{f['line']}] {field} = {value} ({STORES[li['store']]['name']})")
