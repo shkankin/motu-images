@@ -3,6 +3,21 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.55 changelog:
+//   • CACHE bumped to v8.55. No service-worker logic change.
+//   • Collection Stats redesigned (owner: "waaay too busy" meant the wall of
+//     small text, which v8.42 had only folded away). Always shown: four cards
+//     (Market value, Spent, Owned, On order), the status bar with its counts,
+//     and one row about prices with the Fetch button. Details open below.
+//   • FIX: gain "vs paid" counted a copy with no purchase price as all profit.
+//     It now compares only copies with both prices, and says how many.
+//   • Price fetch shows a progress bar, survives closing the sheet, and says
+//     how many are left after its 150-figure limit.
+//   • Worth over time is drawn to scale with dollar lines; touch it (or use
+//     the arrow keys) to read a day. Activity bars show their counts.
+//   • Open rows stay open after a fetch or Back; rows report aria-expanded.
+//   • "Browse Lines", "Clear filters" and similar buttons: 4.5:1 text.
+//
 // v8.54 changelog:
 //   • CACHE bumped to v8.54. No service-worker logic change.
 //   • Fixes from the owner's 18 Dec audits, each checked in the app first.
@@ -2750,7 +2765,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.54';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.55';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

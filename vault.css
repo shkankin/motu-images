@@ -153,7 +153,7 @@ button:active { opacity: 0.7; transform: scale(0.97); }
 .btn-block { display: flex; width: 100%; padding: 14px; border-radius: var(--r-lg); font-size: var(--fs-lg); }
 .btn-sm { padding: 8px 12px; border-radius: var(--r-sm); font-size: var(--fs-sm); }
 .btn-primary { background: var(--acc); border-color: var(--acc); color: var(--btn-t); font-weight: 700; }
-.btn-soft { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); }
+.btn-soft { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); color: color-mix(in srgb, var(--acc) 60%, var(--t1)); }   /* v8.55: was 3.4–4.2:1 */
 .btn-danger { border-color: color-mix(in srgb, var(--rd) 45%, var(--bd)); color: var(--rd); }
 .btn-danger.btn-soft { border-color: var(--rd); background: color-mix(in srgb, var(--rd) 10%, transparent); }
 .btn-quiet { color: var(--t2); }
@@ -4270,8 +4270,7 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 
 /* v8.42: Collection Stats — money first, everything else in collapsible
    rows that start closed (stats.js _statsSec). */
-.stats-money { padding-bottom: 10px; }
-.stats-secs { border-top: 1px solid var(--bd); }
+.stats-secs { border-top: 1px solid var(--bd); margin-top: 14px; }
 .stats-sec { border-bottom: 1px solid var(--bd); }
 .stats-sec-head { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 2px;
   border: 0; background: none; color: var(--t1); font: inherit; text-align: left; cursor: pointer; }
@@ -4280,6 +4279,60 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .stats-sec-caret { display: inline-flex; color: var(--t3); transition: transform .2s; }
 .stats-sec.open .stats-sec-caret { transform: rotate(90deg); }
 .stats-sec-body { padding: 2px 0 14px; }
+.stats-sec-head:active, .wave-row-head:active { background: color-mix(in srgb, var(--acc) 10%, transparent); }
+@media (hover: hover) { .stats-sec-head:hover, .wave-row-head:hover, button.kpi:hover { background: color-mix(in srgb, var(--acc) 7%, var(--bg3)); } }
+.wave-caret { display: inline-flex; flex-shrink: 0; color: var(--t3); transition: transform .2s; }
+.wave-caret.open { transform: rotate(90deg); }
+.wave-missing-chip.plain { background: var(--bg3); color: var(--t1); border-color: var(--bd); }
+
+/* v8.55: Collection Stats — four summary cards, the status bar, the price row. */
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; min-width: 0;
+  padding: 12px; border-radius: var(--r-lg); border: 1px solid var(--bd); background: var(--bg3); color: var(--t1); font: inherit; text-align: left; }
+button.kpi { cursor: pointer; }
+button.kpi:active { border-color: var(--acc); }
+.kpi-label { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 12px; color: var(--t2); }
+.kpi-value { font-size: clamp(20px, 6vw, 24px); font-weight: 700; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
+.kpi-sub, .st-note { font-size: 12px; color: var(--t3); line-height: 1.4; }
+.kpi-delta { font-size: 12px; font-weight: 600; }
+.kpi-delta.up { color: var(--gn); }
+.kpi-delta.down { color: color-mix(in srgb, var(--rd) 62%, white); }
+[data-theme="light"] .kpi-delta.down { color: var(--rd); }
+.st-status { margin: 16px 0 10px; }
+.st-status .stats-segments { gap: 2px; height: 10px; border-radius: 5px; margin-bottom: 4px; }
+.st-status .seg { min-width: 4px; }
+.st-status .stats-legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.st-status .stat-item { flex-direction: column; justify-content: center; gap: 0; padding: 4px 2px; min-width: 0; font-size: 12px; color: var(--t2); }
+.st-status .stat-num { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; color: var(--t1); }
+.st-prices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 12px; margin-bottom: 10px;
+  border: 1px solid var(--bd); border-radius: var(--r-md); }
+.st-prices-text { flex: 1; min-width: 0; font-size: 13px; color: var(--t1); }
+.st-prices-bar { flex-basis: 100%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--acc) 22%, transparent); overflow: hidden; }
+.st-prices-bar > div { height: 100%; background: var(--acc); transition: width .3s; }
+.worth-plot { max-width: 420px; margin: 0 auto 8px; padding: 10px 8px; border-radius: var(--r-sm); background: var(--bg3); touch-action: pan-y; }
+.worth-plot svg { display: block; width: 100%; height: auto; }
+.worth-plot .grid { stroke: var(--bd); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.worth-plot .cross { stroke: var(--t2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.worth-plot text { fill: var(--t3); font: 9.5px 'Outfit', sans-serif; }
+.worth-plot polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.worth-plot polyline.worth { stroke: var(--gold); }
+.worth-plot polyline.paid { stroke: var(--t3); }
+.worth-plot circle { stroke: var(--bg3); stroke-width: 2; }
+.worth-plot circle.worth { fill: var(--gold); }
+.worth-plot circle.paid { fill: var(--t3); }
+.worth-dates { display: flex; justify-content: space-between; padding-right: 12%; font-size: 12px; color: var(--t3); }
+.worth-read { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 8px; font-size: 12px; color: var(--t2); }
+.worth-read b { color: var(--t1); }
+.worth-read .key { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; background: var(--t3); }
+.worth-read .key.worth { background: var(--gold); }
+.act-bars { display: flex; align-items: flex-end; gap: 2px; padding: 10px 6px 6px; border-radius: var(--r-sm); background: var(--bg3); }
+.act-col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0;
+  border: 0; background: none; font: inherit; color: var(--t3); }
+.act-n { font-size: 12px; font-weight: 600; color: var(--t1); line-height: 1.2; }
+.act-bar { width: 70%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--gold); }
+.act-bar.none { background: var(--bd); border-radius: 0; }
+.act-col[aria-expanded="true"] .act-bar { background: var(--acc); }
+.act-m { font-size: var(--fs-badge); }
 
 /* v8.47 FIX (owner screenshot): a figure with 2+ copies gets the stacked-card
    thumbnail, which sets .fig-thumb overflow:visible so the slivers show —

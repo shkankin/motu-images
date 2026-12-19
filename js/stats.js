@@ -56,6 +56,34 @@ function _computeWorth() {
   return { owned, copies, paid, value };
 }
 
+// v8.55: reading the Worth over time chart. `_worth` is what's drawn.
+let _worth = null;
+const _worthText = d => `<b>${esc(new Date(d.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</b>
+  <span><i class="key worth"></i>Worth <b>${_usd(d.v)}</b></span><span><i class="key paid"></i>Paid <b>${_usd(d.p)}</b></span>`;
+function _worthShow(box, i) {
+  if (!_worth || !box) return;
+  _worth.i = Math.max(0, Math.min(_worth.pts.length - 1, i));
+  const d = _worth.pts[_worth.i], line = box.querySelector('.cross');
+  line?.setAttribute('x1', d.x); line?.setAttribute('x2', d.x); line?.setAttribute('visibility', 'visible');
+  const out = box.querySelector('.worth-read');
+  if (out) out.innerHTML = _worthText(d);
+}
+const _worthPoint = e => {
+  const box = _worth && e.target.closest?.('.worth-plot'), svg = box && box.querySelector('svg');
+  if (!svg) return;
+  const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * _worth.W;
+  let best = 0;
+  _worth.pts.forEach((d, i) => { if (Math.abs(d.x - x) < Math.abs(_worth.pts[best].x - x)) best = i; });
+  _worthShow(box, best);
+};
+document.addEventListener('pointerdown', _worthPoint);
+document.addEventListener('pointermove', _worthPoint);
+document.addEventListener('keydown', e => {
+  if (!_worth || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !e.target.classList?.contains('worth-plot')) return;
+  e.preventDefault();
+  _worthShow(e.target, _worth.i + (e.key === 'ArrowLeft' ? -1 : 1));
+});
+
 function getValueHistory() {
   const h = store.get(VALUE_HISTORY_KEY);
   return Array.isArray(h) ? h : [];
@@ -94,20 +122,44 @@ let _bulkFetchRunning = false;
 // v6.78: expand/collapse a Waves-in-Progress row to reveal missing figures.
 // DOM-only toggle (no render) so the sheet scroll position and other open
 // rows are preserved.
+// v8.55: which rows are open is kept for the session, so a price fetch, or Back
+// from a figure opened in one, shows the same rows open. Every row says whether
+// it's open (aria-expanded), not just its arrow.
+const _rows = new Map();   // row id → open?
+const _rowOpen = (wid, def = false) => (_rows.has(wid) ? _rows.get(wid) : def);
+const _rowAttrs = (wid, def) => `data-action="toggle-wave-expand" data-wave-id="${wid}" aria-expanded="${_rowOpen(wid, def)}" aria-controls="${wid}"`;
+const _rowCaret = (wid, def) => `<span class="wave-caret${_rowOpen(wid, def) ? ' open' : ''}" id="${wid}_caret" aria-hidden="true">${icon(ICO.chevR, 14)}</span>`;
+const _rowPanel = (wid, css = '', def = false) => `id="${wid}" style="display:${_rowOpen(wid, def) ? 'block' : 'none'}${css ? ';' + css : ''}"`;
 window.toggleWaveExpand = (wid) => {
   const panel = document.getElementById(wid);
-  const caret = document.getElementById(wid + '_caret');
   if (!panel) return;
-  const open = panel.style.display !== 'none';
-  panel.style.display = open ? 'none' : 'block';
-  if (caret) caret.style.transform = open ? '' : 'rotate(90deg)';
+  const open = panel.style.display === 'none';
+  _rows.set(wid, open);
+  panel.style.display = open ? 'block' : 'none';
+  document.getElementById(wid + '_caret')?.classList.toggle('open', open);
+  document.querySelector(`[data-wave-id="${CSS.escape(String(wid))}"]`)?.setAttribute('aria-expanded', String(open));
 };
+
+// $1.24M · $1,234 · $12.50 — cents only under a thousand.
+const _usd = n => (n < 0 ? '−' : '') + '$' + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2) + 'M' : Math.abs(n) >= 1000 ? Math.round(Math.abs(n)).toLocaleString() : Math.abs(n).toFixed(2));
+const _signed = n => (n >= 0 ? '+' : '') + _usd(n);
+
+// v8.55: progress of the running price fetch, drawn into the Stats price row
+// (and by renderStatsSheet, if the sheet is reopened while it runs).
+let _fetchState = null;   // {done, total}
+function _paintFetch() {
+  const label = document.getElementById('fetchAllLabel'), bar = document.getElementById('fetchAllBar');
+  if (label && _fetchState) label.textContent = `${_fetchState.done} of ${_fetchState.total}`;
+  if (bar && _fetchState) { bar.hidden = false; bar.firstElementChild.style.width = `${Math.round(_fetchState.done / _fetchState.total * 100)}%`; }
+  const btn = document.getElementById('fetchAllPricesBtn');
+  if (btn) btn.disabled = !!_fetchState;
+}
 
 window.fetchAllOwnedPricing = async () => {
   if (_bulkFetchRunning) { toast('Already fetching…'); return; }
   if (!isPricingConfigured()) { toast('Set up market values first (Menu → Market values)'); return; }
   if (!navigator.onLine) { toast('✗ You\'re offline — connect and try again'); return; }   // v7.100
-  const targets = S.figs.filter(f => {
+  const wanted = S.figs.filter(f => {
     if (figIsHidden(f)) return false;
     const c = S.coll[f.id];
     const st = c?.status;
@@ -119,11 +171,12 @@ window.fetchAllOwnedPricing = async () => {
     // price of any age, so those never refreshed.
     const age = getPriceAge(f.id);
     return getCachedAskingPrice(f) == null || isPricePending(f.id) || (age != null && age > 7 * 86400000);
-  }).slice(0, 150);
+  });
+  const targets = wanted.slice(0, 150), left = wanted.length - targets.length;
   if (!targets.length) { toast('✓ All owned figures already priced'); return; }
   _bulkFetchRunning = true;
-  const btn = document.getElementById('fetchAllPricesBtn');
-  if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; btn.textContent = `Fetching 0/${targets.length}…`; }
+  _fetchState = { done: 0, total: targets.length };
+  _paintFetch();
   let got = 0, failed = 0, lostConnection = false;
   try {
     // v8.42: batched through POST /pricing/bulk — see fetchPricingBulk.
@@ -131,20 +184,21 @@ window.fetchAllOwnedPricing = async () => {
     // with ANY cached price called week-old prices "priced" even when every
     // request failed.
     ({ got, failed } = await fetchPricingBulk(targets, done => {
-      if (btn) btn.textContent = `Fetching ${done}/${targets.length}…`;
+      _fetchState = { done, total: targets.length };
+      _paintFetch();
     }));
   } catch (e) { lostConnection = true; got = e?.got || 0; }   // v7.100: offline mid-run stops instead of reporting "no listings"
   finally {
     _bulkFetchRunning = false;
+    _fetchState = null;
   }
   toast(lostConnection
     ? `✗ Connection lost — priced ${got} of ${targets.length} so far`
     : failed
       ? `✗ The price server didn't answer for ${failed} figure${failed === 1 ? '' : 's'} — priced ${got} of ${targets.length}. Try again later.`
-      : `✓ Priced ${got} of ${targets.length} figures${got < targets.length ? ' (no listings found for the rest)' : ''}`);
+      : `✓ Priced ${got} of ${targets.length} figures${got < targets.length ? ' (no listings found for the rest)' : ''}${left ? ` · ${left} to go — tap again` : ''}`);
   // Refresh the stats sheet in place if it's still open.
-  const body = document.querySelector('.sheet-body');
-  if (body && S.sheet === 'stats') body.innerHTML = renderStatsSheet();
+  if (S.sheet === 'stats') window.refreshSheetBody?.();
 };
 
 // v7.89: Menu → Missing Details. Moved out of the Stats sheet verbatim (same
@@ -197,15 +251,15 @@ export function renderMissingDetailsSheet() {
         const pctMissing = Math.round((n / comp._rows) * 100);
         // v7.92: tap a field to list the figures missing it; tap one to open
         // and fill it in. CSV export below stays for desktop use.
-        html += `<div role="button" tabindex="0" data-action="toggle-wave-expand" data-wave-id="gap_${k}" aria-label="${label}: ${n} missing. Show figures" style="display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer">
+        html += `<button type="button" class="wave-row-head" ${_rowAttrs('gap_' + k)} aria-label="${label}: ${n} missing. Show figures">
           <div style="font-size:12px;color:var(--t2);font-weight:600;width:110px;flex-shrink:0">${label}</div>
           <div style="flex:1;height:6px;background:var(--bd);border-radius:3px;overflow:hidden">
             <div style="height:100%;width:${pctMissing}%;background:var(--acc);border-radius:3px"></div>
           </div>
           <div style="font-size:12px;color:var(--acc);font-weight:700;width:90px;text-align:right;flex-shrink:0">${n} missing</div>
-          <span class="wave-caret" id="gap_${k}_caret">${icon(ICO.chevR, 14)}</span>
-        </div>
-        <div id="gap_${k}" style="display:none;padding:2px 0 10px">${_withDisambig(getGapFigures(k)).map(g => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
+          ${_rowCaret('gap_' + k)}
+        </button>
+        <div ${_rowPanel('gap_' + k, 'padding:2px 0 10px')}>${_withDisambig(getGapFigures(k)).map(g => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
       }
       html += `<button data-action="export-gaps" style="margin-top:12px;width:100%;padding:11px;border-radius:10px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-size:13px;font-weight:600;cursor:pointer">
         ${icon(ICO.export, 15)} Export gaps to CSV
@@ -217,177 +271,161 @@ export function renderMissingDetailsSheet() {
   return html;
 }
 
+// v8.55: one summary card. `act` = a status, to make it a button to that list.
+function _kpi({ label, value, sub = '', delta = '', act = '' }) {
+  const inner = `<span class="kpi-label">${label}${act ? icon(ICO.chevR, 13) : ''}</span>
+    <span class="kpi-value">${value}</span>${delta}${sub ? `<span class="kpi-sub">${sub}</span>` : ''}`;
+  return act ? `<button type="button" class="kpi" data-action="go-to-filtered" data-status="${act}">${inner}</button>` : `<div class="kpi">${inner}</div>`;
+}
+
+// v8.55 (owner: v8.42's folded-up version wasn't what "waaay too busy" meant —
+// it meant the wall of small text lines). Four summary cards, the status bar,
+// one row about the prices, then the details as rows that open.
 function renderStatsSheet() {
   const stats = getStats();
-  const unowned = stats.total - stats.owned - stats.wish - stats.ord - stats.sale;
   const pct = n => stats.total ? (n / stats.total * 100).toFixed(1) : 0;
-  // Spent totals — sum paid across all copies of each owned figure.
-  let totalSpent = 0, paidCount = 0;
-  // v8.54 (audit): For Sale too — you still own it and still paid for it.
-  // Marking a figure For Sale used to take its price out of "spent" while its
-  // value stayed in Collection Value.
-  S.figs.filter(f => !figIsHidden(f) && ['owned', 'for-sale'].includes(S.coll[f.id]?.status)).forEach(f => {
+
+  // One pass over the figures you have: Owned and For Sale, hidden lines out.
+  let figsHad = 0, copies = 0, spent = 0, paidCopies = 0;
+  let priced = 0, pricedSold = 0, market = 0, gain = 0, gainCopies = 0;
+  let oldestAge = 0, staleN = 0, notYet = 0, noPrice = 0;
+  // On order: paid so far, the next expected month, how many are past theirs.
+  let ordN = 0, ordPaid = 0, overdue = 0, next = null;
+  for (const f of S.figs) {
     const c = S.coll[f.id];
-    if (isMigrated(c)) {
-      for (const cp of c.copies) {
-        const v = parseFloat(cp.paid) || 0;
-        if (v > 0) { totalSpent += v; paidCount++; }
-      }
-    } else {
-      const v = parseFloat(c.paid) || 0;
-      if (v > 0) { totalSpent += v; paidCount++; }
+    if (!c || figIsHidden(f)) continue;
+    if (c.status === 'ordered') {
+      ordN++;
+      const p = parseFloat(c.orderedPaid);
+      if (Number.isFinite(p)) ordPaid += p;
+      const d = orderDue(c);
+      if (d?.overdue) overdue++;
+      else if (d && (!next || d.ym < next.ym)) next = d;
+      continue;
     }
-  });
-  const avgStr = paidCount > 0 ? `$${(totalSpent / paidCount).toFixed(2)} avg` : '';
-
-  // v8.42 (owner): "that screen is waaay too busy". The money is always
-  // shown, first; every other section is a collapsible row, closed until
-  // tapped (open state kept for the session, so a re-render after Fetch
-  // prices doesn't fold everything back up). See _statsSec.
-  const sections = [];
-  let html = `<div class="stats-bar" style="padding:0 0 4px">
-    <div class="stats-segments">
-      ${stats.owned ? `<div class="seg owned" style="width:${pct(stats.owned)}%"></div>` : ''}
-      ${stats.wish ? `<div class="seg wishlist" style="width:${pct(stats.wish)}%"></div>` : ''}
-      ${stats.ord ? `<div class="seg ordered" style="width:${pct(stats.ord)}%"></div>` : ''}
-      ${stats.sale ? `<div class="seg for-sale" style="width:${pct(stats.sale)}%"></div>` : ''}
-    </div>
-    <div class="stats-legend">
-      <button class="stat-item" data-action="go-to-filtered" data-status="owned"><div class="stat-dot owned"></div><span class="stat-val">${stats.owned}</span> owned</button>
-      <button class="stat-item" data-action="go-to-filtered" data-status="wishlist"><div class="stat-dot wishlist"></div><span class="stat-val">${stats.wish}</span> wishlist</button>
-      <button class="stat-item" data-action="go-to-filtered" data-status="ordered"><div class="stat-dot ordered"></div><span class="stat-val">${stats.ord}</span> ordered</button>
-      <button class="stat-item" data-action="go-to-filtered" data-status="for-sale"><div class="stat-dot for-sale"></div><span class="stat-val">${stats.sale}</span> for sale</button>
-    </div>
-  </div>`;
-  const statusHtml = html;
-  const spentHtml = totalSpent > 0 ? `<div style="margin-top:10px;font-size:13px;color:var(--gold);font-weight:600">$${totalSpent.toFixed(2)} spent${avgStr ? ` · ${avgStr}` : ''}</div>` : '';
-  const onOrderHtml = (() => {
-      // v8.04: what's on order — paid so far, the next expected month, and
-      // how many are past theirs. Opens the Ordered list.
-      let n = 0, paid = 0, overdue = 0, next = null;
-      for (const f of S.figs) {
-        const c = S.coll[f.id];
-        if (c?.status !== 'ordered' || figIsHidden(f)) continue;
-        n++;
-        const p = parseFloat(c.orderedPaid);
-        if (Number.isFinite(p)) paid += p;
-        const d = orderDue(c);
-        if (d?.overdue) overdue++;
-        else if (d && (!next || d.ym < next.ym)) next = d;
-      }
-      if (!n) return '';
-      const bits = [`<span style="font-weight:700;color:var(--t1)">${n}</span> on order`];
-      if (paid > 0) bits.push(`$${paid.toFixed(2)} paid`);
-      if (next) bits.push(`next due ${next.label}`);
-      if (overdue) bits.push(`<span style="color:var(--rd);font-weight:600">${overdue} overdue</span>`);
-      return `<button data-action="go-to-filtered" data-status="ordered" class="btn-row" style="margin-top:10px">
-        <span>${bits.join(' · ')}</span>${icon(ICO.chevR, 16)}</button>`;
-    })();
-  html = '';
-
-  // ── v6.67: Collection Value ──────────────────────────────────────
-  // Aggregates cached asking prices (no network) across owned + for-sale
-  // figures. Unrealized gain compares market value against paid for the
-  // SAME priced subset — comparing against total spend would mix priced
-  // and unpriced figures and overstate/understate the delta.
-  {
-    let haveTotal = 0, priced = 0, marketValue = 0, spentOnPriced = 0, pricedSold = 0;
-    // v7.91: how old are the prices behind this number? v8.54 (audit): counted
-    // here, over the figures in the total — a separate loop also counted hidden
-    // lines and figures no longer in the catalog, so "Refresh N older than a
-    // week" could ask for prices it never fetched.
-    let oldestAge = 0, staleN = 0;
-    S.figs.filter(f => !figIsHidden(f)).forEach(f => {
-      const c = S.coll[f.id];
-      const st = c?.status;
-      if (st !== 'owned' && st !== 'for-sale') return;
-      haveTotal++;
-      const price = getCachedAskingPrice(f);
-      if (price == null) return;
+    if (c.status !== 'owned' && c.status !== 'for-sale') continue;
+    figsHad++;
+    const cps = isMigrated(c) && c.copies?.length ? c.copies : [{ paid: c.paid }];
+    copies += cps.length;
+    const price = getCachedAskingPrice(f), age = getPriceAge(f.id);
+    if (price != null) {
       priced++;
-      const ag = getPriceAge(f.id);
-      if (ag != null) { if (ag > oldestAge) oldestAge = ag; if (ag > 7 * 86400000) staleN++; }
+      market += price * cps.length;
       if (getCachedPriceKind(f) === 'sold') pricedSold++;   // v8.13
-      const copies = isMigrated(c) && c.copies?.length ? c.copies.length : 1;
-      marketValue += price * copies;
-      if (isMigrated(c)) for (const cp of c.copies) { const v = parseFloat(cp.paid); if (Number.isFinite(v)) spentOnPriced += v; }
-    });
-    const soldLog = getSoldLog();
-    let soldGross = 0, soldProfit = 0, soldWithPaid = 0;
-    for (const s of soldLog) {
-      soldGross += s.price || 0;
-      if (Number.isFinite(s.paid)) { soldProfit += (s.price || 0) - s.paid; soldWithPaid++; }
-    }
-    if (priced > 0 || soldLog.length > 0 || isPricingConfigured()) {
-      const unrealized = marketValue - spentOnPriced;
-      const sign = n => (n >= 0 ? '+' : '−') + '$' + Math.abs(n).toFixed(2);
-      html += `<div class="label text-upper text-dim text-xs" style="margin-bottom:10px">Collection Value</div>
-      <div style="padding:0 0 6px">`;
-      if (priced > 0) {
-        html += `<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
-          <span style="font-family:'Cinzel',serif;font-size:22px;font-weight:700;color:var(--gold)">$${marketValue.toFixed(2)}</span>
-          <span style="font-size:11px;color:var(--t3)">market · ${priced}/${haveTotal} priced${pricedSold ? ` · ${pricedSold} sold, ${priced - pricedSold} asking` : ''}</span>
-        </div>
-        <div style="font-size:11px;color:var(--t3);margin-top:2px">Prices as of ${new Date(Date.now() - oldestAge).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${staleN ? ` · ${staleN} over a week old` : ''}</div>
-        ${spentOnPriced > 0 ? `<div style="font-size:12px;color:${unrealized >= 0 ? 'var(--gn)' : 'var(--rd)'};margin-top:4px">${sign(unrealized)} unrealized vs $${spentOnPriced.toFixed(2)} paid (priced figures only)</div>` : ''}`;
-      } else if (isPricingConfigured()) {
-        html += `<div style="font-size:12px;color:var(--t3)">No cached prices yet — fetch below.</div>`;
-      }
-      if (isPricingConfigured() && (priced < haveTotal || staleN > 0)) {
-        html += `<button id="fetchAllPricesBtn" data-action="fetch-all-pricing" style="margin-top:10px;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--bg3);color:var(--gold);font-size:12px;font-weight:600">
-          ${icon(ICO.refresh || ICO.sort, 13)} ${priced < haveTotal ? `Fetch prices for ${haveTotal - priced} unpriced` : ''}${priced < haveTotal && staleN ? ' · ' : ''}${staleN ? `Refresh ${staleN} older than a week` : ''}
-        </button>`;
-      }
-      if (soldLog.length) {
-        // v8.03: was a dead-end summary; now opens the Sold list.
-        html += `<button data-action="open-sold" class="btn-row" style="margin-top:12px">
-          <span><span style="font-weight:700;color:var(--t1)">${soldLog.length}</span> sold · $${soldGross.toFixed(2)} gross${soldWithPaid ? ` · <span style="color:${soldProfit >= 0 ? 'var(--gn)' : 'var(--rd)'};font-weight:600">${sign(soldProfit)} realized</span>` : ''}</span>
-          ${icon(ICO.chevR, 16)}
-        </button>`;
-      }
-      html += `</div>`;
+      if (age != null) { if (age > oldestAge) oldestAge = age; if (age > 7 * 86400000) staleN++; }
+    } else if (age == null) notYet++;
+    else noPrice++;
+    for (const cp of cps) {
+      const paid = parseFloat(cp.paid);
+      if (paid > 0) { spent += paid; paidCopies++; }
+      // Gain compares the same copies on both sides: an eBay price AND a price
+      // paid. (Until v8.55 a copy with no price paid counted as all profit.)
+      if (price != null && Number.isFinite(paid)) { gain += price - paid; gainCopies++; }
     }
   }
-  html += spentHtml + onOrderHtml;
-  const moneyHtml = `<div class="stats-money">${html}</div>`;
-  html = '';
-  sections.push(['status', 'Status', `${stats.owned} owned · ${stats.wish} wishlist · ${stats.ord} ordered`, statusHtml]);
+
+  const cards = [];
+  if (priced) {
+    cards.push(_kpi({ label: 'Market value', value: _usd(market), sub: `${priced} of ${figsHad} figure${figsHad === 1 ? '' : 's'} priced`,
+      delta: gainCopies ? `<span class="kpi-delta ${gain >= 0 ? 'up' : 'down'}">${_signed(gain)} vs paid</span>${gainCopies < copies ? `<span class="kpi-sub">on ${gainCopies} ${gainCopies === 1 ? 'copy' : 'copies'} with both prices</span>` : ''}` : '' }));
+  } else {
+    const est = _computeWorth().value;
+    cards.push(_kpi({ label: 'Estimated worth', value: est > 0 ? _usd(est) : '—',
+      sub: est > 0 ? 'at retail, or what you paid' : 'no prices yet' }));
+  }
+  cards.push(_kpi({ label: 'Spent', value: paidCopies ? _usd(spent) : '—',
+    sub: paidCopies ? `avg ${_usd(spent / paidCopies)}${paidCopies < copies ? ` · ${paidCopies} of ${copies} copies` : ' a copy'}` : 'no purchase prices yet' }));
+  const ownPct = stats.total ? stats.owned / stats.total * 100 : 0;
+  cards.push(_kpi({ label: 'Owned', value: stats.owned.toLocaleString(), act: 'owned',
+    sub: `${ownPct > 0 && ownPct < 1 ? 'under 1' : Math.round(ownPct)}% of ${stats.total.toLocaleString()} figures` }));
+  cards.push(_kpi({ label: 'On order', value: ordN.toLocaleString(), act: ordN ? 'ordered' : '',
+    delta: overdue ? `<span class="kpi-delta down">${overdue} overdue</span>` : '',
+    sub: !ordN ? 'nothing on the way' : [ordPaid > 0 ? `${_usd(ordPaid)} paid` : '', next ? `next due ${next.label.replace(' ', '&nbsp;')}` : ''].filter(Boolean).join(' · ') }));
+  let top = `<div class="kpi-grid">${cards.join('')}</div>`;
+
+  // Where every figure in the catalog stands; each count opens its list.
+  const seg = [['owned', 'Owned', stats.owned], ['wishlist', 'Wishlist', stats.wish], ['ordered', 'Ordered', stats.ord], ['for-sale', 'For Sale', stats.sale]];
+  top += `<div class="st-status">
+    <div class="stats-segments" role="img" aria-label="${seg.map(([, l, n]) => `${l} ${n}`).join(', ')}, of ${stats.total} figures">
+      ${seg.map(([k, , n]) => n ? `<div class="seg ${k}" style="width:${pct(n)}%"></div>` : '').join('')}
+    </div>
+    <div class="stats-legend">
+      ${seg.map(([k, l, n]) => `<button type="button" class="stat-item" data-action="go-to-filtered" data-status="${k}"><span class="stat-num"><span class="stat-dot ${k}"></span>${n.toLocaleString()}</span>${l}</button>`).join('')}
+    </div>
+  </div>`;
+
+  // The prices behind Market value: how complete, how old, and the one action.
+  if (isPricingConfigured() && figsHad) {
+    const need = [notYet ? `${notYet} not priced yet` : '', staleN ? `${staleN} over a week old` : '', noPrice ? `${noPrice} with no eBay price found` : ''].filter(Boolean);
+    const asOf = priced ? `Prices as of ${new Date(Date.now() - oldestAge).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${pricedSold ? `${pricedSold} sold, ${priced - pricedSold} asking` : 'asking prices'}` : 'From eBay';
+    const st = _fetchState;
+    top += `<div class="st-prices">
+      <div class="st-prices-text"><div>${need.length ? need.join(' · ') : 'All prices up to date'}</div><div class="kpi-sub">${asOf}</div></div>
+      ${need.length || st ? `<button type="button" class="btn btn-sm btn-soft" id="fetchAllPricesBtn" data-action="fetch-all-pricing" aria-label="${notYet ? 'Fetch' : 'Refresh'} eBay prices"${st ? ' disabled' : ''}>${icon(ICO.sync, 14)}<span id="fetchAllLabel">${st ? `${st.done} of ${st.total}` : notYet ? 'Fetch' : staleN ? 'Refresh' : 'Try again'}</span></button>` : ''}
+      <div class="st-prices-bar" id="fetchAllBar"${st ? '' : ' hidden'}><div style="width:${st ? Math.round(st.done / st.total * 100) : 0}%"></div></div>
+    </div>`;
+  }
+  const soldLog = getSoldLog();
+  if (soldLog.length) {
+    // v8.03: was a dead-end summary; now opens the Sold list.
+    let gross = 0, profit = 0, withPaid = 0;
+    for (const x of soldLog) {
+      gross += x.price || 0;
+      if (Number.isFinite(x.paid)) { profit += (x.price || 0) - x.paid; withPaid++; }
+    }
+    top += `<button data-action="open-sold" class="btn-row">
+      <span><b style="color:var(--t1)">${soldLog.length}</b> sold for ${_usd(gross)}${withPaid ? ` · <span class="kpi-delta ${profit >= 0 ? 'up' : 'down'}">${_signed(profit)} vs paid</span>` : ''}</span>
+      ${icon(ICO.chevR, 16)}
+    </button>`;
+  }
+
+  const sections = [];
+  let html = '';
 
   // ── v7.42: Vault Worth over time ─────────────────────────────────
-  // Dual-series SVG line chart from the daily snapshots: est. market value
-  // (gold) vs cumulative paid (dim). Appears once two snapshots exist;
-  // before that, a one-line note says tracking has started.
+  // Two lines from the daily snapshots: estimated worth and what was paid.
+  // v8.55: drawn to scale (it was stretched to the sheet's width), with dollar
+  // lines, and the day under your finger read out below it.
+  _worth = null;
   {
     const hist = getValueHistory();
     if (hist.length >= 2) {
-      const W = 320, H = 84, PAD = 4;
+      const W = 320, H = 130, L = 4, R = 40, T = 8, BT = 8;
       const t0 = hist[0].t, t1 = hist[hist.length - 1].t || (t0 + 1);
-      const maxY = Math.max(1, ...hist.map(s => Math.max(s.v, s.p)));
-      const px = t => PAD + ((t - t0) / Math.max(1, t1 - t0)) * (W - PAD * 2);
-      const py = y => H - PAD - (y / maxY) * (H - PAD * 2);
-      const pts = key => hist.map(s => `${px(s.t).toFixed(1)},${py(s[key]).toFixed(1)}`).join(' ');
+      const all = hist.flatMap(x => [x.v, x.p]);
+      const hi = Math.max(1, ...all), lo = Math.min(...all) > hi / 2 ? Math.min(...all) : 0;
+      const raw = (hi - lo || hi) / 3, mag = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw) || raw;
+      const y0 = Math.floor(lo / step) * step, y1 = Math.max(y0 + step, Math.ceil(hi / step) * step);
+      const px = t => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+      const py = v => H - BT - ((v - y0) / (y1 - y0)) * (H - T - BT);
+      const tick = v => '$' + (y1 >= 10000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 'K' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+      const ticks = [];
+      for (let v = y0; v <= y1 + step / 1000 && ticks.length < 7; v += step) ticks.push(v);
+      const pts = key => hist.map(x => `${px(x.t).toFixed(1)},${py(x[key]).toFixed(1)}`).join(' ');
       const cur = hist[hist.length - 1];
-      const back = hist.find(s => cur.t - s.t <= 30 * 86400000) || hist[0];
+      const back = hist.find(x => cur.t - x.t <= 30 * 86400000) || hist[0];
       const delta30 = cur.v - back.v;
-      const dSign = (delta30 >= 0 ? '+' : '−') + '$' + Math.abs(delta30).toFixed(2);
       const dDays = Math.max(1, Math.round((cur.t - back.t) / 86400000));
       const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      html += `<div style="background:var(--bg2);border-radius:8px;padding:10px 8px 6px">
-        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" preserveAspectRatio="none" role="img" aria-label="Collection value trend">
-          <polyline points="${pts('p')}" fill="none" stroke="var(--t3)" stroke-width="1.5" stroke-linejoin="round" opacity="0.7"/>
-          <polyline points="${pts('v')}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>
+      _worth = { W, pts: hist.map(x => ({ t: x.t, v: x.v, p: x.p, x: px(x.t) })), i: hist.length - 1 };
+      const dot = (key, cls) => `<circle class="${cls}" cx="${px(cur.t).toFixed(1)}" cy="${py(cur[key]).toFixed(1)}" r="4"/>`;
+      const vs = hist.map(x => x.v);
+      html += `<div class="worth-plot" tabindex="0" role="group" aria-label="Estimated worth over time. Left and right arrow keys read each day.">
+        <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
+          ${ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}"/><text x="${W - R + 6}" y="${(py(v) + 3.5).toFixed(1)}">${tick(v)}</text>`).join('')}
+          <line class="cross" y1="${T}" y2="${H - BT}" x1="0" x2="0" visibility="hidden"/>
+          <polyline class="paid" points="${pts('p')}"/><polyline class="worth" points="${pts('v')}"/>
+          ${dot('p', 'paid')}${dot('v', 'worth')}
         </svg>
-        <div style="display:flex;justify-content:space-between;font-size:var(--fs-badge);color:var(--t3);padding:4px 2px 2px">
-          <span>${fmtD(t0)}</span>
-          <span><span style="color:var(--gold)">━ value</span> · <span>━ paid</span></span>
-          <span>${fmtD(t1)}</span>
-        </div>
+        <div class="worth-dates"><span>${fmtD(t0)}</span><span>${fmtD(t1)}</span></div>
+        <div class="worth-read" aria-live="polite">${_worthText(_worth.pts[_worth.i])}</div>
       </div>
-      <div style="font-size:11px;color:var(--t3);margin-top:6px">${(() => { const vs = hist.map(h => h.v); return `Tracking since ${fmtD(hist[0].t)} · high $${Math.max(...vs).toFixed(0)} · low $${Math.min(...vs).toFixed(0)} · ${cur.o} figures`; })()}</div>`;
-      sections.push(['worth', 'Worth over time', `<span style="color:${delta30 >= 0 ? 'var(--gn)' : 'var(--rd)'}">${dSign}</span> · ${dDays}d`, html]);
+      <div class="st-note">Estimated worth takes each copy's eBay price, or retail if there isn't one, or what you paid. Market value at the top counts only figures with an eBay price. High ${_usd(Math.max(...vs))}, low ${_usd(Math.min(...vs))} since ${fmtD(t0)}.</div>`;
+      sections.push(['worth', 'Worth over time', `<span class="kpi-delta ${delta30 >= 0 ? 'up' : 'down'}">${_signed(delta30)}</span> in ${dDays} day${dDays === 1 ? '' : 's'}`, html]);
       html = '';
     } else if (hist.length === 1) {
-      sections.push(['worth', 'Worth over time', 'started', `<div style="font-size:11px;color:var(--t3);margin:2px 0 4px">📈 Daily worth tracking started ${new Date(hist[0].t).toLocaleDateString()} — the trend chart appears after the next snapshot.</div>`]);
+      sections.push(['worth', 'Worth over time', 'started', `<div style="font-size:11px;color:var(--t3);margin:2px 0 4px">Daily worth tracking started ${new Date(hist[0].t).toLocaleDateString()} — the trend chart appears after the next snapshot.</div>`]);
     }
   }
 
@@ -414,7 +452,7 @@ function renderStatsSheet() {
     </button>`;
   });
   if (notStarted.length) {
-    html += `<button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="bl_notstarted" style="width:100%;display:flex;align-items:center;gap:8px;padding:8px 2px;border:0;background:none;text-align:left;cursor:pointer;color:var(--t2);font-size:12px;font-weight:600"><span style="flex:1">Not started (${notStarted.length})</span><span class="wave-caret" id="bl_notstarted_caret">${icon(ICO.chevR, 14)}</span></button><div id="bl_notstarted" style="display:none">` + notStarted.map(l => `<button class="wave-missing-chip" data-action="go-to-line" data-line-id="${esc(l.id)}">${esc(l.name)} · ${l.total}</button>`).join('') + `</div>`;
+    html += `<button class="wave-row-head" ${_rowAttrs('bl_notstarted')} style="color:var(--t2);font-size:12px;font-weight:600"><span style="flex:1">Not started (${notStarted.length})</span>${_rowCaret('bl_notstarted')}</button><div ${_rowPanel('bl_notstarted')}>` + notStarted.map(l => `<button class="wave-missing-chip plain" data-action="go-to-line" data-line-id="${esc(l.id)}">${esc(l.name)} · ${l.total}</button>`).join('') + `</div>`;
   }
 
   {
@@ -475,12 +513,12 @@ function renderStatsSheet() {
       html += `<div style="font-size:11px;color:var(--t3);margin-bottom:6px">Tap a wave to see what you're missing.</div>`;
       byLine.forEach((g, gi) => {
         const gid = 'wl_' + String(g.line).replace(/[^\w]/g, '');
-        html += `<button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="${gid}" style="width:100%;display:flex;align-items:center;gap:8px;padding:10px 2px;border:0;background:none;text-align:left;cursor:pointer;color:var(--t1);font-size:13px;font-weight:700">
+        html += `<button class="wave-row-head" ${_rowAttrs(gid, gi === 0)} style="color:var(--t1);font-size:13px;font-weight:700">
           <span style="flex:1">${esc(ln(g.line))}</span>
           <span style="font-size:11px;font-weight:400;color:var(--t3)">${g.waves.length} in progress</span>
-          <span class="wave-caret" id="${gid}_caret" style="${gi === 0 ? 'transform:rotate(90deg)' : ''}">${icon(ICO.chevR, 14)}</span>
+          ${_rowCaret(gid, gi === 0)}
         </button>
-        <div id="${gid}" style="display:${gi === 0 ? 'block' : 'none'};padding-left:6px">`;
+        <div ${_rowPanel(gid, 'padding-left:10px', gi === 0)}>`;
       g.waves.forEach(a => {
         const pctW = Math.round(a.owned / a.total * 100);
         const missing = a.total - a.owned;
@@ -493,9 +531,9 @@ function renderStatsSheet() {
           .map(m => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" title="${esc(m.name)}">${esc(m.name)}</button>`)
           .join('');
         html += `<div class="wave-row">
-          <button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="${wid}">
+          <button class="wave-row-head" ${_rowAttrs(wid)}>
             <div style="flex:1;min-width:0">
-              <div style="font-size:12px;font-weight:600;color:var(--t1);margin-bottom:4px">${esc(ln(a.line))}${a.seriesLabel ? ' · ' + esc(a.seriesLabel) : ''} · Wave ${esc(a.wave)}</div>
+              <div style="font-size:12px;font-weight:600;color:var(--t1);margin-bottom:4px">${a.seriesLabel ? esc(a.seriesLabel) + ' · ' : ''}Wave ${esc(a.wave)}</div>
               <div style="height:3px;background:var(--bd);border-radius:2px;overflow:hidden">
                 <div style="height:100%;width:${pctW}%;background:var(--acc);border-radius:2px"></div>
               </div>
@@ -505,10 +543,10 @@ function renderStatsSheet() {
                 <div style="font-size:12px;font-weight:700;color:var(--gold)">${a.owned}/${a.total}</div>
                 <div style="font-size:var(--fs-xs);color:var(--t3)">${missing} to go</div>
               </div>
-              <span class="wave-caret" id="${wid}_caret" style="color:var(--t3);transition:transform 0.2s">${icon(ICO.chevR, 14)}</span>
+              ${_rowCaret(wid)}
             </div>
           </button>
-          <div class="wave-missing" id="${wid}" style="display:none">
+          <div class="wave-missing" ${_rowPanel(wid)}>
             <div class="wave-missing-chips">${missList}</div>
             <button class="wave-viewall" data-action="go-to-wave" data-line="${esc(a.line)}" data-wave="${esc(a.wave)}" data-series="${esc(a.series)}">View whole wave →</button>
           </div>
@@ -577,31 +615,27 @@ function renderStatsSheet() {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       const label = d.toLocaleString(undefined, { month: 'short' });
-      months.push({ key, label, count: buckets[key]?.count || 0, year: d.getFullYear(), items: buckets[key]?.items || [] });
+      months.push({ key, label, count: buckets[key]?.count || 0, spend: buckets[key]?.spend || 0, year: d.getFullYear(), items: buckets[key]?.items || [] });
     }
     const max = Math.max(1, ...months.map(m => m.count));
     const totalAdded = months.reduce((s, m) => s + m.count, 0);
-    html += `<div style="display:flex;align-items:flex-end;gap:3px;height:80px;padding:8px 0 4px;background:var(--bg2);border-radius:8px;padding:10px 8px 8px">
+    html += `<div class="act-bars">
       ${months.map(m => {
-        const h = m.count ? Math.max(4, (m.count / max) * 60) : 2;
-        const isCurrent = m.key === months[months.length - 1].key;
-        return `<div ${m.count ? `role="button" tabindex="0" data-action="toggle-wave-expand" data-wave-id="act_${m.key}" aria-label="${m.label} ${m.year}: ${m.count} added. Show figures"` : ''} style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:4px;${m.count ? 'cursor:pointer' : ''}" title="${m.label} ${m.year}: ${m.count} added">
-          <div style="width:100%;height:${h}px;background:${m.count ? (isCurrent ? 'var(--acc)' : 'var(--gold)') : 'var(--bd)'};border-radius:2px;transition:height 0.3s"></div>
-          <div style="font-size:var(--fs-badge);color:var(--t3);font-weight:600">${m.label[0]}</div>
-        </div>`;
+        const wid = 'act_' + m.key, tag = m.count ? 'button' : 'div';
+        return `<${tag} class="act-col"${m.count ? ` type="button" ${_rowAttrs(wid)} aria-label="${m.label} ${m.year}: ${m.count} added. Show figures"` : ''}>
+          <span class="act-n">${m.count || ''}</span>
+          <span class="act-bar${m.count ? '' : ' none'}" style="height:${m.count ? Math.max(4, Math.round((m.count / max) * 64)) : 1}px"></span>
+          <span class="act-m">${esc(m.label.slice(0, 3))}</span>
+        </${tag}>`;
       }).join('')}
     </div>`;
     // v7.92: per-month panels — "136 added" can now be opened.
-    // v7.93: the bars above carry role="button", which picks up the global
-    // 44x44 touch-target rule (vault.css, WCAG 2.5.8 block). Twelve 44px bars
-    // overflowed the sheet and scrolled the whole Stats screen sideways, and
-    // the min-height misaligned the month letters. Each bar overrides it
-    // inline (min-width/min-height:0); at ~26px wide they still clear the
-    // 24px WCAG minimum.
+    // v7.93: twelve columns don't fit the app-wide 44px minimum width, so
+    // .act-col sets its own; at ~26px wide they clear the 24px WCAG minimum.
     const nm = id => (figById(id) || {}).name || id;   // v8.25 (#80)
-    html += months.filter(m => m.count).map(m => `<div id="act_${m.key}" style="display:none;padding:8px 0 4px">
-      <div style="font-size:11px;color:var(--t3);margin-bottom:4px">${m.label} ${m.year} — ${m.count} added</div>
-      ${m.items.map(it => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
+    html += months.filter(m => m.count).map(m => `<div ${_rowPanel('act_' + m.key, 'padding:10px 0 4px')}>
+      <div class="kpi-sub" style="margin-bottom:6px">${m.label} ${m.year}: ${m.count} added${m.spend > 0 ? ` · ${_usd(m.spend)} spent` : ''}</div>
+      ${m.items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
     sections.push(['activity', 'Activity', `${totalAdded} added in 12 months`, html]);
     html = '';
   }
@@ -627,17 +661,17 @@ function renderStatsSheet() {
       const future = +y > thisYear;
       const items = (yearItems[y] || []).slice().sort((a, b) => (b.paid || 0) - (a.paid || 0));
       html += `<div class="wave-row">
-        <button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="${wid}" style="display:flex;align-items:center;gap:10px;padding:6px 0;width:100%;text-align:left;border:0;background:none;cursor:pointer" aria-label="${y}: $${v.toFixed(0)} spent. Show figures">
+        <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${y}: $${v.toFixed(0)} spent. Show figures">
           <div style="font-size:12px;color:var(--t2);font-weight:600;width:40px;flex-shrink:0${future ? ';color:var(--rd)' : ''}">${y}</div>
           <div style="flex:1;height:6px;background:var(--bd);border-radius:3px;overflow:hidden">
             <div style="height:100%;width:${pct}%;background:var(--gold);border-radius:3px"></div>
           </div>
           <div style="font-size:12px;color:var(--gold);font-weight:700;width:70px;text-align:right;flex-shrink:0">$${v.toFixed(0)}</div>
-          <span class="wave-caret" id="${wid}_caret">${icon(ICO.chevR, 14)}</span>
+          ${_rowCaret(wid)}
         </button>
         ${future ? `<div style="font-size:11px;color:var(--rd);margin:-2px 0 6px">Future date — probably a typo. Tap the year to find it.</div>` : ''}
-        <div id="${wid}" style="display:none;padding:4px 0 10px">
-          ${items.map(it => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nameOf(it.id))}${it.acquired ? ' · ' + esc(it.acquired) : ''}${it.paid ? ' · $' + it.paid.toFixed(0) : ''}</button>`).join('')}
+        <div ${_rowPanel(wid, 'padding:4px 0 10px')}>
+          ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nameOf(it.id))}${it.acquired ? ' · ' + esc(it.acquired) : ''}${it.paid ? ' · $' + it.paid.toFixed(0) : ''}</button>`).join('')}
         </div>
       </div>`;
     }
@@ -674,16 +708,16 @@ function renderStatsSheet() {
         if (r.got) bits.push(`${r.got} received`);
         const items = r.items.slice().sort((a, b) => (b.onOrder - a.onOrder) || a.name.localeCompare(b.name));
         html += `<div class="wave-row">
-          <button class="wave-row-head" data-action="toggle-wave-expand" data-wave-id="${wid}" style="display:flex;align-items:center;gap:10px;padding:7px 0;width:100%;text-align:left;border:0;background:none;cursor:pointer" aria-label="${esc(r.name)}: ${bits.join(', ')}. Show figures">
+          <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${esc(r.name)}: ${bits.join(', ')}. Show figures">
             <div style="flex:1;min-width:0">
               <div style="font-size:13px;font-weight:700;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</div>
               <div style="font-size:11px;color:var(--t3)">${bits.join(' · ')}</div>
             </div>
             ${r.paid > 0 ? `<div style="font-size:12px;color:var(--gold);font-weight:700;flex-shrink:0">$${r.paid.toFixed(0)}</div>` : ''}
-            <span class="wave-caret" id="${wid}_caret">${icon(ICO.chevR, 14)}</span>
+            ${_rowCaret(wid)}
           </button>
-          <div id="${wid}" style="display:none;padding:4px 0 10px">
-            ${items.map(it => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(it.name)}${it.onOrder ? ' · on order' : ''}${it.p != null ? ' · $' + it.p.toFixed(0) : ''}</button>`).join('')}
+          <div ${_rowPanel(wid, 'padding:4px 0 10px')}>
+            ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(it.name)}${it.onOrder ? ' · on order' : ''}${it.p != null ? ' · $' + it.p.toFixed(0) : ''}</button>`).join('')}
           </div>
         </div>`;
       });
@@ -703,7 +737,7 @@ function renderStatsSheet() {
   // to-do list — owned copies lacking condition, date, price or location —
   // not a statistic, so it did not belong among the collection numbers.
 
-  return moneyHtml + `<div class="stats-secs">${sections.map(a => _statsSec(...a)).join('')}</div>`;
+  return top + `<div class="stats-secs">${sections.map(a => _statsSec(...a)).join('')}</div>`;
 }
 
 // v8.42: one collapsible Stats section. Closed by default; _statsOpen keeps
