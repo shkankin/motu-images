@@ -41,7 +41,7 @@ import {
 import {
   figById, figVariants, figIsHidden, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, entryCopyCount,
-  getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing,
+  getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
   getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.56</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.57</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1316,7 +1316,7 @@ function renderSublines() {
   const subs = getOrderedSublines(S.activeLine);
   const allFigs = S.figs.filter(f => f.line === S.activeLine && !figIsHidden(f));
   const allOwned = allFigs.filter(f => S.coll[f.id]?.status === 'owned').length;
-  const allPct = allFigs.length ? Math.round(allOwned/allFigs.length*100) : 0;
+  const allPct = ownedPct(allOwned, allFigs.length);
   // v4.91: count total new figures in this line for the "All Figures" card
   const newInLine = S.newFigIds.size
     ? allFigs.filter(f => S.newFigIds.has(f.id)).length
@@ -1371,7 +1371,7 @@ function renderSublines() {
     if (hidden) return;
     const visibleFigs = hidden ? [] : slFigs;
     const owned = visibleFigs.filter(f => S.coll[f.id]?.status === 'owned').length;
-    const pct = visibleFigs.length ? Math.round(owned/visibleFigs.length*100) : 0;
+    const pct = ownedPct(owned, visibleFigs.length);
     // v4.91: count new figures in this specific subline
     const newInSub = (!hidden && S.newFigIds.size)
       ? slFigs.filter(f => S.newFigIds.has(f.id)).length

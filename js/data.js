@@ -1092,6 +1092,7 @@ function suspendCollSaves(on) {
   if (on && !_savesSuspended) flushDebounced();
   _savesSuspended = !!on;
 }
+function collSavesSuspended() { return _savesSuspended; }   // v8.57: is the tour's demo data in S.coll?
 function saveRecent() { if (!_savesSuspended) store.set('motu-recent', S._recentChanges); }
 
 function logStatusEvent(id, from, to) {
@@ -2846,17 +2847,24 @@ function _sortFigs(list, sb) {
 // existed as orphan code (causing `Unexpected token '}'` at the trailing
 // brace and `Illegal return` at line 3697 in classic-script parsers).
 // getLineStats is called twice in renderLinesGrid / renderLinesGridContent.
+// v8.57: 100% only when complete, 0% only when there are none. Rounding showed
+// 359 of 360 as a green 100%, and 1 of 229 as 0%.
+function ownedPct(have, total) {
+  return !total || !have ? 0 : have >= total ? 100 : Math.min(99, Math.max(1, Math.round(have / total * 100)));
+}
 function getLineStats() {
-  const agg = {}; // lineId -> {total, owned}
+  const agg = {}; // lineId -> {total, owned, sale}
   for (const f of S.figs) {
     if (figIsHidden(f)) continue;
-    const a = agg[f.line] || (agg[f.line] = {total: 0, owned: 0});
+    const a = agg[f.line] || (agg[f.line] = {total: 0, owned: 0, sale: 0});
     a.total++;
-    if (S.coll[f.id]?.status === 'owned') a.owned++;
+    const st = S.coll[f.id]?.status;
+    if (st === 'owned') a.owned++;
+    else if (st === 'for-sale') a.sale++;
   }
   return LINES.map(l => {
-    const a = agg[l.id] || {total: 0, owned: 0};
-    return {...l, total: a.total, owned: a.owned, pct: a.total ? Math.round(a.owned/a.total*100) : 0};
+    const a = agg[l.id] || {total: 0, owned: 0, sale: 0};
+    return {...l, total: a.total, owned: a.owned, sale: a.sale, pct: ownedPct(a.owned, a.total)};
   });
 }
 
@@ -4256,5 +4264,5 @@ function bafPieceName(f) {
 export {
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

@@ -931,6 +931,11 @@ window.addEventListener('popstate', e => {
       if (sb) sb.classList.remove('hidden');
     }
 
+    // v8.57 FIX: a field still being edited saves now. The browser only reported
+    // the change after the next screen was drawn, so Stats showed the old total
+    // for a price you had just typed.
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) document.activeElement.blur();
+
     // If photo viewer is open, close it first
     if (S.photoViewer) {
       S.photoViewer = null;

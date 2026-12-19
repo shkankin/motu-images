@@ -921,12 +921,12 @@ registerAll({
     if (!Number.isFinite(idx)) return;
     if (!Number.isFinite(price) || price < 0) {
       window.toast?.('✗ Enter a valid price');
-      window.refreshSheetBody?.();   // put the saved value back
+      window.patchSold?.(idx);   // put the saved value back
       return;
     }
     window.updateSale?.(idx, { price: Math.round(price * 100) / 100 });
     window.toast?.('✓ Price updated');
-    window.refreshSheetBody?.();
+    window.patchSold?.(idx);
   },
   'sold-date': (e, el, d) => {
     const idx = parseInt(d.idx, 10);
@@ -936,12 +936,12 @@ registerAll({
     const t = m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : null;
     if (!t || isNaN(t) || t.getTime() > Date.now() + 86400000) {
       window.toast?.('✗ Pick a date that isn’t in the future');
-      window.refreshSheetBody?.();
+      window.patchSold?.(idx);
       return;
     }
     window.updateSale?.(idx, { date: t.toISOString() });
     window.toast?.('✓ Date updated');
-    window.refreshSheetBody?.();
+    window.patchSold?.(idx);
   },
 }, 'change');
 

@@ -13,7 +13,7 @@
 import { S, store, esc, ln, icon, ICO, jsArg, SUBLINES } from './state.js';
 import {
   getStats, getLineStats, getSoldLog, figIsHidden, isMigrated, figById, orderDue, getVendorOf,
-  isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures,
+  isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures, ownedPct, collSavesSuspended,
 } from './data.js';
 import {
   getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
@@ -32,6 +32,14 @@ import { toast } from './render.js';
 // entries (~2 years daily); the array lives under one store key so a
 // snapshot is a single write.
 const VALUE_HISTORY_KEY = 'motu-value-history';
+
+// v8.57: the totals are for the whole collection wherever Stats was opened.
+// Inside a hidden subline, that subline counts as shown (figIsHidden).
+const _wholeColl = fn => {
+  const at = S.activeSubline;
+  S.activeSubline = null;
+  try { return fn(); } finally { S.activeSubline = at; }
+};
 
 function _computeWorth() {
   let owned = 0, copies = 0, paid = 0, value = 0;
@@ -84,26 +92,29 @@ document.addEventListener('keydown', e => {
   _worthShow(e.target, _worth.i + (e.key === 'ArrowLeft' ? -1 : 1));
 });
 
+// Oldest first, damaged entries left out (one of those used to blank the chart).
 function getValueHistory() {
   const h = store.get(VALUE_HISTORY_KEY);
-  return Array.isArray(h) ? h : [];
+  return (Array.isArray(h) ? h : []).filter(x => x && Number.isFinite(x.t) && Number.isFinite(x.v) && Number.isFinite(x.p)).sort((a, b) => a.t - b.t);
 }
 
-// Records at most one snapshot per ~20h. Called from app.js boot after the
-// collection is loaded. Also re-records (replaces today's entry) when the
-// value moved >1% within the same day, so a big bulk price-fetch shows up
-// same-day instead of tomorrow.
+// One point per calendar day, refreshed as the day goes on. Called from app.js
+// boot after the collection is loaded, and whenever Stats is drawn, so the
+// chart's last point is what the cards say.
+// v8.57 FIX: it was one per 20 hours. Opening the app in the evening and again
+// the next morning moved yesterday's point to today, and a figure added today
+// wasn't in the chart until the next start. Never records the tour's demo data.
 function recordValueSnapshot() {
   try {
-    const w = _computeWorth();
+    if (!S._collLoaded || collSavesSuspended()) return;
+    const w = _wholeColl(_computeWorth);
     if (!w.owned) return;   // nothing to track yet
     const hist = getValueHistory();
     const last = hist[hist.length - 1];
     const snap = { t: Date.now(), o: w.owned, c: w.copies,
                    p: +w.paid.toFixed(2), v: +w.value.toFixed(2) };
-    if (last && (snap.t - last.t) < 20 * 3600 * 1000) {
-      const moved = last.v > 0 ? Math.abs(snap.v - last.v) / last.v : 1;
-      if (moved <= 0.01 && snap.o === last.o) return;   // nothing new today
+    if (last && new Date(last.t).toDateString() === new Date(snap.t).toDateString()) {
+      if (['o', 'c', 'p', 'v'].every(k => snap[k] === last[k])) return;   // nothing new today
       hist[hist.length - 1] = snap;                     // refresh today's point
     } else {
       hist.push(snap);
@@ -141,8 +152,12 @@ window.toggleWaveExpand = (wid) => {
 };
 
 // $1.24M · $1,234 · $12.50 — cents only under a thousand.
-const _usd = n => (n < 0 ? '−' : '') + '$' + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2) + 'M' : Math.abs(n) >= 1000 ? Math.round(Math.abs(n)).toLocaleString() : Math.abs(n).toFixed(2));
+const _usd = n => {
+  const a = Math.round(Math.abs(n) * 100) / 100;
+  return (n < 0 && a ? '−' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1000 ? Math.round(a).toLocaleString() : a.toFixed(2));
+};
 const _usd0 = n => '$' + Math.round(n).toLocaleString();   // whole dollars
+const _usdC = n => Number.isInteger(n) ? _usd0(n) : _usd(n);   // one price: $20 · $9.50
 const _signed = n => (n >= 0 ? '+' : '') + _usd(n);
 
 // v8.55: progress of the running price fetch, drawn into the Stats price row
@@ -291,6 +306,10 @@ function _kpi({ label, value, sub = '', delta = '', act = '' }) {
 // it meant the wall of small text lines). Four summary cards, the status bar,
 // one row about the prices, then the details as rows that open.
 function renderStatsSheet() {
+  recordValueSnapshot();
+  return _wholeColl(_renderStats);
+}
+function _renderStats() {
   const stats = getStats();
   const pct = n => stats.total ? (n / stats.total * 100).toFixed(1) : 0;
 
@@ -344,9 +363,8 @@ function renderStatsSheet() {
   }
   cards.push(_kpi({ label: 'Spent', value: paidCopies ? _usd(spent) : '—',
     sub: paidCopies ? `avg ${_usd(spent / paidCopies)}${paidCopies < copies ? ` · ${paidCopies} of ${copies} copies` : ' a copy'}` : 'no purchase prices yet' }));
-  const ownPct = stats.total ? stats.owned / stats.total * 100 : 0;
   cards.push(_kpi({ label: 'Owned', value: stats.owned.toLocaleString(), act: 'owned',
-    sub: `${ownPct > 0 && ownPct < 1 ? 'under 1' : Math.round(ownPct)}% of ${stats.total.toLocaleString()} figures` }));
+    sub: `${stats.owned && stats.owned / stats.total < .01 ? 'under 1' : ownedPct(stats.owned, stats.total)}% of ${stats.total.toLocaleString()} figures` }));
   cards.push(_kpi({ label: 'On order', value: ordN.toLocaleString(), act: ordN ? 'ordered' : '',
     delta: overdue ? `<span class="kpi-delta down">${overdue} overdue</span>` : '',
     sub: !ordN ? 'nothing on the way' : [ordPaid > 0 ? `${_usd(ordPaid)} paid` : '', next ? `next due ${next.label.replace(' ', '&nbsp;')}` : ''].filter(Boolean).join(' · ') }));
@@ -379,8 +397,8 @@ function renderStatsSheet() {
     // v8.03: was a dead-end summary; now opens the Sold list.
     let gross = 0, profit = 0, withPaid = 0;
     for (const x of soldLog) {
-      gross += x.price || 0;
-      if (Number.isFinite(x.paid)) { profit += (x.price || 0) - x.paid; withPaid++; }
+      gross += Number(x.price) || 0;
+      if (Number.isFinite(x.paid)) { profit += (Number(x.price) || 0) - x.paid; withPaid++; }
     }
     top += `<button data-action="open-sold" class="btn-row">
       <span><b style="color:var(--t1)">${soldLog.length}</b> sold for ${_usd(gross)}${withPaid ? ` · <span class="kpi-delta ${profit >= 0 ? 'up' : 'down'}">${_signed(profit)} vs paid</span>` : ''}</span>
@@ -413,10 +431,14 @@ function renderStatsSheet() {
       for (let v = y0; v <= y1 + step / 1000 && ticks.length < 7; v += step) ticks.push(v);
       const pts = key => hist.map(x => `${px(x.t).toFixed(1)},${py(x[key]).toFixed(1)}`).join(' ');
       const cur = hist[hist.length - 1];
-      const back = hist.find(x => cur.t - x.t <= 30 * 86400000) || hist[0];
+      // v8.57 FIX: the point nearest 30 days ago, never today's own. After a month
+      // away that was the only one in range, so it read "+$0.00 in 1 day".
+      const off = x => Math.abs(cur.t - x.t - 30 * 86400000);
+      const back = hist.slice(0, -1).reduce((a, x) => (off(x) < off(a) ? x : a));
       const delta30 = cur.v - back.v;
       const dDays = Math.max(1, Math.round((cur.t - back.t) / 86400000));
-      const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      const oldYear = new Date(t0).getFullYear() !== new Date(t1).getFullYear();   // v8.57: "Dec 16 – Dec 18" could be a year apart
+      const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(oldYear ? { year: 'numeric' } : {}) });
       _worth = { W, pts: hist.map(x => ({ t: x.t, v: x.v, p: x.p, x: px(x.t) })), i: hist.length - 1 };
       const dot = (key, cls) => `<circle class="${cls}" cx="${px(cur.t).toFixed(1)}" cy="${py(cur[key]).toFixed(1)}" r="4"/>`;
       const vs = hist.map(x => x.v);
@@ -430,8 +452,8 @@ function renderStatsSheet() {
         <div class="worth-dates"><span>${fmtD(t0)}</span><span>${fmtD(t1)}</span></div>
         <div class="worth-read" aria-live="polite">${_worthText(_worth.pts[_worth.i])}</div>
       </div>
-      <div class="st-note">Estimated worth takes each copy's eBay price, or retail if there isn't one, or what you paid. Market value at the top counts only figures with an eBay price. High ${_usd(Math.max(...vs))}, low ${_usd(Math.min(...vs))} since ${fmtD(t0)}.</div>`;
-      sections.push(['worth', 'Worth over time', `<span class="kpi-delta ${delta30 >= 0 ? 'up' : 'down'}">${_signed(delta30)}</span> in ${dDays} day${dDays === 1 ? '' : 's'}`, html]);
+      <div class="st-note">Estimated worth takes each copy's eBay price, or retail if there isn't one, or what you paid.${priced ? ' Market value at the top counts only figures with an eBay price.' : ''} High ${_usd(Math.max(...vs))}, low ${_usd(Math.min(...vs))} since ${fmtD(t0)}.</div>`;
+      sections.push(['worth', 'Worth over time', `${Math.abs(delta30) < .005 ? 'no change' : `<span class="kpi-delta ${delta30 >= 0 ? 'up' : 'down'}">${_signed(delta30)}</span>`} in ${dDays} day${dDays === 1 ? '' : 's'}`, html]);
       html = '';
     } else if (hist.length === 1) {
       sections.push(['worth', 'Worth over time', 'started', `<div style="font-size:11px;color:var(--t3);margin:2px 0 4px">Daily worth tracking started ${new Date(hist[0].t).toLocaleDateString()} — the trend chart appears after the next snapshot.</div>`]);
@@ -445,11 +467,11 @@ function renderStatsSheet() {
   // v7.92: rows open their line; lines with nothing owned fold into one
   // "Not started" group instead of a wall of 0% bars.
   const visibleLines = ordered.filter(l => !isLineFullyHidden(l.id) && l.total > 0);
-  const notStarted = visibleLines.filter(l => !l.owned);
-  visibleLines.filter(l => l.owned).forEach(l => {
-    html += `<button data-action="go-to-line" data-line-id="${esc(l.id)}" aria-label="${esc(l.name)}: ${l.owned} of ${l.total} owned. Open line" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);width:100%;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit">
+  const notStarted = visibleLines.filter(l => !l.owned && !l.sale);   // v8.57: a For Sale figure is still yours
+  visibleLines.filter(l => l.owned || l.sale).forEach(l => {
+    html += `<button data-action="go-to-line" data-line-id="${esc(l.id)}" aria-label="${esc(l.name)}: ${l.owned} of ${l.total} owned${l.sale ? `, ${l.sale} for sale` : ''}. Open line" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid color-mix(in srgb, var(--bd) 30%, transparent);width:100%;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit">
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:600;color:var(--t1);margin-bottom:4px">${esc(l.name)}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--t1);margin-bottom:4px">${esc(l.name)}${l.sale ? `<span style="font-size:12px;font-weight:400;color:var(--t3)"> · ${l.sale} for sale</span>` : ''}</div>
         <div style="height:4px;background:var(--bd);border-radius:2px;overflow:hidden">
           <div style="height:100%;width:${l.pct}%;background:${l.pct===100?'var(--gn)':'var(--acc)'};border-radius:2px;transition:width 0.3s"></div>
         </div>
@@ -537,7 +559,7 @@ function renderStatsSheet() {
         const missList = _withDisambig(a.missing
           .slice()
           .sort((x, y) => x.name.localeCompare(y.name)))
-          .map(m => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" title="${esc(m.name)}">${esc(m.name)}</button>`)
+          .map(m => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" title="${esc(m.name)}">${esc(m.name)}${S.coll[m.id]?.status === 'ordered' ? ' · on order' : ''}</button>`)   // v8.57
           .join('');
         html += `<div class="wave-row">
           <button class="wave-row-head" ${_rowAttrs(wid)}>
@@ -578,7 +600,7 @@ function renderStatsSheet() {
   // _bucketsByYM walks every owned copy across S.coll, returning
   //   {'YYYY-MM': {count, spend}, ...}
   function _bucketsByYM() {
-    const out = {};
+    const out = {}, none = { n: 0, paidN: 0, paid: 0 };
     const events = getEvents();
     // Build a fallback map: figId → first 'to:owned' event timestamp.
     const evFallback = {};
@@ -586,9 +608,11 @@ function renderStatsSheet() {
       if (ev.to !== 'owned') continue;
       if (!evFallback[ev.id]) evFallback[ev.id] = ev.t;
     }
-    for (const id in S.coll) {
-      const c = S.coll[id];
-      if (!c || (c.status !== 'owned' && c.status !== 'for-sale') || !isMigrated(c) || !c.copies) continue;   // v8.54: For Sale too
+    // v8.57 FIX: the catalog's shown figures, like the cards above. It walked the
+    // stored collection, so lines you've hidden were still counted.
+    for (const f of S.figs) {
+      const id = f.id, c = S.coll[id];
+      if (!c || figIsHidden(f) || (c.status !== 'owned' && c.status !== 'for-sale') || !isMigrated(c) || !c.copies) continue;   // v8.54: For Sale too
       for (const cp of c.copies) {
         let key = null;
         // Prefer cp.acquired ('MM/YYYY' string)
@@ -603,19 +627,23 @@ function renderStatsSheet() {
           const d = new Date(evFallback[id]);
           key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
         }
-        if (!key) continue;   // no usable date — skip silently
         const paid = parseFloat(cp.paid) || 0;
+        if (!key) {   // no usable date: counted, and said below the charts (v8.57)
+          none.n++;
+          if (paid > 0) { none.paidN++; none.paid += paid; }
+          continue;
+        }
         if (!out[key]) out[key] = { count: 0, spend: 0, items: [] };
         out[key].count += 1;
         out[key].items.push({ id, paid, acquired: cp.acquired || '' });   // v7.90: for Spend by Year drill-down
         if (paid > 0) out[key].spend += paid;
       }
     }
-    return out;
+    return { out, none };
   }
-  const buckets = _bucketsByYM();
-  const monthKeys = Object.keys(buckets);
-  if (monthKeys.length >= 2) {
+  const { out: buckets, none: undated } = _bucketsByYM();
+  const copiesN = n => `${n.toLocaleString()} ${n === 1 ? 'copy' : 'copies'}`;
+  {
     // Build the last 12 months including any months with zero activity
     // (so the chart doesn't visually compress gaps and lie about pacing).
     const now = new Date();
@@ -628,6 +656,8 @@ function renderStatsSheet() {
     }
     const max = Math.max(1, ...months.map(m => m.count));
     const totalAdded = months.reduce((s, m) => s + m.count, 0);
+    // v8.57: shown from your first month, and not when all twelve are empty.
+    if (totalAdded) {
     html += `<div class="act-bars">
       ${months.map(m => {
         const wid = 'act_' + m.key, tag = m.count ? 'button' : 'div';
@@ -645,8 +675,10 @@ function renderStatsSheet() {
     html += months.filter(m => m.count).map(m => `<div ${_rowPanel('act_' + m.key, 'padding:10px 0 4px')}>
       <div class="kpi-sub" style="margin-bottom:6px">${m.label} ${m.year}: ${m.count} added${m.spend > 0 ? ` · ${_usd(m.spend)} spent` : ''}</div>
       ${m.items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
+    if (undated.n) html += `<div class="st-note" style="margin-top:8px">${copiesN(undated.n)} with no date ${undated.n === 1 ? 'isn’t' : 'aren’t'} shown.</div>`;
     sections.push(['activity', 'Activity', `${totalAdded} added in 12 months`, html]);
     html = '';
+    }
   }
 
   // v6.39: spend by year — same buckets, summed by YYYY.
@@ -680,10 +712,11 @@ function renderStatsSheet() {
         </button>
         ${future ? `<div style="font-size:11px;color:var(--rd);margin:-2px 0 6px">Future date — probably a typo. Tap the year to find it.</div>` : ''}
         <div ${_rowPanel(wid, 'padding:4px 0 10px')}>
-          ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nameOf(it.id))}${it.acquired ? ' · ' + esc(it.acquired) : ''}${it.paid ? ' · $' + it.paid.toFixed(0) : ''}</button>`).join('')}
+          ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nameOf(it.id))}${it.acquired ? ' · ' + esc(it.acquired) : ''}${it.paid ? ' · ' + _usdC(it.paid) : ''}</button>`).join('')}
         </div>
       </div>`;
     }
+    if (undated.paidN) html += `<div class="st-note" style="margin-top:8px">${_usd(undated.paid)} more on ${copiesN(undated.paidN)} with no date.</div>`;
     sections.push(['spend', 'Spend by year', yearSpend[thisYear] > 0 ? `${_usd0(yearSpend[thisYear])} in ${thisYear}` : `${years.length} year${years.length === 1 ? '' : 's'}`, html]);
     html = '';
   }
@@ -697,25 +730,32 @@ function renderStatsSheet() {
       if (figIsHidden(f)) continue;
       const c = S.coll[f.id];
       if (!c || !['ordered', 'owned', 'for-sale'].includes(c.status)) continue;
-      const v = getVendorOf(c);
-      if (!v) continue;
-      const key = v.toLowerCase();
-      const row = shops.get(key) || { name: v, ord: 0, got: 0, paid: 0, items: [] };
-      const onOrder = c.status === 'ordered';
-      onOrder ? row.ord++ : row.got++;
-      const p = parseFloat(onOrder ? c.orderedPaid : ((isMigrated(c) && c.copies?.[0]?.paid) || c.orderedPaid));
-      if (Number.isFinite(p)) row.paid += p;
-      row.items.push({ id: f.id, name: f.name, onOrder, p: Number.isFinite(p) ? p : null });
-      shops.set(key, row);
+      // v8.57 FIX: every copy counts at the shop it came from. Only a figure's first
+      // copy was read, so a second one bought elsewhere was missing, price and all.
+      const onOrder = c.status === 'ordered', cps = !onOrder && isMigrated(c) && c.copies?.length ? c.copies : [null];
+      cps.forEach((cp, i) => {
+        const v = (i ? String(cp.purchasedFrom || '') : getVendorOf(c)).trim();
+        if (!v) return;
+        const key = v.toLowerCase();
+        const row = shops.get(key) || { key, name: v, ord: 0, got: 0, paid: 0, items: new Map() };
+        const p = parseFloat(onOrder ? c.orderedPaid : cp?.paid || (i ? '' : c.orderedPaid));
+        const it = row.items.get(f.id) || { id: f.id, name: f.name, onOrder, p: null, n: 0 };
+        if (!it.n++) onOrder ? row.ord++ : row.got++;
+        if (Number.isFinite(p)) { row.paid += p; it.p = (it.p || 0) + p; }
+        row.items.set(f.id, it);
+        shops.set(key, row);
+      });
     }
     const rows = [...shops.values()].sort((a, b) => (b.ord + b.got) - (a.ord + a.got) || a.name.localeCompare(b.name));
     if (rows.length) {
-      rows.forEach((r, i) => {
-        const wid = 'shop_' + i;
+      rows.forEach(r => {
+        // v8.57 FIX: named for the shop, not its place in the list — when the order
+        // changed, a different shop was open.
+        const wid = 'shop_' + r.key.replace(/[^a-z0-9]/g, ch => '_' + ch.charCodeAt(0));
         const bits = [];
         if (r.ord) bits.push(`${r.ord} on order`);
         if (r.got) bits.push(`${r.got} received`);
-        const items = r.items.slice().sort((a, b) => (b.onOrder - a.onOrder) || a.name.localeCompare(b.name));
+        const items = [...r.items.values()].sort((a, b) => (b.onOrder - a.onOrder) || a.name.localeCompare(b.name));
         html += `<div class="wave-row">
           <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${esc(r.name)}: ${bits.join(', ')}. Show figures">
             <div style="flex:1;min-width:0">
@@ -726,7 +766,7 @@ function renderStatsSheet() {
             ${_rowCaret(wid)}
           </button>
           <div ${_rowPanel(wid, 'padding:4px 0 10px')}>
-            ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(it.name)}${it.onOrder ? ' · on order' : ''}${it.p != null ? ' · $' + it.p.toFixed(0) : ''}</button>`).join('')}
+            ${items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(it.name)}${it.n > 1 ? ` ×${it.n}` : ''}${it.onOrder ? ' · on order' : ''}${it.p != null ? ' · ' + _usdC(it.p) : ''}</button>`).join('')}
           </div>
         </div>`;
       });
@@ -785,6 +825,35 @@ const _localYMD = d => {
   if (isNaN(t)) return '';
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 };
+const _gainCls = n => n >= 0 ? 'gain-pos' : 'gain-neg';
+function _soldSummary(log) {
+  let gross = 0, profit = 0, withPaid = 0;
+  for (const x of log) {
+    gross += Number(x.price) || 0;
+    if (Number.isFinite(x.paid)) { profit += (Number(x.price) || 0) - x.paid; withPaid++; }
+  }
+  return `<strong>${log.length}</strong> sold · ${_usd(gross)} gross${withPaid ? ` · <span class="${_gainCls(profit)}">${_signed(profit)} realized</span>` : ''}
+    <div class="sheet-summary-sub">Edit a price or date in place — changes save as you go.</div>`;
+}
+function _soldMeta(sale) {
+  const paid = Number.isFinite(sale.paid) ? sale.paid : null;
+  const gain = paid == null ? null : (Number(sale.price) || 0) - paid;
+  const meta = [ln(sale.line || figById(sale.figId)?.line || ''), sale.variant || ''].filter(Boolean).map(esc).join(' · ');
+  return `${meta}${meta && paid != null ? ' · ' : ''}${paid != null ? `paid ${_usd(paid)} · <span class="${_gainCls(gain)}">${_signed(gain)}</span>` : ''}`;
+}
+// v8.57 FIX: an edited price or date updates its own row and the total. The whole
+// list used to be redrawn, so the next field or button you tapped was replaced
+// under your finger: the keyboard closed, and Delete needed a second tap. An
+// edited sale keeps its place until the sheet is opened again.
+window.patchSold = idx => {
+  const log = getSoldLog(), sale = log[idx], sum = document.querySelector('.sheet-summary');
+  const row = document.querySelector(`.sold-price input[data-idx="${idx}"]`)?.closest('.sold-row');
+  if (!sale || !sum || !row) { window.refreshSheetBody?.(); return; }
+  row.querySelector('.sold-price input').value = (Number(sale.price) || 0).toFixed(2);
+  row.querySelector('.sold-date').value = _localYMD(sale.date);
+  row.querySelector('.sold-meta').innerHTML = _soldMeta(sale);
+  sum.innerHTML = _soldSummary(log);
+};
 export function renderSoldSheet() {
   const log = getSoldLog();
   if (!log.length) {
@@ -793,32 +862,19 @@ export function renderSoldSheet() {
       <div class="text-sm">When you sell a copy, open the figure and tap <strong>Mark sold</strong> on that copy. It moves here with its price, so Stats can show what you've made.</div>
     </div>`;
   }
-  const sign = n => (n >= 0 ? '+' : '−') + '$' + Math.abs(n).toFixed(2);
-  let gross = 0, profit = 0, withPaid = 0;
-  for (const x of log) {
-    gross += Number(x.price) || 0;
-    if (Number.isFinite(x.paid)) { profit += (Number(x.price) || 0) - x.paid; withPaid++; }
-  }
   const today = _localYMD(Date.now());
   const rows = log.map((sale, idx) => ({ sale, idx }))
     .sort((a, b) => String(b.sale.date || '').localeCompare(String(a.sale.date || '')));
   // v8.13: shared classes (vault.css "Sold sheet") instead of inline styles.
-  const gainCls = n => n >= 0 ? 'gain-pos' : 'gain-neg';
-  let html = `<div class="sheet-summary">
-    <strong>${log.length}</strong> sold · $${gross.toFixed(2)} gross${withPaid ? ` · <span class="${gainCls(profit)}">${sign(profit)} realized</span>` : ''}
-    <div class="sheet-summary-sub">Edit a price or date in place — changes save as you go.</div>
-  </div>`;
+  let html = `<div class="sheet-summary">${_soldSummary(log)}</div>`;
   for (const { sale, idx } of rows) {
     const f = figById(sale.figId);
     const name = sale.name || f?.name || 'Unknown figure';
     const price = Number(sale.price) || 0;
-    const paid = Number.isFinite(sale.paid) ? sale.paid : null;
-    const gain = paid == null ? null : price - paid;
-    const meta = [ln(sale.line || f?.line || ''), sale.variant || ''].filter(Boolean).map(esc).join(' · ');
     html += `<div class="sold-row">
       ${f ? `<button class="sold-name" data-action="open-fig" data-fig-id="${esc(sale.figId)}">${esc(name)}${icon(ICO.chevR, 14)}</button>`
            : `<div class="sold-name">${esc(name)}</div>`}
-      <div class="sold-meta">${meta}${meta && paid != null ? ' · ' : ''}${paid != null ? `paid $${paid.toFixed(2)} · <span class="${gainCls(gain)}">${sign(gain)}</span>` : ''}</div>
+      <div class="sold-meta">${_soldMeta(sale)}</div>
       <div class="sold-fields">
         <label class="sold-price">$
           <input class="field-input" type="text" inputmode="decimal" autocomplete="off" value="${price.toFixed(2)}" data-change-action="sold-price" data-idx="${idx}" aria-label="Sold price for ${esc(name)}">

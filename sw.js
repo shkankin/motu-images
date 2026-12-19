@@ -3,6 +3,24 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.57 changelog:
+//   • CACHE bumped to v8.57. No service-worker logic change.
+//   • Collection Stats, bugs found by simulated use (owner asked):
+//   • FIX: Activity and Spend by year counted lines you've hidden; they now
+//     cover the same figures as the cards, and say how much has no date.
+//   • FIX: By shop read only a figure's first copy. Every copy now counts at
+//     the shop it came from, and an open shop stays open if the order changes.
+//   • FIX: 359 of 360 showed as a green 100%, and 1 of 229 as 0% (Lines tab
+//     and sublines too). A line with only For Sale figures isn't "Not started".
+//   • FIX: Worth over time read "+$0.00 in 1 day" after a month away, lost
+//     yesterday's point if you opened the app again next morning, and missed
+//     figures added today. Dates show the year when the chart spans two.
+//   • FIX: Sold: typing a price then tapping the next field or Delete works
+//     the first time.
+//   • FIX: Back while still typing a price saves it before Stats is drawn.
+//   • Waves in progress marks missing figures that are already on order.
+//   • Activity shows from your first month, and not as twelve empty bars.
+//
 // v8.56 changelog:
 //   • CACHE bumped to v8.56. No service-worker logic change.
 //   • FIX: an empty answer from the price server (eBay down, too many lookups,
@@ -2785,7 +2803,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.56';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.57';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
