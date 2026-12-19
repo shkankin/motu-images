@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.61 changelog:
+//   • CACHE bumped to v8.61. No service-worker logic change.
+//   • Figure screen: the line under the name is two lines — line, subline and faction, then year,
+//     wave and retail — so it no longer wraps with a dot left at the end.
+//   • "Other" isn't shown as a faction, Classics figures don't list theirs twice, and "Wave Hot
+//     Topic" or "Wave SDCC" is just "Hot Topic" or "SDCC".
+//
 // v8.60 changelog:
 //   • CACHE bumped to v8.60. No service-worker logic change.
 //   • Figure screen: the eBay prices are a small card under Owned / Wishlist / Ordered (was two
@@ -2856,7 +2863,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.60';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.61';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

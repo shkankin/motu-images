@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.60</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.61</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2354,8 +2354,14 @@ function renderDetail() {
   const userPhotos = photoStore.getAll(f.id);    // [{n, url, label}, ...]
   const hasCustom = userPhotos.length > 0;
   const stockImg = (f.image && !S.imgErrors[f.image]) ? f.image : null;  // v7.81: URL-keyed
-  const pills = [ln(f.line), f.group, f.wave?'Wave '+f.wave:'', f.year, f.faction,
-    Number(f.retail) > 0 ? `Retail\u00a0$${Number(f.retail).toFixed(2)}` : ''].filter(Boolean);   // v8.60: was inside the Owned card, so only figures you own showed it
+  // v8.61: two lines under the name — what it is, then its release (one long line
+  // wrapped anywhere). "Other" says nothing, the Classics sublines ARE factions, and
+  // a wave like "SDCC" or "Hot Topic" is a place, not a wave number.
+  const faction = f.faction !== 'Other' && f.faction !== f.group ? f.faction : '';
+  const wave = /^\d/.test(f.wave || '') ? 'Wave ' + f.wave : f.wave;
+  const retail = Number(f.retail) > 0 ? `Retail $${Number(f.retail).toFixed(2)}` : '';   // v8.60: was inside the Owned card, so only figures you own showed it
+  const subLines = [[ln(f.line), f.group, faction], [f.year, wave, retail]]
+    .map(l => l.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(' ')).filter(Boolean);
   const canAddMore = userPhotos.length < MAX_PHOTOS;
   const defaultN = S.defaultPhoto?.[f.id] ?? (hasCustom ? userPhotos[0].n : -1);
 
@@ -2406,7 +2412,7 @@ function renderDetail() {
     <div class="detail-body">
     <div class="sticky-title-bar">
       <div class="detail-title">${esc(f.name)}</div>
-      ${pills.length ? `<div class="detail-subtitle">${pills.map(p => esc(p)).join('\u00a0· ')}</div>` : ''}
+      ${subLines.length ? `<div class="detail-subtitle">${subLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
     </div>
     ${userPhotos.length > 0 ? `<details class="more-details photo-labels-details">
       <summary>Photo labels (${userPhotos.length})</summary>

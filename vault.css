@@ -1426,9 +1426,16 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   color: var(--t1); line-height: 1.25;
 }
 .detail-subtitle {
-  font-size: 13px; color: var(--t3);
-  margin-top: 4px; line-height: 1.35;
+  font-size: 13px; color: var(--t2);
+  margin-top: 4px; line-height: 1.45;
+  overflow: hidden;
 }
+.detail-subtitle > :nth-child(2) { color: var(--t3); }
+/* The dot belongs to the item after it and hangs off the left edge when that
+   item starts a line, so a line never begins or ends with one. */
+.detail-subtitle > div { display: flex; flex-wrap: wrap; margin-left: -13px; }
+.detail-subtitle span { position: relative; padding-left: 13px; }
+.detail-subtitle span::before { content: '·'; position: absolute; left: 4px; }
 
 .detail-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 
