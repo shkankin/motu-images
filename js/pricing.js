@@ -455,8 +455,9 @@ function _ageText(iso) {
   const d = Math.floor((Date.now() - t) / 86400000);
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 }
-// v8.12: owner picked the quiet layout — prices sit under the figure's name,
-// no card. The figure stays the focus; the value is there when it matters.
+// v8.60: a small card under the status buttons (was a line under the name, the
+// v8.12 pick). Prices arriving used to push the buttons down as you tapped.
+const fmt = n => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // v8.60: $1,240.95
 const _ICO_REFRESH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>';
 export function renderMarketLine(f) {
   if (!f || !f.id || !isPricingConfigured()) return '';
@@ -471,62 +472,61 @@ export function renderMarketLine(f) {
     });
   }
   const d = cached?.data;
+  const card = (btn, body) => `<div class="market-line"><div class="mk-head"><h3 class="mk-title">eBay prices</h3>${btn}</div>${body}</div>`;
   if (!d && _mkFailed.has(f.id)) {
-    const off = navigator.onLine === false;
-    return `<div class="market-line">
-    <div class="mk-text"><div class="mk-cap">${off ? 'No connection — no saved eBay price for this figure' : 'Couldn’t load eBay prices'}</div></div>
-    <button class="mk-btn mk-pill" data-action="retry-market-line" data-fig-id="${esc(f.id)}">Retry</button>
-  </div>`;
+    return card(`<button class="mk-btn mk-pill" data-action="retry-market-line" data-fig-id="${esc(f.id)}">Retry</button>`,
+      `<div class="mk-cap">${navigator.onLine === false ? 'No connection — no saved eBay price for this figure' : 'Couldn’t load eBay prices'}</div>`);
   }
-  // v8.18: two rows — Sold (what it actually went for) over Asking (what
-  // it's listed at now) — instead of one or the other.
+  // v8.18: Sold (what it actually went for) over Asking (what it's listed at
+  // now), never one or the other: the gap between them is the useful part.
   const soldB = d ? _soldOf(d) : null;
   const askB  = d ? _askingOf(d) : null;
   const sales = d?.sold?.sales || [];
   const paidLookup = !!d?.sold?.apifyAsof || d?.source === 'ebay-sold';   // "Check sold" already used
   const pending = _soldInflight.has(f.id) || (isPricePending(f.id) && (cached?.age ?? Infinity) < 3 * 60 * 1000);
-  const fmt = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
-  const val = (label, b) => {
-    if (!b) return '';
-    const p = Number.isFinite(b.median) ? b.median : b.avg;
-    // v8.27 (review #82): a price from ONE listing says so — one outlier
-    // listing could otherwise pass for a market value.
-    return `<span class="mk-val${b.confidence === 'low' ? ' mk-dim' : ''}">${label} <b>${fmt(p)}</b>${b.n === 1 ? ' <i class="mk-one">(1 listing)</i>' : ''}</span>`;
-  };
-  const pair = b => b ? [val('Sealed', b.sealed), val('Loose', b.loose)].filter(Boolean).join('<span class="mk-dot">·</span>') : '';
   const cnt = b => (b?.sealed?.n || 0) + (b?.loose?.n || 0);
   const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const rows = (soldB ? `<div class="mk-vals"><span class="mk-kind">Sold</span> ${pair(soldB)}</div>` : '')
-    + (askB ? `<div class="mk-vals${soldB ? ' mk-ask' : ''}"><span class="mk-kind">Asking</span> ${pair(askB)}</div>` : '');
-  let cap;
-  if (!d) cap = 'Loading eBay prices…';
-  else {
-    const parts = [];
-    if (soldB) parts.push(`${pl(cnt(soldB), 'sale')}, last 90 days`);
-    else if (d.sold?.watching) parts.push(`watching ${pl(d.sold.watching, 'listing')} for sales`);
-    // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
-    const days = Math.floor((cached.age || 0) / 86400000);
-    if (askB) parts.push(`${pl(cnt(askB), 'listing')} ${days > 1 ? `${days} days ago` : 'now'}`);
-    cap = parts.length ? 'eBay · ' + parts.join(' · ') : 'No eBay listings found';
-  }
-  const link = sales.length && !pending
-    ? ` <button class="mk-link" data-action="open-ebay-sales" data-fig-id="${esc(f.id)}">See sales</button>` : '';
-  // v8.52: which listings the Asking price came from (owner couldn't find
-  // the one behind a price alert). Worker v6.113+ sends them; until then the
-  // link opens the same eBay search the price server ran.
-  const listLink = !askB || pending ? ''
-    : _askListings(d).length
-      ? ` <button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">See listings</button>`
-      : ` <a class="mk-link" href="${esc(_ebaySearchUrl(_askQuery(d, f)))}" target="_blank" rel="noopener noreferrer">See on eBay</a>`;
   const btn = pending
     ? `<button class="mk-btn mk-round mk-spin" disabled aria-label="Checking sold prices">${_ICO_REFRESH}</button>`
     : paidLookup
       ? `<button class="mk-btn mk-round" data-action="check-sold-price" data-fig-id="${esc(f.id)}" aria-label="Update sold prices" title="Update sold prices">${_ICO_REFRESH}</button>`
       : d ? `<button class="mk-btn mk-pill" data-action="check-sold-price" data-fig-id="${esc(f.id)}">Check sold</button>` : '';
-  // The button sits on the caption row so both price rows get the full width.
-  return `<div class="market-line">
-    <div class="mk-text">${rows}<div class="mk-foot"><div class="mk-cap">${pending ? 'Checking eBay sold listings…' : cap + link + listLink}</div>${btn}</div></div>
-  </div>`;
+  // While it loads, the same table with dots: the box keeps its height when
+  // the prices come in.
+  const rows = !d ? [['Asking', null, '']] : [['Sold', soldB, 'sold'], ['Asking', askB, 'listed']].filter(r => r[1]);
+  const cols = [['sealed', 'Sealed'], ['loose', 'Loose']].filter(([k]) => !d || rows.some(r => r[1][k]));
+  const cell = (b, word) => {
+    if (!b) return `<td class="mk-none">${d ? '—' : '…'}</td>`;
+    const price = Number.isFinite(b.median) ? b.median : b.avg;
+    // v8.27 (review #82): a price from ONE listing stands out — one outlier
+    // could otherwise pass for a market value.
+    return `<td><b class="mk-price${b.confidence === 'low' ? ' mk-dim' : ''}">${fmt(price)}</b> <span class="mk-n${b.n === 1 ? ' mk-one' : ''}">${b.n} ${word}</span></td>`;
+  };
+  const table = rows.length ? `<table class="mk-table"${d ? '' : ' aria-busy="true"'}>
+      <tr><td></td>${cols.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr>
+      ${rows.map(([l, b, w]) => `<tr class="mk-${l.toLowerCase()}"><th scope="row">${l}</th>${cols.map(([k]) => cell(b?.[k], w)).join('')}</tr>`).join('')}
+    </table>` : '';
+  let foot;
+  if (!d) foot = '<span class="mk-cap">Loading…</span>';
+  else if (pending) foot = '<span class="mk-cap">Checking eBay sold listings…</span>';
+  else {
+    const parts = [];
+    const nSold = cnt(soldB);
+    if (sales.length) parts.push(`<button class="mk-link" data-action="open-ebay-sales" data-fig-id="${esc(f.id)}">${nSold ? `${pl(nSold, 'sale')} in 90 days` : 'See sales'} ›</button>`);
+    else if (soldB) parts.push(`<span class="mk-cap">${pl(nSold, 'sale')} in 90 days</span>`);
+    // v8.52: which listings the Asking price came from. Worker v6.113+ sends
+    // them; until then the link opens the same eBay search the server ran.
+    if (askB) parts.push(_askListings(d).length
+      ? `<button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">${pl(cnt(askB), 'listing')} ›</button>`
+      : `<a class="mk-link" href="${esc(_ebaySearchUrl(_askQuery(d, f)))}" target="_blank" rel="noopener noreferrer">${pl(cnt(askB), 'listing')} on eBay ↗</a>`);
+    if (!rows.length) parts.push('<span class="mk-cap">No eBay listings found</span>');
+    if (!soldB && d.sold?.watching) parts.push(`<span class="mk-cap">watching ${d.sold.watching} for sales</span>`);
+    foot = parts.join('');
+  }
+  // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
+  const days = Math.floor((cached?.age || 0) / 86400000);
+  const when = askB && days > 1 ? `<span class="mk-cap mk-when">${days} days ago</span>` : '';
+  return card(when + btn, `${table}<div class="mk-foot">${foot}</div>`);
 }
 
 // v8.52: the Buy It Now listings behind the Asking price (worker v6.113+).
@@ -559,7 +559,6 @@ export function renderEbayListingsSheet() {
   if (!f || !askB) return `<div style="padding:24px 8px;text-align:center;color:var(--t3);font-size:13px">No eBay listings saved for this figure.</div>`;
   const L = _askListings(d);
   const q = _askQuery(d, f);
-  const fmt = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
   const pick = b => Number.isFinite(b.median) ? b.median : b.avg;
   const cells = [['Sealed', askB.sealed], ['Loose', askB.loose]].filter(([, x]) => x)
     .map(([k, x]) => `<span>${k} <b>${fmt(pick(x))}</b> <i>(${x.n} listing${x.n === 1 ? '' : 's'})</i></span>`).join('');
@@ -588,7 +587,6 @@ export function renderEbaySalesSheet() {
   const d = id ? getCachedPricing(id, { anyAge: true })?.data : null;
   const sales = d?.sold?.sales || [];
   if (!f || !sales.length) return `<div style="padding:24px 8px;text-align:center;color:var(--t3);font-size:13px">No eBay sales recorded for this figure yet.</div>`;
-  const fmt = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
   const soldB = _soldOf(d), askB = _askingOf(d);
   const pick = b => b ? (Number.isFinite(b.median) ? b.median : b.avg) : null;
   const sum = (label, b) => {

@@ -3,6 +3,22 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.60 changelog:
+//   • CACHE bumped to v8.60. No service-worker logic change.
+//   • Figure screen: the eBay prices are a small card under Owned / Wishlist / Ordered (was two
+//     cramped lines above them). Sold and Asking rows, Sealed and Loose columns, how many sales or
+//     listings each price rests on, and links to both lists. While it loads it keeps its size.
+//   • FIX: the status buttons jumped 50–60px when prices arrived, under your finger. They no longer move.
+//   • Retail is in the line under the name, so it shows on figures you don't own too.
+//   • A $ in front of Price Paid, Asking Price, Target Price and the order's price; hints that were
+//     cut off are shorter; fields side by side line up.
+//   • The star on a photo says "Main photo", and is gone when there's only one photo.
+//   • FIX: the "Default" badge stayed over every photo you swiped to; tapping the main photo's star
+//     cleared the choice but said it was set.
+//   • FIX: Price Watch kept saying "No eBay price cached yet" beside a price that had just loaded.
+//   • FIX: tapping a related figure opened it scrolled partway down.
+//   • FIX: Back, Share, Camera and Gallery were near-black on dark in the Eternia theme.
+//
 // v8.59 changelog:
 //   • CACHE bumped to v8.59. No service-worker logic change.
 //   • FIX: notes written by the ActionFigure411 import ("From: BBTS", or your
@@ -2840,7 +2856,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.59';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.60';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

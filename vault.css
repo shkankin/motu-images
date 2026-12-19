@@ -1454,29 +1454,17 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   width: 40px; height: 40px; border-radius: 50%;
   background: rgba(0,0,0,.65);
   border: 1px solid rgba(255,255,255,.15);
-  color: var(--t1);
+  color: #fff;   /* v8.60: was --t1, near-black on a dark circle in the Eternia theme */
   display: flex; align-items: center; justify-content: center;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   z-index: 10; cursor: pointer;
 }
 .back-fab:active { transform: scale(0.92); }
-.default-badge {
-  position: absolute;
-  top: max(16px, var(--safe-top)); right: 16px;
-  background: rgba(0,0,0,.65);
-  color: var(--gold);
-  border: 1px solid rgba(255,255,255,.15);
-  padding: 6px 12px; border-radius: 20px;
-  font-size: 12px; font-weight: 700;
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  display: flex; align-items: center; gap: 6px;
-  z-index: 5;
-}
 .icon-fab {
   width: 44px; height: 44px; border-radius: 50%;
   background: rgba(0,0,0,.65);
   border: 1px solid rgba(255,255,255,.15);
-  color: var(--t1);
+  color: #fff;   /* v8.60: was --t1, near-black on a dark circle in the Eternia theme */
   display: flex; align-items: center; justify-content: center;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   cursor: pointer;
@@ -1548,7 +1536,11 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   color: var(--gold);
   border-color: color-mix(in srgb, var(--gold) 50%, transparent);
   text-shadow: 0 0 8px var(--gold);
+  /* v8.60: says what the star means */
+  width: auto; border-radius: 999px; padding: 0 14px 0 11px; gap: 6px; background: rgba(0,0,0,.7);
 }
+.photo-slide-default span { color: #fff; font-size: 12px; font-weight: 700; text-shadow: none; }
+.photo-slide.no-star .photo-slide-label { bottom: 12px; }
 .photo-dots {
   position: absolute; bottom: 12px; left: 0; right: 0;
   display: flex; justify-content: center; gap: 6px;
@@ -1720,13 +1712,6 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
 }
 .delete-btn:active { background: color-mix(in srgb, var(--rd) 15%, transparent); color: var(--rd); }
 
-/* Original Retail anchor line inside the box. */
-.databox-retail {
-  font-size: 13px; color: var(--t3);
-  margin-bottom: 16px;
-}
-.databox-retail .price { color: var(--gold); font-weight: 600; }
-
 .price-watch-note { font-size: 12px; align-self: flex-end; padding-bottom: 8px; }
 
 /* Status-tinted databox variants */
@@ -1786,6 +1771,12 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   outline-offset: 1px;
 }
 select.ghost-input { appearance: none; -webkit-appearance: none; }
+/* v8.60: dropdowns are 44px tall and text fields were 33, so two fields side by
+   side had their underlines at different heights. */
+.ghost-grid .ghost-input { min-height: 44px; }
+.money-field { position: relative; }
+.money-field > span { position: absolute; left: 4px; top: 0; bottom: 1px; display: flex; align-items: center; font-size: 15px; font-weight: 500; color: var(--t3); pointer-events: none; }
+.money-field .ghost-input { padding-left: 17px; }
 textarea.ghost-input { resize: vertical; min-height: 40px; }
 
 /* ── Accessories ─────────────────────────────────────────────────── */
@@ -4021,22 +4012,31 @@ html {
 .copy-photo-unlink::after { content: ''; position: absolute; inset: -9px; }   /* element is position:absolute */
 .acc-missing-pill { min-height: 28px; display: inline-flex; align-items: center; }
 
-/* v8.02: Share button on the detail hero — mirrors Back, top-right. The
-   "Default" badge (shown only when a default photo is chosen) moves left of it. */
+/* v8.02: Share button on the detail hero — mirrors Back, top-right. */
 .share-fab { left: auto; right: 16px; }
-.default-badge { right: 68px; }
 
-/* v8.11/v8.12: figure screen eBay prices — a quiet line under the name, no card. */
-.market-line { display: flex; align-items: center; gap: var(--sp-3); margin: -12px 0 var(--sp-4); }
-.market-line .mk-text { flex: 1; min-width: 0; }
-.market-line .mk-vals { font-size: var(--fs-base); color: var(--t2); }
-.market-line .mk-val b { font-size: var(--fs-xl); font-weight: 700; color: var(--gold); margin-left: 2px; }
-.market-line .mk-dot { color: var(--t3); margin: 0 var(--sp-2); }
-.market-line .mk-dim { opacity: .6; }
-.market-line .mk-cap { font-size: var(--fs-xs); color: var(--t3); margin-top: 2px; }
+/* v8.60: figure screen eBay prices — a small card under the status buttons. */
+.market-line { background: var(--bg2); border: 1px solid var(--bd); border-radius: 14px; padding: 10px 14px 4px; margin: 0 0 var(--sp-4); }
+.market-line .mk-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; }
+.market-line .mk-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); }
+.market-line .mk-cap { font-size: var(--fs-xs); color: var(--t3); }
+.market-line > .mk-cap { padding: 2px 0 10px; }
+.market-line .mk-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.market-line .mk-table td, .market-line .mk-table th { padding: 2px 6px 2px 0; text-align: left; vertical-align: baseline; font-size: var(--fs-xs); font-weight: 400; color: var(--t3); }
+.market-line .mk-table tr > :first-child { width: 58px; }
+.market-line .mk-table th[scope=row] { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.market-line .mk-price { font-size: var(--fs-xl); font-weight: 700; color: var(--t1); }
+.market-line .mk-sold .mk-price { color: var(--gold); }
+.market-line .mk-table .mk-dim { font-weight: 500; }
+.market-line .mk-table .mk-none { font-size: var(--fs-xl); }
+.market-line .mk-n { white-space: nowrap; }
+.market-line .mk-one { color: var(--or); font-weight: 600; }
+[data-theme="light"] .market-line .mk-one { color: color-mix(in srgb, var(--or) 75%, #000); }
+.market-line .mk-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--sp-3); min-height: 36px; }
 .market-line .mk-btn { flex-shrink: 0; min-height: 0; border: 1px solid var(--bd); background: var(--bg3); color: var(--t2); }
-.market-line .mk-round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; }
-.market-line .mk-pill { padding: 7px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, var(--bd)); }
+.market-line .mk-round { width: 32px; min-width: 0; height: 32px; border-radius: 50%; display: grid; place-items: center; padding: 0; position: relative; }
+.market-line .mk-round::after { content: ''; position: absolute; inset: -6px; }
+.market-line .mk-pill { padding: 7px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; color: var(--acc-ink, var(--acc)); border-color: color-mix(in srgb, var(--acc) 45%, var(--bd)); }
 .market-line .mk-spin svg { animation: spin 1s linear infinite; }
 .market-line .mk-btn:disabled { opacity: .7; }
 
@@ -4095,11 +4095,8 @@ select.ghost-input.vendor-select {
   padding-right: 22px;
 }
 
-/* v8.18: Sold over Asking on the figure screen, and the eBay Sales sheet */
-.market-line .mk-kind { display: inline-block; min-width: 52px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t3); }
-.market-line .mk-ask { margin-top: 2px; }
-.market-line .mk-ask .mk-val b { font-size: var(--fs-lg); color: var(--t1); }
-.market-line .mk-link { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-weight: 700; color: var(--acc); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* v8.18: the eBay Sales sheet, and the links that open it */
+.market-line .mk-link { display: inline-flex; align-items: center; min-height: 36px; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-xs); font-weight: 700; color: var(--acc-ink, var(--acc)); text-decoration: none; cursor: pointer; }
 .es-head { padding-bottom: var(--sp-3); border-bottom: 1px solid var(--bd); margin-bottom: var(--sp-2); }
 .es-fig { font-size: var(--fs-md); font-weight: 700; color: var(--t1); margin-bottom: 6px; }
 .es-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: var(--fs-sm); color: var(--t2); margin-bottom: 4px; }
@@ -4118,9 +4115,6 @@ a.es-row { text-decoration: none; color: inherit; }
 a.es-row .es-meta { color: var(--acc); }
 .es-search { color: var(--acc); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .es-gray .es-price { text-decoration: line-through; }
-.market-line .mk-val { white-space: nowrap; }
-.market-line .mk-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-.market-line .mk-foot .mk-cap { flex: 1; min-width: 0; }
 
 /* v8.21: Origins ↔ vintage link strip (render.js renderDetail) */
 .related-title {
@@ -4164,7 +4158,7 @@ a.es-row .es-meta { color: var(--acc); }
 }
 
 /* v8.27 (review #82): "(1 listing)" note on a price from a single eBay listing */
-.market-line .mk-one, .mv-inline .mv-one { font-style: normal; font-size: 12px; font-weight: 500; color: var(--t3); }
+.mv-inline .mv-one { font-style: normal; font-size: 12px; font-weight: 500; color: var(--t3); }
 
 /* ── v8.27: remaining contrast failures (handoff11), measured in all four themes ── */
 .bottom-nav button.active { color: var(--acc-ink, var(--acc)); }
@@ -4194,8 +4188,8 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 .status-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 16px; }   /* v8.33: one plain row */
 .status-row3 .status-pill { padding-left: 8px; padding-right: 8px; min-width: 0; }
 /* For Sale switch beside Mark Sold… */
-.sale-row { display: flex; gap: 10px; align-items: stretch; margin-top: 12px; }
-.sale-row .mark-sold-btn { flex: 1; margin: 0; }
+.sale-row { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; }
+.sale-row .mark-sold-btn { flex: 1; margin: 0; justify-content: center; }
 .sale-toggle { display: flex; gap: 8px; align-items: center; padding: 0 14px; border: 1px solid var(--bd); border-radius: 12px;
   font-size: 14px; font-weight: 600; color: var(--t1); white-space: nowrap; cursor: pointer; background: var(--bg3); }
 .sale-toggle input { width: 18px; height: 18px; accent-color: var(--rd); margin: 0; }

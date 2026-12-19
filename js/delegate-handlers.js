@@ -100,7 +100,8 @@ registerAll({
     const n = parseInt(d.photoN, 10);
     if (!d.figId || !Number.isFinite(n)) return;
     window.setDefaultPhoto?.(d.figId, n);
-    window.toast?.('★ Set as default');
+    // v8.60: tapping the main photo's own star clears the choice; it used to say it was set.
+    window.toast?.(window.S.defaultPhoto?.[d.figId] === n ? '★ Main photo set' : 'Main photo is the first one again');
   },
 
   // Navigation

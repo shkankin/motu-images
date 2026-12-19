@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.59</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.60</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1939,6 +1939,10 @@ function renderDetailStatusBlock(f, c) {
   // row of three equal buttons. For Sale stays in the Owned card.
   let h = `<div class="status-row3">${pill('owned', 'Owned', ICO.check, had, c.status === 'for-sale' ? 'for-sale' : 'owned')}${pill('wishlist', STATUS_LABEL.wishlist, ICO.heart, c.status === 'wishlist', 'wishlist')}${pill('ordered', STATUS_LABEL.ordered, ICO.box || ICO.cart || ICO.check, c.status === 'ordered', 'ordered')}</div>`;
 
+  // v8.60: the eBay prices sit under the buttons, so they can't move them.
+  const prices = renderMarketLine(f);
+  if (prices) h += `<div id="mktLine_${eId}">${prices}</div>`;
+
   if (c.status) {
     const showsCopies = c.status === 'owned' || c.status === 'for-sale';
     if (showsCopies) {
@@ -1965,7 +1969,7 @@ function renderDetailStatusBlock(f, c) {
         <div class="ghost-grid" style="margin-bottom:0">
           <div class="input-group">
             <label>Target Price</label>
-            <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(c.targetPrice || '')}" placeholder="Alert at or below…" data-change-action="update-ordered-field" data-fig-id="${eId}" data-field="targetPrice">
+            ${moneyInput(c.targetPrice, 'At or below…', `data-change-action="update-ordered-field" data-fig-id="${eId}" data-field="targetPrice"`)}
           </div>
           <div class="input-group" id="priceWatchNote" style="justify-content:flex-end">${_priceWatchNote(f, c)}</div>
         </div>
@@ -1990,7 +1994,7 @@ function renderDetailStatusBlock(f, c) {
           </div>
           <div class="input-group">
             <label>Price Paid</label>
-            <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(c.orderedPaid||'')}" placeholder="$0.00" data-change-action="update-ordered-field" data-fig-id="${eId}" data-field="orderedPaid">
+            ${moneyInput(c.orderedPaid, '0.00', `data-change-action="update-ordered-field" data-fig-id="${eId}" data-field="orderedPaid"`)}
           </div>
         </div>
       </div>`;
@@ -2001,6 +2005,11 @@ function renderDetailStatusBlock(f, c) {
   // checking a loose one at a show — so every other tab gets this box too.
   if (c.status !== 'owned' && c.status !== 'for-sale') h += renderInfoBox(f, c);
   return h;
+}
+
+// v8.60: a dollar field on the figure screen, with the $ in front of it.
+function moneyInput(val, placeholder, attrs) {
+  return `<div class="money-field"><span aria-hidden="true">$</span><input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(val || '')}" placeholder="${placeholder}" ${attrs}></div>`;
 }
 
 // v8.16: "Ordered From" picker — a real dropdown of shops (presets + any shop
@@ -2093,20 +2102,6 @@ function renderCopyCard(f, cp, i, isMulti, total) {
         : (isMulti ? `<button class="delete-btn" title="Remove this copy" data-action="remove-copy" data-fig-id="${eId}" data-copy-id="${cid}">${icon(ICO.trash,18)}</button>` : '')}
     </div>`;
 
-  // Original Retail anchor — a figure-level fact, shown once at the top of the
-  // first copy's box as a comparison point above Price Paid.
-  // v6.92: on the For Sale screen, the eBay Asking (market median) sits right
-  // next to Original Retail here, as selling context.
-  if (i === 0) {
-    const retailPart = f.retail ? `Original Retail <span class="price">$${f.retail.toFixed(2)}</span>` : '';
-    // v8.11: the eBay price moved up to the figure-wide market line (renderMarketLine).
-    const ebayPart = '';
-    const sep = (retailPart && ebayPart) ? ` <span class="text-dim" style="margin:0 6px">·</span> ` : '';
-    if (retailPart || ebayPart) {
-      h += `<div class="databox-retail">${retailPart}${sep}${ebayPart}</div>`;
-    }
-  }
-
   // Ghost-input field grid.
   h += `<div class="ghost-grid">
     <div class="input-group">
@@ -2118,15 +2113,15 @@ function renderCopyCard(f, cp, i, isMulti, total) {
     </div>
     <div class="input-group">
       <label>Price Paid</label>
-      <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(paid || '')}" placeholder="${f.retail != null ? `retail ${esc(Number(f.retail).toFixed(2))} — not saved` : '0.00'}" data-focus-action="select-all" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="paid">
+      ${moneyInput(paid, '0.00', `data-focus-action="select-all" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="paid"`)}
     </div>
     ${isForSale ? `<div class="input-group">
       <label>Asking Price</label>
-      <input autocomplete="off" type="number" step="0.01" class="ghost-input" value="${esc(cp.asking || '')}" placeholder="$0.00" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="asking">
+      ${moneyInput(cp.asking, '0.00', `data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="asking"`)}
     </div>
     <div class="input-group">
       <label>Location</label>
-      <input autocomplete="off" type="text" class="ghost-input" value="${esc(location)}" placeholder="e.g. Display shelf, On loan…" list="locationSuggestions" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="location">
+      <input autocomplete="off" type="text" class="ghost-input" value="${esc(location)}" placeholder="e.g. Display shelf" list="locationSuggestions" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="location">
     </div>` : `<div class="input-group">
       <label>Acquired</label>
       <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" class="ghost-input" value="${esc(cp.acquired || '')}"
@@ -2136,7 +2131,7 @@ function renderCopyCard(f, cp, i, isMulti, total) {
     </div>
     <div class="input-group">
       <label>Location</label>
-      <input autocomplete="off" type="text" class="ghost-input" value="${esc(location)}" placeholder="e.g. Display shelf, On loan…" list="locationSuggestions" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="location">
+      <input autocomplete="off" type="text" class="ghost-input" value="${esc(location)}" placeholder="e.g. Display shelf" list="locationSuggestions" data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="location">
     </div>`}
     <div class="input-group" style="grid-column:span 2">
       <label>Where Purchased</label>
@@ -2345,19 +2340,22 @@ window.rerenderMarketLine = (figId) => {
   if (!el) return;
   const f = figById(figId);
   if (f) el.innerHTML = renderMarketLine(f);
+  window.patchPriceWatchNote(figId);   // v8.60: it kept saying "No eBay price cached yet" under a price that had just loaded
 };
 
 function renderDetail() {
   const _ds = document.querySelector('.detail-scroll');
-  const _dsScroll = _ds ? _ds.scrollTop : 0;
   const f = S.activeFig;
+  // v8.60: only for the same figure — tapping a related one opened it scrolled partway down.
+  const _dsScroll = _ds?.dataset.shows === String(f.id) ? _ds.scrollTop : 0;
   const eId = esc(f.id);
   const jId = jsArg(f.id);
   const c = S.coll[f.id] || {};
   const userPhotos = photoStore.getAll(f.id);    // [{n, url, label}, ...]
   const hasCustom = userPhotos.length > 0;
   const stockImg = (f.image && !S.imgErrors[f.image]) ? f.image : null;  // v7.81: URL-keyed
-  const pills = [ln(f.line), f.group, f.wave?'Wave '+f.wave:'', f.year, f.faction].filter(Boolean);
+  const pills = [ln(f.line), f.group, f.wave?'Wave '+f.wave:'', f.year, f.faction,
+    Number(f.retail) > 0 ? `Retail\u00a0$${Number(f.retail).toFixed(2)}` : ''].filter(Boolean);   // v8.60: was inside the Owned card, so only figures you own showed it
   const canAddMore = userPhotos.length < MAX_PHOTOS;
   const defaultN = S.defaultPhoto?.[f.id] ?? (hasCustom ? userPhotos[0].n : -1);
 
@@ -2369,35 +2367,32 @@ function renderDetail() {
   // v6.91: detail redesign — the photo area is now a full-bleed 400px "hero"
   // (matches the finalized showcase mock). Multi-photo figures keep the
   // swipeable carousel; single-photo figures show one cover image. Floating
-  // circular FABs overlay the hero: back (top-left), a Default star badge
-  // (top-right, shown when the visible primary slide is the user's chosen
-  // default), and camera/gallery icon buttons (bottom-right).
+  // circular FABs overlay the hero: back (top-left), share (top-right) and
+  // camera/gallery (bottom-right). v8.60: the star on each photo says "Main
+  // photo" itself; the separate "Default" badge stayed up over every photo you
+  // swiped to. With one photo there is nothing to choose, so no star.
   const heroInner = slides.length === 0
     ? `<div class="hero-empty"><span class="initial-large">${esc(f.name[0])}</span></div>`
     : `<div class="photo-carousel" id="photoCarousel">
         ${slides.map((s, si) => {
           const isDef = s.n === defaultN;
+          const star = slides.length > 1 || !isDef;
           return `
-          <div class="photo-slide" data-action="open-slide-viewer" data-fig-id="${eId}" data-slide-idx="${si}" role="button" tabindex="0" aria-label="Open photo ${si + 1}">
+          <div class="photo-slide${star ? '' : ' no-star'}" data-action="open-slide-viewer" data-fig-id="${eId}" data-slide-idx="${si}" role="button" tabindex="0" aria-label="Open photo ${si + 1}">
             <img src="${esc(s.url)}" alt="${esc(s.label || f.name)}" ${s.stock ? `data-error-action="img-error" data-fig-id="${eId}"` : ''}>
             ${s.label ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
             ${!s.stock ? `<button class="photo-slide-remove" data-action="remove-photo" data-fig-id="${eId}" data-photo-n="${s.n}" aria-label="Remove photo" title="Remove photo">${icon(ICO.x,14)}</button>` : ''}
-            <button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}</button>
+            ${star ? `<button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}${isDef ? '<span>Main photo</span>' : ''}</button>` : ''}
           </div>`;
         }).join('')}
       </div>
       ${slides.length > 1 ? `<div class="photo-dots">${slides.map((_,i) => `<div class="photo-dot" data-idx="${i}"></div>`).join('')}</div>` : ''}`;
 
-  // Is the user's chosen default photo a real (non-stock) custom photo? Only
-  // then does the gold "Default" hero badge make sense.
-  const hasChosenDefault = hasCustom && defaultN !== -1;
-
   let html = `
-  <div class="detail-scroll">
+  <div class="detail-scroll" data-shows="${eId}">
     <div class="hero-image">
       <button class="back-fab" data-action="close-detail" title="Back" aria-label="Back">${icon(ICO.back,24,2.5)}</button>
       <button class="back-fab share-fab" data-action="share-figure" data-fig-id="${eId}" title="Share" aria-label="Share ${esc(f.name)}">${icon(ICO.share,20,2.2)}</button>
-      ${hasChosenDefault ? `<div class="default-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="${ICO.star}"/></svg> Default</div>` : ''}
       ${heroInner}
       <div class="photo-controls">
         ${canAddMore ? `<button class="icon-fab" data-action="trigger-camera" title="Camera" aria-label="Take photo">${icon(ICO.camera,20)}</button>
@@ -2411,14 +2406,8 @@ function renderDetail() {
     <div class="detail-body">
     <div class="sticky-title-bar">
       <div class="detail-title">${esc(f.name)}</div>
-      ${pills.length ? `<div class="detail-subtitle">${pills.map(p => esc(p)).join(' · ')}</div>` : ''}
+      ${pills.length ? `<div class="detail-subtitle">${pills.map(p => esc(p)).join('\u00a0· ')}</div>` : ''}
     </div>
-    ${(() => {
-      // v8.11: eBay prices for EVERY figure (owner buys and trades at shows).
-      // v8.12: moved up under the name, as a quiet line rather than a card.
-      const line = renderMarketLine(f);
-      return line ? `<div id="mktLine_${eId}">${line}</div>` : '';
-    })()}
     ${userPhotos.length > 0 ? `<details class="more-details photo-labels-details">
       <summary>Photo labels (${userPhotos.length})</summary>
       <div class="photo-labels">
@@ -2581,8 +2570,8 @@ function renderPhotoViewer() {
       <img src="${esc(p.url)}" alt="${esc(p.label || figById(v.figId)?.name || 'Photo')}">
       ${p.label ? `<div class="photo-viewer-label">${esc(p.label)}</div>` : ''}
       ${multi ? `<div class="photo-viewer-counter">${v.idx + 1} / ${v.photos.length}</div>` : ''}
-      ${showSetDefault ? `<button class="photo-viewer-default" data-action="set-default-photo" data-fig-id="${esc(figId)}" data-photo-n="${p.n}" title="Use this as the list/grid thumbnail">★ Set as default</button>` : ''}
-      ${isAlreadyDefault ? `<div class="photo-viewer-default-badge">★ Default</div>` : ''}
+      ${showSetDefault ? `<button class="photo-viewer-default" data-action="set-default-photo" data-fig-id="${esc(figId)}" data-photo-n="${p.n}" title="Use this as the list/grid thumbnail">★ Make main photo</button>` : ''}
+      ${isAlreadyDefault ? `<div class="photo-viewer-default-badge">★ Main photo</div>` : ''}
     </div>
     ${multi ? `<button class="photo-viewer-nav next" data-action="photo-viewer-nav" data-dir="1" aria-label="Next photo">${icon(ICO.chevR,28)}</button>` : ''}
   </div>`;
