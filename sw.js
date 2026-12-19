@@ -3,6 +3,26 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.56 changelog:
+//   • CACHE bumped to v8.56. No service-worker logic change.
+//   • FIX: an empty answer from the price server (eBay down, too many lookups,
+//     nothing listed) no longer replaces a saved eBay price. The old price
+//     stays with its own date. "Couldn't load eBay prices · Retry" shows when
+//     the server couldn't look; "No eBay listings found" only when it did.
+//   • FIX: Fetch prices asks the figures it hasn't asked longest first. With
+//     150+ figures eBay has nothing for, it never got past the same 150.
+//   • FIX: Back from a list opened in Stats (Owned, a wave, a line) returns to
+//     Stats at the same place, with your filters as they were.
+//   • Edit Selected Figures says which filled-in fields a status won't save.
+//   • Theme: the Line Art controls dim instead of disappearing, so the switch
+//     stays under your thumb.
+//   • Keyboard: the long-press menu takes focus and arrow keys; filter chips
+//     keep focus when the sheet redraws.
+//   • Dates in eBay Sales follow the phone's format; yearly and shop totals
+//     have thousands commas; figure IDs with quotes no longer break selection.
+//   • desktop.html v1.18: Clear filters is off when nothing is filtered; /
+//     jumps to search.
+//
 // v8.55 changelog:
 //   • CACHE bumped to v8.55. No service-worker logic change.
 //   • Collection Stats redesigned (owner: "waaay too busy" meant the wall of
@@ -2765,7 +2785,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.55';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.56';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

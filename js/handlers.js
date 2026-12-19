@@ -796,7 +796,10 @@ function showContextMenu(figId, x, y) {
 
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
+  _ctxOpener = document.activeElement;   // v8.56 (audit)
+  menu.querySelector('.ctx-menu-item')?.focus({ preventScroll: true });
 }
+let _ctxOpener = null;
 
 function dismissContextMenu() {
   const el = document.getElementById('ctxOverlay');
@@ -999,6 +1002,18 @@ window.addEventListener('popstate', e => {
       return;
     }
 
+    // v8.56: a list opened from a sheet (Stats → Owned) → back to the sheet,
+    // with the filters as they were before it.
+    const lf = left?.listFrom;
+    if (lf && e.state?.sheet === lf.sheet) {
+      restoreNav(e.state);
+      Object.assign(S, lf.filters);
+      S._justNavigated = true;
+      render();
+      _resumeSheet();
+      return;
+    }
+
     // If viewing a subline, go back to line
     if (S.activeSubline) {
       S.activeSubline = null;
@@ -1157,7 +1172,7 @@ window.navTo = (key, opts = {}) => {
   pushNav();
   render();
 };
-window.goToLine = id => { S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
+window.goToLine = id => { const from = window.listFrom(); S.sheet = null; S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(from); render(); };
 window.goBack = () => { history.back(); };
 window.goHome = () => { S.tab = 'lines'; S.activeLine = null; S.activeSubline = null; S.search = ''; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
 // Home/theme icon tap — always navigates home. Easter eggs are title-tap only.
@@ -1519,7 +1534,7 @@ window.toggleSelect = (e, id) => {
   haptic && haptic(8);
   // Surgical DOM patch for row/card
   const isSelected = S.selected.has(id);
-  const el = document.querySelector(`.fig-row[data-fig-id="${id}"], .fig-card[data-fig-id="${id}"]`);
+  const el = document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"], .fig-card[data-fig-id="${CSS.escape(id)}"]`);
   if (el) {
     el.classList.toggle('selected', isSelected);
     const cb = el.querySelector('.select-checkbox');
@@ -1877,8 +1892,21 @@ window.dismissContextMenu = dismissContextMenu;
 document.addEventListener('keydown', e => {
   // v8.54 (audit): Escape closes the long-press menu and a figure's More menu.
   if (e.key === 'Escape') {
-    if (document.getElementById('ctxOverlay')) { e.preventDefault(); dismissContextMenu(); return; }
+    if (document.getElementById('ctxOverlay')) {
+      e.preventDefault(); dismissContextMenu();
+      if (_ctxOpener?.isConnected) _ctxOpener.focus({ preventScroll: true });
+      return;
+    }
     if (window.closeDetailMore?.(true)) { e.preventDefault(); return; }
+  }
+  const ctxItems = [...document.querySelectorAll('#ctxOverlay .ctx-menu-item')];   // v8.56
+  if (ctxItems.length) {
+    const at = ctxItems.indexOf(document.activeElement), n = ctxItems.length;
+    const to = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey) ? (at + 1) % n
+      : e.key === 'ArrowUp' || e.key === 'Tab' ? (at <= 0 ? n : at) - 1
+      : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (to >= 0) { e.preventDefault(); ctxItems[to].focus(); }
+    return;
   }
   // v6.30: Photo viewer keyboard support — Esc closes, arrows navigate.
   // Previously documented as "has its own dismissal flow" but actually had

@@ -167,7 +167,7 @@ export function configurePricingBackend(url, apiKey) {
 export function getCachedPricing(figId, { anyAge = false } = {}) {
   const cache = _loadCache();
   const entry = cache[figId];
-  if (!entry || !entry.data) return null;
+  if (!entry || !entry.data || _refused(entry.data)) return null;
   const age = Date.now() - (entry.fetchedAt || 0);
   if (age > STALE_TTL && !anyAge) return null;
   const freshFor = entry.pending ? PENDING_TTL : CACHE_TTL;   // v8.09
@@ -181,7 +181,32 @@ export function getCachedPricing(figId, { anyAge = false } = {}) {
 // v7.91: age in ms of a figure's cached price (any age), or null.
 export function getPriceAge(figId) {
   const e = _loadCache()[figId];
-  return e && e.data ? Date.now() - (e.fetchedAt || 0) : null;
+  return e && e.data && !_refused(e.data) ? Date.now() - (e.fetchedAt || 0) : null;
+}
+// v8.56: ms since the price server last answered for a figure, price or not.
+export function getPriceAskedAge(figId) {
+  const e = _loadCache()[figId];
+  return e && e.data && !_refused(e.data) ? Date.now() - Math.max(e.askedAt || 0, e.fetchedAt || 0) : null;
+}
+
+// v8.56: the server couldn't look (eBay down, too many lookups, no key). Not
+// the same as "No market data found", a real answer: eBay has none listed.
+function _refused(d) {
+  return d?.source === 'unavailable' && !d.pending && !_valueOf(d) && /unavailable|too many|busy|not in the cache/i.test(d.note || '');
+}
+// v8.56 FIX: opening a figure saved whatever came back, so an empty answer
+// erased a good price (the bulk fetch already kept it). Both paths save here:
+// an older price stays, with its own date; a refusal is never saved. Returns
+// false when there is still nothing saved for the figure.
+function _saveAnswer(figId, clean) {
+  const cache = _loadCache(), prev = cache[figId], now = Date.now();
+  if (!_valueOf(clean) && _valueOf(prev?.data)) cache[figId] = { ...prev, askedAt: now };
+  else if (_refused(clean)) {
+    if (!prev || _refused(prev.data)) delete cache[figId];
+  } else cache[figId] = { data: clean, fetchedAt: now, ...(clean.pending ? { pending: true } : {}) };
+  _cache = cache;
+  _saveCache();
+  return !!cache[figId];
 }
 
 // Async fetch + cache. Returns the same shape getCachedPricing returns.
@@ -274,21 +299,19 @@ export async function fetchPricing(figId, opts = {}) {
       if (opts.sold && clean.source !== 'ebay-sold' && !clean.pending && prev?.data?.source === 'ebay-sold') {
         return { data: prev.data, age: Date.now() - (prev.fetchedAt || 0), fresh: true, soldUnavailable: clean.soldUnavailable };
       }
-      cache[figId] = clean.pending
-        ? { data: clean, fetchedAt: Date.now(), pending: true }
-        : { data: clean, fetchedAt: Date.now() };
-      _cache = cache;
-      _saveCache();
+      const saved = _saveAnswer(figId, clean);
       if (clean.pending) _schedulePendingRetry(figId, opts);
       else {
         _pendingTries.delete(figId);
         _recordHistory(figId, clean, opts.line);  // v6.69: sparkline history (sold/asking only, not placeholders)
       }
-      return { data: clean, age: 0, fresh: true, soldUnavailable: clean.soldUnavailable };
+      if (!saved) return null;
+      if (_valueOf(clean)) return { data: clean, age: 0, fresh: true, soldUnavailable: clean.soldUnavailable };
+      return { ...(getCachedPricing(figId, { anyAge: true }) || { data: clean, age: 0 }), fresh: true, soldUnavailable: clean.soldUnavailable, pending: clean.pending, failed: _refused(clean) };
     } catch (e) {
       // Network/timeout/parse failure — return stale data if we have any,
       // otherwise null. Don't poison the cache.
-      return cached || null;
+      return cached ? { ...cached, failed: true } : null;
     } finally {
       _inflight.delete(figId);
     }
@@ -349,18 +372,13 @@ export async function fetchPricingBulk(figs, onProgress) {
     finally { clearTimeout(timer); }
     if (!answered) failed += ch.figs.length;   // v8.48: reported, not silently skipped
     if (results.length) {
-      const cache = _loadCache();
       const lineOf = new Map(ch.figs.map(f => [f.id, f.line]));
       for (const r of results) {
         if (!r || typeof r !== 'object' || !lineOf.has(r.figId) || r.source === 'error') continue;
         const clean = _sanitize(r);
-        // v8.48 (review): an empty answer ('unavailable' — no app key, rate
-        // limited) must not replace an older price that had data. Keep the old
-        // entry and its date, so it still counts as over a week old.
-        if (!clean.pending && !_valueOf(clean) && _valueOf(cache[r.figId]?.data)) continue;
-        cache[r.figId] = clean.pending
-          ? { data: clean, fetchedAt: Date.now(), pending: true }
-          : { data: clean, fetchedAt: Date.now() };
+        // v8.48 (review), v8.56: what an empty answer does is in _saveAnswer.
+        if (_refused(clean)) failed++;
+        _saveAnswer(r.figId, clean);
         if (clean.pending) _schedulePendingRetry(r.figId, { line: lineOf.get(r.figId) });   // v8.48: re-ask like fetchPricing does
         else {
           _pendingTries.delete(r.figId);
@@ -368,8 +386,6 @@ export async function fetchPricingBulk(figs, onProgress) {
         }
         if (_valueOf(clean)) got++;   // v8.48: a real price, not an empty asking/sold object
       }
-      _cache = cache;
-      _saveCache();
     }
     done += ch.figs.length;
     try { onProgress?.(done); } catch {}
@@ -488,7 +504,9 @@ export function renderMarketLine(f) {
     const parts = [];
     if (soldB) parts.push(`${pl(cnt(soldB), 'sale')}, last 90 days`);
     else if (d.sold?.watching) parts.push(`watching ${pl(d.sold.watching, 'listing')} for sales`);
-    if (askB) parts.push(`${pl(cnt(askB), 'listing')} now`);
+    // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
+    const days = Math.floor((cached.age || 0) / 86400000);
+    if (askB) parts.push(`${pl(cnt(askB), 'listing')} ${days > 1 ? `${days} days ago` : 'now'}`);
     cap = parts.length ? 'eBay · ' + parts.join(' · ') : 'No eBay listings found';
   }
   const link = sales.length && !pending
@@ -579,7 +597,7 @@ export function renderEbaySalesSheet() {
       .map(([k, x]) => `<span>${k} <b>${fmt(pick(x))}</b> <i>(${x.n})</i></span>`).join('');
     return `<div class="es-sum"><span class="es-kind">${label}</span>${cells}</div>`;
   };
-  const day = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; };
+  const day = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; };
   const kind = s => s.ty === 'A' ? 'Auction' : s.ty === 'B' ? 'Buy It Now' : 'Sold search';
   const rows = sales.map(s => `<div class="es-row${s.bo ? ' es-gray' : ''}">
       <div class="es-main"><div class="es-title">${esc(s.t)}</div>
@@ -613,8 +631,8 @@ window.checkSoldPrice = async (figId) => {
   window.rerenderMarketLine?.(figId);
   const d = r?.data;
   const why = r?.soldUnavailable;
-  if (!d) window.toast?.('✗ Couldn’t reach the pricing backend');
-  else if (d.pending) window.toast?.('Checking eBay sold listings — about 30 seconds');
+  if (!d || r.failed) window.toast?.('✗ The price server didn’t answer — try again later');
+  else if (d.pending || r.pending) window.toast?.('Checking eBay sold listings — about 30 seconds');
   else if (d.source === 'ebay-sold' && !why) window.toast?.('✓ Sold prices are up to date');
   else if (why === 'daily-limit') window.toast?.('⚠ Today’s sold-price lookups are used up — try again tomorrow');
   else if (why === 'no-sales') window.toast?.('⚠ No eBay sales found for this figure in the last 90 days');

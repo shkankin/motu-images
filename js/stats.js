@@ -17,7 +17,7 @@ import {
 } from './data.js';
 import {
   getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
-  getPriceAge,
+  getPriceAge, getPriceAskedAge,
 } from './pricing.js';
 import { toast } from './render.js';
 
@@ -142,6 +142,7 @@ window.toggleWaveExpand = (wid) => {
 
 // $1.24M · $1,234 · $12.50 — cents only under a thousand.
 const _usd = n => (n < 0 ? '−' : '') + '$' + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2) + 'M' : Math.abs(n) >= 1000 ? Math.round(Math.abs(n)).toLocaleString() : Math.abs(n).toFixed(2));
+const _usd0 = n => '$' + Math.round(n).toLocaleString();   // whole dollars
 const _signed = n => (n >= 0 ? '+' : '') + _usd(n);
 
 // v8.55: progress of the running price fetch, drawn into the Stats price row
@@ -172,8 +173,16 @@ window.fetchAllOwnedPricing = async () => {
     const age = getPriceAge(f.id);
     return getCachedAskingPrice(f) == null || isPricePending(f.id) || (age != null && age > 7 * 86400000);
   });
-  const targets = wanted.slice(0, 150), left = wanted.length - targets.length;
-  if (!targets.length) { toast('✓ All owned figures already priced'); return; }
+  // v8.56: longest-unasked first, leaving out any asked in the last hour (the
+  // server would only repeat itself). With 150+ figures eBay has nothing for,
+  // every tap used to ask for the same 150 and never reach the rest.
+  const asked = f => getPriceAskedAge(f.id) ?? 1e15;
+  const due = wanted.filter(f => asked(f) > 3600000 || isPricePending(f.id)).sort((a, b) => asked(b) - asked(a));
+  const targets = due.slice(0, 150), left = due.length - targets.length;
+  if (!targets.length) {
+    toast(wanted.length ? `eBay had no newer price for ${wanted.length} figure${wanted.length === 1 ? '' : 's'} — try again in an hour` : '✓ All owned figures already priced');
+    return;
+  }
   _bulkFetchRunning = true;
   _fetchState = { done: 0, total: targets.length };
   _paintFetch();
@@ -313,7 +322,7 @@ function renderStatsSheet() {
       market += price * cps.length;
       if (getCachedPriceKind(f) === 'sold') pricedSold++;   // v8.13
       if (age != null) { if (age > oldestAge) oldestAge = age; if (age > 7 * 86400000) staleN++; }
-    } else if (age == null) notYet++;
+    } else if (age == null || isPricePending(f.id)) notYet++;
     else noPrice++;
     for (const cp of cps) {
       const paid = parseFloat(cp.paid);
@@ -661,12 +670,12 @@ function renderStatsSheet() {
       const future = +y > thisYear;
       const items = (yearItems[y] || []).slice().sort((a, b) => (b.paid || 0) - (a.paid || 0));
       html += `<div class="wave-row">
-        <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${y}: $${v.toFixed(0)} spent. Show figures">
+        <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${y}: ${_usd0(v)} spent. Show figures">
           <div style="font-size:12px;color:var(--t2);font-weight:600;width:40px;flex-shrink:0${future ? ';color:var(--rd)' : ''}">${y}</div>
           <div style="flex:1;height:6px;background:var(--bd);border-radius:3px;overflow:hidden">
             <div style="height:100%;width:${pct}%;background:var(--gold);border-radius:3px"></div>
           </div>
-          <div style="font-size:12px;color:var(--gold);font-weight:700;width:70px;text-align:right;flex-shrink:0">$${v.toFixed(0)}</div>
+          <div style="font-size:12px;color:var(--gold);font-weight:700;width:70px;text-align:right;flex-shrink:0">${_usd0(v)}</div>
           ${_rowCaret(wid)}
         </button>
         ${future ? `<div style="font-size:11px;color:var(--rd);margin:-2px 0 6px">Future date — probably a typo. Tap the year to find it.</div>` : ''}
@@ -675,7 +684,7 @@ function renderStatsSheet() {
         </div>
       </div>`;
     }
-    sections.push(['spend', 'Spend by year', yearSpend[thisYear] > 0 ? `$${yearSpend[thisYear].toFixed(0)} in ${thisYear}` : `${years.length} year${years.length === 1 ? '' : 's'}`, html]);
+    sections.push(['spend', 'Spend by year', yearSpend[thisYear] > 0 ? `${_usd0(yearSpend[thisYear])} in ${thisYear}` : `${years.length} year${years.length === 1 ? '' : 's'}`, html]);
     html = '';
   }
 
@@ -713,7 +722,7 @@ function renderStatsSheet() {
               <div style="font-size:13px;font-weight:700;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</div>
               <div style="font-size:11px;color:var(--t3)">${bits.join(' · ')}</div>
             </div>
-            ${r.paid > 0 ? `<div style="font-size:12px;color:var(--gold);font-weight:700;flex-shrink:0">$${r.paid.toFixed(0)}</div>` : ''}
+            ${r.paid > 0 ? `<div style="font-size:12px;color:var(--gold);font-weight:700;flex-shrink:0">${_usd0(r.paid)}</div>` : ''}
             ${_rowCaret(wid)}
           </button>
           <div ${_rowPanel(wid, 'padding:4px 0 10px')}>

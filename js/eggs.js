@@ -466,8 +466,19 @@ window.toggleReorder = () => {
   S.editingOrder = !S.editingOrder; render();
 };
 window.setViewMode = mode => { S.viewMode = mode; store.set('motu-view', mode); render(); };
+// v8.56: for a list opened from a sheet (Stats → Owned, a wave, a line): what
+// Back needs to return there, kept in the list's history entry. Call it before
+// changing anything.
+window.listFrom = () => {
+  if (!S.sheet || S.screen !== 'main' || history.state?.sheet !== S.sheet) return null;
+  _keepSheetTop();
+  const { filterStatus, filterFaction, filterVariants, filterLine, filterLoadout, filterWave, filterSeries } = S;
+  return { listFrom: { sheet: S.sheet, filters: { filterStatus, filterFaction, filterVariants, filterLine, filterLoadout, filterWave, filterSeries } } };
+};
 window.goToFiltered = status => {
+  const from = window.listFrom();
   S.sheet = null;
+  S.search = ''; S.filterLine = ''; S.filterLoadout = '';   // v8.56: the counts tapped are for the whole collection
   S.filterStatus = status;
   S.filterFaction = '';
   S.filterVariants = false;
@@ -479,13 +490,15 @@ window.goToFiltered = status => {
   S.savedScroll = 0;
   S.barsHidden = false;
   S.searchBarHidden = false;
-  pushNav();
+  pushNav(from);
   render();
 };
 // v6.68: jump to a wave checklist from the Stats sheet. Shows the full
 // wave (owned + unowned, status dots intact) so it reads as a checklist.
 window.goToWave = (lineId, wave, series) => {
+  const from = window.listFrom();
   S.sheet = null;
+  S.search = ''; S.filterLoadout = '';   // v8.56: the whole wave
   S.filterStatus = '';
   S.filterFaction = '';
   S.filterVariants = false;
@@ -498,7 +511,7 @@ window.goToWave = (lineId, wave, series) => {
   S.savedScroll = 0;
   S.barsHidden = false;
   S.searchBarHidden = false;
-  pushNav();
+  pushNav(from);
   render();
 };
 window.toggleHidden = toggleHidden;

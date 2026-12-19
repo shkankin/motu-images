@@ -214,6 +214,7 @@ const sortVal = (f, key) => {
 };
 
 function applyFilters(){
+  $('clear').disabled = !(filters.q.trim() || filters.line || filters.status);   // v1.18
   const q = filters.q.trim().toLowerCase();
   view = CAT.filter(f => {
     if (filters.line && f.line !== filters.line) return false;
@@ -308,6 +309,11 @@ $('head').addEventListener('click', e => {
   const key = btn.dataset.sort;
   if (sort.key === key) sort.dir *= -1; else { sort.key = key; sort.dir = 1; }
   renderHead(); applyFilters();
+});
+// v1.18 (audit): / jumps to the search box, as in the app.
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select') || !$('q').offsetParent) return;
+  e.preventDefault(); $('q').focus(); $('q').select();
 });
 $('q').addEventListener('input', e => { filters.q = e.target.value; applyFilters(); });
 $('fline').addEventListener('change', e => { filters.line = e.target.value; applyFilters(); });

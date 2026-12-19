@@ -266,9 +266,9 @@ function statusChip(id, st) {
 // ─── Status Pulse Animation ──────────────────────────────────────
 function triggerPulse(id, status) {
   requestAnimationFrame(() => {
-    const badge = document.querySelector(`.fig-card[data-fig-id="${id}"] .card-status-btn`) ||
-                  document.querySelector(`.fig-card[data-fig-id="${id}"] .status-badge`) ||
-                  document.querySelector(`.fig-row[data-fig-id="${id}"] .quick-own`);
+    const badge = document.querySelector(`.fig-card[data-fig-id="${CSS.escape(id)}"] .card-status-btn`) ||
+                  document.querySelector(`.fig-card[data-fig-id="${CSS.escape(id)}"] .status-badge`) ||
+                  document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"] .quick-own`);
     if (!badge) return;
     const color = status ? STATUS_HEX[status] : 'rgba(255,255,255,.3)';
     badge.style.setProperty('--pulse-color', color + '66');
@@ -308,7 +308,7 @@ window.undoStatus = id => {
   if (!container) return;
   // Multiple toasts may exist for the same figure (rapid cycling).
   // We want the most recent one — querySelectorAll + last element.
-  const allToasts = container.querySelectorAll(`[data-fig-id="${id}"]`);
+  const allToasts = container.querySelectorAll(`[data-fig-id="${CSS.escape(id)}"]`);
   const toastEl = allToasts[allToasts.length - 1];
   if (!toastEl || !toastEl._undoPrev) return;
   const prev = toastEl._undoPrev;
@@ -443,7 +443,7 @@ function patchFigRow(id) {
   };
 
   // Try list view row
-  const row = document.querySelector(`.fig-row[data-fig-id="${id}"]`);
+  const row = document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"]`);
   if (row) {
     const thumb = row.querySelector('.fig-thumb');
     if (thumb) {
@@ -481,7 +481,7 @@ function patchFigRow(id) {
   }
 
   // Try grid view card
-  const card = document.querySelector(`.fig-card[data-fig-id="${id}"]`);
+  const card = document.querySelector(`.fig-card[data-fig-id="${CSS.escape(id)}"]`);
   if (card) {
     let cardCls = 'fig-card ' + statusCls;
     if (copyN > 1) cardCls += ' has-stack';
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.55</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.56</span></div>
         </div>
       </div>
       <div class="header-actions">

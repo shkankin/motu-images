@@ -10,6 +10,11 @@
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
 <!-- ════════════════════════════════════════════════════════════════
+     desktop.html  v1.18
+       • v1.18 (app v8.56, audit): Clear filters is off when nothing is
+         filtered; / jumps to the search box.
+-->
+<!-- ════════════════════════════════════════════════════════════════
      desktop.html  v1.17
        • v1.17 (UI review #4, #13): header says "Table view" (no separate
          version number) and links to "Open the app view"; dim text raised
@@ -234,6 +239,7 @@
     border-radius:7px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer;
   }
   .toolbar button.ghost:hover{color:var(--t1);border-color:var(--t3)}
+  .toolbar button.ghost:disabled{opacity:.45;cursor:default;color:var(--t2);border-color:var(--bd)}
 
   /* ── Table ──────────────────────────────────────────────── */
   .scroll{flex:1;overflow:auto}
@@ -357,7 +363,7 @@
   <div id="banner"></div>
 
   <div class="toolbar">
-    <input type="search" id="q" placeholder="Search name…" autocomplete="off" spellcheck="false">
+    <input type="search" id="q" placeholder="Search name…  ( / )" autocomplete="off" spellcheck="false">
     <select id="fline" title="Filter by line"><option value="">All lines</option></select>
     <select id="fstatus" title="Filter by status">
       <option value="">All</option>
@@ -368,7 +374,7 @@
       <option value="__none">Unowned</option>
     </select>
     <label class="chk"><input type="checkbox" id="toggleImg" checked> Images</label>
-    <button class="ghost" id="clear" type="button">Clear filters</button>
+    <button class="ghost" id="clear" type="button" disabled>Clear filters</button>
     <span class="count" id="count"></span>
   </div>
 

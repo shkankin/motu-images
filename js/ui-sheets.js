@@ -88,13 +88,23 @@ function buildSheetBody() {
 
 // Scroll-preserving in-place refresh of the open sheet's body. Bridged to
 // window for share.js / delegate handlers.
+// v8.56 (audit): redrawing a sheet's controls dropped keyboard focus to the
+// page. It goes back to the same button, or to the sheet if that one is gone.
+// (Not text fields: that would bring up the phone's keyboard.)
+function _redraw(el, html) {
+  const a = document.activeElement;
+  const had = el.contains(a) && /^(BUTTON|SELECT)$/.test(a.tagName) ? a : null;
+  const key = x => JSON.stringify([x.tagName, x.id, { ...x.dataset }]), want = had && key(had);
+  el.innerHTML = html;
+  if (had) ([...el.querySelectorAll(had.tagName)].find(x => key(x) === want) || el.closest('.sheet-panel'))?.focus({ preventScroll: true });
+}
 function refreshSheetBody() {
   const el = document.querySelector('.sheet-body');
   if (!el || !S.sheet) { render(); return; }
   const top = el.scrollTop;
   const body = buildSheetBody();
   if (!body) { render(); return; }   // unknown sheet → let renderSheet's fallback handle it
-  el.innerHTML = body;
+  _redraw(el, body);
   el.scrollTop = top;
 }
 window.refreshSheetBody = refreshSheetBody;
@@ -895,9 +905,9 @@ window.patchFilter = (key, val) => {
   _derived.invalidate();
   // Re-render only the sheet body — pills update without flicker.
   const body = document.querySelector('.sheet-body');
-  if (body) body.innerHTML = renderFilterSheet();
+  if (body) _redraw(body, renderFilterSheet());
   const foot = document.getElementById('filterFooter');
-  if (foot) foot.innerHTML = _filterFooter();
+  if (foot) _redraw(foot, _filterFooter());
   // v6.04: also patch the underlying contentArea so the figure list reflects
   // the active filter immediately. The sheet remains open on top.
   const contentArea = document.getElementById('contentArea');
@@ -950,6 +960,13 @@ function renderBatchEditSheet() {
   if (!be.mode) be.mode = 'update';
   const isUpdate = be.mode === 'update';
   const orderMode = _batchOrderMode(be);
+  // v8.56 (audit): what's filled in but won't be saved with this status. Copy
+  // details only fit figures you have; order details only fit Ordered.
+  const wishMode = isUpdate && be.status === 'wishlist';
+  const copyF = [['condition', 'Condition'], ['variant', 'Variant'], ['acquired', 'Date Acquired'], ['location', 'Location']];
+  const lost = (orderMode ? copyF : [...(wishMode ? [...copyF, ['paid', 'Price Paid'], ['notes', 'Notes']] : []), ['orderedFrom', 'Ordered From'], ['orderedDate', 'Expected Date']])
+    .filter(([k]) => be[k]).map(([, l]) => l);
+  const lostNote = lost.length ? `<div class="sheet-note warn" role="status" style="margin:0 0 12px">Won’t be saved ${orderMode ? 'for Ordered figures' : wishMode ? 'for Wishlist figures' : 'unless the status is Ordered'}: ${lost.join(', ')}. ${lost.length === 1 ? 'It comes' : 'They come'} back if you change the status back.</div>` : '';
 
   const seg = (val, label) => `<button data-action="batch-set-mode" data-mode="${val}" style="flex:1;padding:9px 8px;border-radius:9px;border:1px solid ${be.mode===val?'var(--acc)':'var(--bd)'};background:${be.mode===val?'color-mix(in srgb,var(--acc) 16%,var(--bg3))':'var(--bg3)'};color:${be.mode===val?'var(--acc)':'var(--t2)'};font-size:13px;font-weight:${be.mode===val?'700':'500'}">${label}</button>`;
 
@@ -965,6 +982,7 @@ function renderBatchEditSheet() {
     <div class="text-sm text-dim" style="line-height:1.5;margin-bottom:14px">
       ${orderMode
         ? `Fills in the order details on each selected figure. Blank fields are left as-is. Condition, accessories and location are added on the Owned tab once it arrives.`
+        : wishMode ? 'Moves the selected figures to your Wishlist. Nothing else to fill in: copy details are for figures you have.'
         : isUpdate
         ? `Writes the filled-in fields onto each selected figure's existing copy — no duplicates. Blank fields are left as-is. A figure with no copy yet is marked Owned so the details can attach.${_anySelectedOrdered() ? ' To fill in order details instead, set Status to Ordered.' : ''}`
         : `Adds one new copy to each of the ${n} selected figure${n===1?'':'s'} with the fields below.`}
@@ -975,7 +993,8 @@ function renderBatchEditSheet() {
         ${statusOpts}
       </select>
     </div>
-    ${orderMode ? `
+    ${lostNote}
+    ${wishMode ? '' : orderMode ? `
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Ordered From (optional)</div>
       ${renderVendorPicker(be.orderedFrom, 'data-batch="1"', '')}
@@ -1079,7 +1098,7 @@ window.applyBatchEdit = () => {
 // field set without a full re-render (no flicker, keeps the sheet scrolled).
 window.refreshBatchSheet = () => {
   const body = document.querySelector('.sheet-body');
-  if (body && S.sheet === 'batch') body.innerHTML = renderBatchEditSheet();
+  if (body && S.sheet === 'batch') _redraw(body, renderBatchEditSheet());
 };
 
 
@@ -1283,8 +1302,8 @@ function renderThemeSheet() {
   const artOn = store.get('motu-line-art') !== '0';
   const scrimOn = store.get('motu-art-scrim') !== '0';
   const lineH = String(store.get('motu-line-h') || '95');
-  const hBtn = (label, v) => `<button data-action="set-line-height" data-h="${v}" style="flex:1;padding:9px 0;border-radius:9px;border:1px solid ${lineH === v ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);color:${lineH === v ? 'var(--acc)' : 'var(--t2)'};font-size:12px;font-weight:600">${label}</button>`;
-  const toggleRow = (label, sub, on, action) => `<button data-action="${action}" role="switch" aria-checked="${on ? 'true' : 'false'}" style="width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;border:1px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);margin-bottom:8px;text-align:left">
+  const hBtn = (label, v) => `<button data-action="set-line-height" data-h="${v}" ${artOn ? '' : 'disabled'} style="${artOn ? '' : 'opacity:.45;'}flex:1;padding:9px 0;border-radius:9px;border:1px solid ${lineH === v ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);color:${lineH === v ? 'var(--acc)' : 'var(--t2)'};font-size:12px;font-weight:600">${label}</button>`;
+  const toggleRow = (label, sub, on, action, off) => `<button data-action="${action}" role="switch" aria-checked="${on ? 'true' : 'false'}" ${off ? 'disabled' : ''} style="${off ? 'opacity:.45;' : ''}width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;border:1px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);margin-bottom:8px;text-align:left">
     <div style="width:18px;height:18px;border-radius:5px;border:2px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:${on ? 'var(--acc)' : 'transparent'};color:var(--btn-t);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${on ? '✓' : ''}</div>
     <div style="flex:1"><div style="font-size:13px;color:var(--t1)">${label}</div>
     <div style="font-size:11px;color:var(--t3)">${sub}</div></div>
@@ -1292,9 +1311,9 @@ function renderThemeSheet() {
   const artSection = `
     <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--t3);text-transform:uppercase;margin:16px 0 8px">Line Art</div>
     ${toggleRow('Line background art', 'Hero artwork behind each line — off shows the classic thumbnails', artOn, 'toggle-line-art')}
-    ${artOn ? toggleRow('Darkening scrim', 'Keeps names readable over bright art', scrimOn, 'toggle-art-scrim') : ''}
-    ${artOn ? `<div style="font-size:11px;color:var(--t3);margin:2px 0 6px">Row height</div>
-    <div style="display:flex;gap:8px">${hBtn('Compact', '82')}${hBtn('Standard', '95')}${hBtn('Tall', '110')}</div>` : ''}`;
+    ${toggleRow('Darkening scrim', 'Keeps names readable over bright art', scrimOn, 'toggle-art-scrim', !artOn)}
+    <div style="font-size:11px;color:var(--t3);margin:2px 0 6px">Row height</div>
+    <div style="display:flex;gap:8px">${hBtn('Compact', '82')}${hBtn('Standard', '95')}${hBtn('Tall', '110')}</div>`;   // v8.56 (audit): stay put, dimmed — removing them moved the switch under your thumb
   return artSection + '<div style="font-size:11px;font-weight:700;letter-spacing:1px;color:var(--t3);text-transform:uppercase;margin:16px 0 8px">Theme</div>' + Object.entries(THEMES).map(([key, th]) =>
     `<button class="theme-option" aria-pressed="${S.theme===key}" style="border-color:${S.theme===key?th.acc:'var(--bd)'};background:${th.bg}" data-action="set-theme" data-theme="${esc(key)}">
       <div class="swatch" style="background:linear-gradient(135deg,${th.gold},${th.acc})"></div>
