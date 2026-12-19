@@ -509,9 +509,12 @@ window.openFig = id => {
   // v6.82: if a sheet is open (e.g. Collection Stats → missing-wave chip),
   // dismiss it first. Otherwise renderDetail() re-appends the sheet overlay
   // on top of the detail screen and the figure opens hidden behind it.
+  // v8.54: but remember it — Back from the figure returns to that sheet.
+  const from = S.screen === 'main' ? S.sheet : null;
+  if (from) _keepSheetTop();
   S.sheet = null;
   S.activeFig = figById(id);
-  S.screen = 'figure'; pushNav(); render();
+  S.screen = 'figure'; pushNav(from ? { fromSheet: from } : null); render();
 };
 // v6.07: closeDetail. Lots of churn here in v6.04/05/06 that didn't help.
 // Going back to the simplest possible version: history.back fires popstate,
@@ -681,11 +684,28 @@ function _openerSelector(el) {
   if (a) return `[data-action="${esc(a)}"]`;
   return null;
 }
+// v8.54: where each sheet was scrolled to, for when Back returns to it.
+function _keepSheetTop() {
+  const body = document.querySelector('.sheet-body');
+  if (body && S.sheet) (S._sheetTop || (S._sheetTop = {}))[S.sheet] = body.scrollTop;
+}
 window.openSheet = name => {
   // Only record the opener for the FIRST sheet; a sheet opening another
   // sheet should still return focus to where the user started.
   if (!S.sheet) S._sheetOpener = _openerSelector(document.activeElement);
-  S.sheet = name; pushNav(); render();
+  // v8.54: a sheet opened from a sheet (Menu → Stats) records the ones under
+  // it, so Back and the ‹ button return there. Only when the open sheet owns
+  // the current history entry (Edit Pack, for one, opens without its own).
+  const cur = S.sheet, st = history.state;
+  let under = null;
+  if (cur && cur !== name) {
+    _keepSheetTop();
+    if (st?.sheet === cur) under = [...(Array.isArray(st.under) ? st.under : []), cur];
+  }
+  if (S._sheetTop) S._sheetTop[name] = 0;   // opened fresh: starts at the top
+  S.sheet = name;
+  if (cur !== name) pushNav(under ? { under } : null);
+  render();
   requestAnimationFrame(() => {
     const el = document.getElementById('sheetOverlay');
     if (el) el.classList.add('visible');
@@ -695,8 +715,14 @@ window.openSheet = name => {
     el?.querySelector('.sheet-panel')?.focus({ preventScroll: true });
   });
 };
-window.closeSheet = () => { history.back(); };
-window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconOverride = null; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); history.back(); };
+// v8.54: closes every open sheet — one history step for this one, one for each
+// sheet under it. (Back, and the ‹ button, step through them instead.)
+window.closeSheet = () => {
+  const st = history.state;
+  const under = S.sheet && st?.sheet === S.sheet && Array.isArray(st.under) ? st.under.length : 0;
+  history.go(-(under + 1));
+};
+window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconOverride = null; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); window.closeSheet(); };
 // v6.94: keep <meta name="theme-color"> aligned with the active theme so the
 // mobile browser chrome matches — most noticeable for the light theme, where a
 // stale dark status bar over a light app looks broken. Exported so boot can

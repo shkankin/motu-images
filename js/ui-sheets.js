@@ -116,15 +116,21 @@ function renderSheet() {
     </div>`;
   }
 
+  // v8.54 (audit): opened from another sheet → ‹ goes back to it.
+  const hs = history.state;
+  const under = hs?.sheet === S.sheet && Array.isArray(hs.under) ? hs.under[hs.under.length - 1] : null;
+  const backBtn = under ? `<button class="sheet-back" data-action="sheet-back" aria-label="Back to ${esc(titles[under] || 'the previous screen')}">${icon(ICO.back, 20)}</button>` : '';
+
   return `<div class="sheet-overlay" id="sheetOverlay" data-action="close-sheet-bg">
     <div class="sheet-backdrop" aria-hidden="true"></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
       <div class="sheet-handle" aria-hidden="true"><div class="sheet-handle-bar"></div></div>
       <div class="sheet-header">
-        <div class="sheet-title" id="sheetTitle">${titles[S.sheet]||'Options'}</div>
+        ${backBtn}<div class="sheet-title" id="sheetTitle">${titles[S.sheet]||'Options'}</div>
         <button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>
       </div>
       <div class="sheet-body">${body}</div>
+      ${S.sheet === 'filter' ? `<div class="sheet-footer" id="filterFooter">${_filterFooter()}</div>` : ''}
       ${S.sheet === 'wantListView' ? `<div class="sheet-footer" style="text-align:center">
         <!-- v7.60 (user request): the pitch + history links returned. Closing
              the sheet lands the visitor in the full app they're already
@@ -412,8 +418,8 @@ function renderMenuSheet() {
   // v8.28 (UI review #10): neutral "N changes since backup"; red only when due.
   const nCh = getBackupMeta().changes || 0;
   const unsaved = !nCh ? '' : backupDue()
-    ? `<span style="padding:3px 8px;border-radius:999px;background:var(--rd);color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px">Back up · ${nCh} change${nCh === 1 ? '' : 's'}</span>`
-    : `<span style="padding:3px 8px;border-radius:999px;background:var(--bg3);border:1px solid var(--bd);color:var(--t2);font-size:10px;font-weight:600">${nCh} change${nCh === 1 ? '' : 's'} since backup</span>`;
+    ? `<span class="menu-badge" style="background:var(--rd)">Back up · ${nCh} change${nCh === 1 ? '' : 's'}</span>`
+    : `<span class="menu-badge quiet">${nCh} change${nCh === 1 ? '' : 's'} since backup</span>`;
   const tState = (typeof window.tutorialState === 'function') ? window.tutorialState() : { seen: false };
 
   let html = '';
@@ -428,7 +434,7 @@ function renderMenuSheet() {
     const nDeal = pw.filter(r => r.deal).length;
     html += _menuBtn({ action: 'open-sheet', sheet: 'priceWatch', glyph: icon(ICO.tag, 20), label: 'Price Watch',
                        hint: pw.length ? `${pw.length} figure${pw.length === 1 ? '' : 's'} with a target price · past price alerts` : 'Set a Target Price on a Wishlist figure to watch it',
-                       badge: nDeal ? `<span style="padding:3px 8px;border-radius:999px;background:var(--gn);color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px">${nDeal} at target</span>` : '' });
+                       badge: nDeal ? `<span class="menu-badge" style="background:var(--gn)">${nDeal} at target</span>` : '' });
   }
   html += _menuBtn({ action: 'menu-open-locations',          glyph: icon(ICO.pin, 20),   // v8.31 (#18): was the Ordered box icon
                      label: nLoc ? `Locations (${nLoc})` : 'Locations' });
@@ -436,7 +442,7 @@ function renderMenuSheet() {
   html += _menuBtn({ action: 'open-sheet', sheet: 'missing', glyph: icon(ICO.question, 20), label: 'Missing Details',
                      hint: 'Owned figures without condition, date, price or location' });
 
-  html += _menuSection('Backup');
+  html += _menuSection('Catalog &amp; Backup');   // v8.54: the catalog update is in here too
   // v8.29 (UI review #11, option A): the catalog refresh, named for what it
   // does (it used to be an unlabeled header icon that read like "sync my
   // collection"). The hint says when it last ran.
@@ -460,9 +466,9 @@ function renderMenuSheet() {
                      hint: isPricingConfigured() ? 'eBay prices on figures and in Stats · connected' : 'eBay prices on figures and in Stats · needs a one-time setup' });
 
   html += _menuSection('Help');
-  html += _menuBtn({ action: 'menu-start-tutorial',          glyph: '<span style="font-size:18px">🎓</span>',
+  html += _menuBtn({ action: 'menu-start-tutorial',          glyph: icon(ICO.play, 20),
                      label: tState.seen ? 'Replay 1-minute tour' : 'Take the 1-minute tour' });
-  html += _menuBtn({ action: 'open-sheet', sheet: 'about',   glyph: '<span style="font-size:18px">ⓘ</span>', label: 'About MOTU Collector' });
+  html += _menuBtn({ action: 'open-sheet', sheet: 'about',   glyph: icon(ICO.info, 20), label: 'About MOTU Collector' });
   return html;
 }
 
@@ -790,6 +796,17 @@ function renderWishlistHistorySheet() {
   return html;
 }
 
+// v8.54 (audit): filters set in this sheet — a search is separate (it has its
+// own box and ×), so it neither shows the Reset button nor gets reset by it.
+const _filtersSet = () => !!(S.filterFaction || S.filterStatus || S.filterVariants || S.filterLine || S.filterLoadout || S.filterWave || S.filterSeries);
+// How many figures the list behind the sheet shows now.
+function _filterFooter() {
+  const n = getSortedFigs().length;
+  const also = S.search ? `<div class="filter-foot-note">Searching “${esc(S.search.trim())}” too</div>` : '';
+  return (!n && _filtersSet()
+    ? `<button class="btn btn-block" data-action="filter" data-filter-op="clear">No matches — reset filters</button>`
+    : `<button class="btn btn-block btn-primary" data-action="close-sheet">${n ? `Show ${n.toLocaleString()} figure${n === 1 ? '' : 's'}` : 'No figures match'}</button>`) + also;
+}
 function renderFilterSheet() {
   // v5.01: chip clicks call patchFilter() which rewrites only the sheet body
   // and invalidates _derived, instead of full render(). Eliminates the
@@ -801,7 +818,7 @@ function renderFilterSheet() {
   const lineFilter = S.filterLine || '';
   const lineExpanded = S._filterLineExpanded || !!lineFilter;
   let html = '';
-  if (hasFilters()) {
+  if (_filtersSet()) {
     html += `<button class="clear-all-btn" data-action="filter" data-filter-op="clear" style="width:100%;margin-bottom:14px">Reset all filters</button>`;
   }
 
@@ -863,7 +880,7 @@ function renderFilterSheet() {
 // the same work that would happen on sheet-close anyway.
 window.patchFilter = (key, val) => {
   if (key === 'clear') {
-    S.filterFaction=''; S.filterStatus=''; S.filterVariants=false; S.filterLine=''; S.search=''; S.filterLoadout=''; S.filterWave=''; S.filterSeries='';
+    S.filterFaction=''; S.filterStatus=''; S.filterVariants=false; S.filterLine=''; S.filterLoadout=''; S.filterWave=''; S.filterSeries='';
   } else if (key === 'line')     S.filterLine = val;
   else if (key === 'faction')    S.filterFaction = val;
   else if (key === 'status')     S.filterStatus = val;
@@ -879,6 +896,8 @@ window.patchFilter = (key, val) => {
   // Re-render only the sheet body — pills update without flicker.
   const body = document.querySelector('.sheet-body');
   if (body) body.innerHTML = renderFilterSheet();
+  const foot = document.getElementById('filterFooter');
+  if (foot) foot.innerHTML = _filterFooter();
   // v6.04: also patch the underlying contentArea so the figure list reflects
   // the active filter immediately. The sheet remains open on top.
   const contentArea = document.getElementById('contentArea');

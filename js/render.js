@@ -680,7 +680,7 @@ function renderMain() {
   const stats = getStats();
   // v7.100: Filter/Sort do nothing on the Lines grid — hide them there (search widens to fill the row).
   const onLinesHome = S.tab === 'lines' && !S.activeLine;
-  const sortBase = S.sortBy === 'added-desc' ? 'Added' : S.sortBy.includes('year') ? 'Year' : S.sortBy === 'wave' ? 'Wave' : S.sortBy.includes('name') ? 'Name' : 'Price';
+  const sortBase = S.sortBy === 'expected' ? 'Expected' : S.sortBy === 'added-desc' ? 'Added' : S.sortBy.includes('year') ? 'Year' : S.sortBy === 'wave' ? 'Wave' : S.sortBy.includes('name') ? 'Name' : 'Price';
   const sortDesc = /-desc$/.test(S.sortBy);
   const sortLabel = sortBase + (sortDesc ? ' ↓' : ' ↑');   // v7.100: show the direction
   const hf = hasFilters();
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.53</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.54</span></div>
         </div>
       </div>
       <div class="header-actions">

@@ -150,6 +150,7 @@ registerAll({
     window.openSheet?.(d.sheet);
   },
   'close-sheet': () => window.closeSheet?.(),
+  'sheet-back':  () => history.back(),   // v8.54: to the sheet this one was opened from
 
   // v6.30: dismiss the storage-broken banner for this session. Banner
   // reappears next session if storage is still unavailable, intentionally —
@@ -321,18 +322,17 @@ registerAll({
   'toggle-detail-more': (e, el) => {
     const m = document.getElementById('detailMoreMenu');
     if (!m) return;
-    m.hidden = !m.hidden;
-    el.setAttribute('aria-expanded', String(!m.hidden));
-    if (!m.hidden) {
-      const close = ev => {
-        if (ev.target.closest('#detailMoreMenu') && !ev.target.closest('[data-action]')) return;
-        if (ev.target.closest('[data-action="toggle-detail-more"]')) return;
-        m.hidden = true; el.setAttribute('aria-expanded', 'false');
-        document.removeEventListener('click', close, true);
-      };
-      setTimeout(() => document.addEventListener('click', close, true), 0);
-      m.querySelector('[data-action]')?.focus();
-    }
+    if (!m.hidden) { window.closeDetailMore(); return; }
+    m.hidden = false;
+    el.setAttribute('aria-expanded', 'true');
+    _moreClick = ev => {
+      if (ev.target.closest('#detailMoreMenu') && !ev.target.closest('[data-action]')) return;
+      if (ev.target.closest('[data-action="toggle-detail-more"]')) return;
+      window.closeDetailMore();
+    };
+    const fn = _moreClick;
+    setTimeout(() => { if (_moreClick === fn) document.addEventListener('click', fn, true); }, 0);
+    m.querySelector('[data-action]')?.focus();
   },
   'menu-update-catalog': () => {   // v8.29 (UI review #11): from the menu row
     if (window.S.isOffline) { window.toast?.('✗ No connection — the catalog can update when you are back online'); return; }
@@ -541,7 +541,9 @@ registerAll({
   // Pricing sheet
   'save-pricing-backend':       () => window.savePricingBackend?.(),
   'disconnect-pricing-backend': () => window.disconnectPricingBackend?.(),
-  'clear-pricing-cache':        () => {
+  'clear-pricing-cache':        async () => {
+    // v8.54 (audit): one tap used to clear every saved price, with no undo.
+    if (!await window.appConfirm?.('Clear every saved eBay price on this device? They come back as you open figures, or with Fetch prices in Stats.', { danger: true, ok: 'Clear' })) return;
     window.clearPricingCache?.();
     window.toast?.('✓ Pricing cache cleared');
   },
@@ -878,6 +880,20 @@ registerAll({
     if (e.key === 'Enter') { e.preventDefault(); window.addCustomAccessory?.(); }
   },
 }, 'keydown');
+
+// v8.54: closes a figure's More menu and its outside-tap listener together —
+// from the button, a tap elsewhere, Escape, or Back. Returns whether it was open.
+let _moreClick = null;
+window.closeDetailMore = (refocus) => {
+  if (_moreClick) { document.removeEventListener('click', _moreClick, true); _moreClick = null; }
+  const m = document.getElementById('detailMoreMenu');
+  if (!m || m.hidden) return false;
+  m.hidden = true;
+  const btn = document.querySelector('[data-action="toggle-detail-more"]');
+  btn?.setAttribute('aria-expanded', 'false');
+  if (refocus) btn?.focus({ preventScroll: true });
+  return true;
+};
 
 // ── v8.03: Sold sheet ────────────────────────────────────────────────
 registerAll({

@@ -2178,6 +2178,14 @@ details.more-details[open] { padding-bottom: 12px; }
   font-size: 16px; font-weight: 700; color: var(--gold);
 }
 .sheet-close { color: var(--t3); padding: 4px; }
+/* v8.54: ‹ on a sheet opened from another one (Menu → Stats) */
+.sheet-back { color: var(--t2); display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; margin: 0 0 0 -14px; flex-shrink: 0; }
+.sheet-back + .sheet-title { flex: 1; }
+.filter-foot-note { font-size: 12px; color: var(--t3); text-align: center; margin-top: 6px; }
+.menu-badge { flex-shrink: 0; white-space: nowrap; padding: 3px 8px; border-radius: 999px;
+  color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
+.menu-badge.quiet { background: var(--bg3); border: 1px solid var(--bd); color: var(--t2); font-weight: 600; letter-spacing: 0; }
 .sheet-body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -3102,8 +3110,9 @@ summary {
   min-height: 44px;
   min-width: 44px;
 }
-/* Exempt small inline pills / chips that have spacing exception */
-.chip,
+/* Exempt small inline pills that have spacing exception. v8.54 (audit): .chip
+   (the Filter sheet's buttons) was listed here too, which undid the 44px
+   they're given above — they came out 37–39px tall. */
 .copy-count-inline,
 .new-badge,
 .new-count-badge {
@@ -3895,11 +3904,12 @@ html {
   padding: 4px 11px; border-radius: 999px;
   font-size: 12px; font-weight: 500; font-family: 'Outfit', sans-serif;
   background: color-mix(in srgb, var(--rd) 12%, var(--bg3));
-  color: color-mix(in srgb, var(--rd) 85%, white);
+  color: color-mix(in srgb, var(--rd) 62%, white);   /* v8.54: was 85% (4.2:1) */
   border: 1px solid color-mix(in srgb, var(--rd) 35%, transparent);
   cursor: pointer; max-width: 100%;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+[data-theme="light"] .wave-missing-chip { color: color-mix(in srgb, var(--rd) 88%, #000); }
 .wave-missing-chip:active { transform: scale(0.97); }
 .wave-viewall {
   display: inline-flex; align-items: center;

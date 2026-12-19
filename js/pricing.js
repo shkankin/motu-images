@@ -171,7 +171,11 @@ export function getCachedPricing(figId, { anyAge = false } = {}) {
   const age = Date.now() - (entry.fetchedAt || 0);
   if (age > STALE_TTL && !anyAge) return null;
   const freshFor = entry.pending ? PENDING_TTL : CACHE_TTL;   // v8.09
-  return { data: entry.data, age, fresh: age < freshFor, stale: age > STALE_TTL };
+  // v8.54: a price saved before its listings were kept is re-read once, the
+  // next time its figure is opened (the price server answers from its own cache).
+  const ask = entry.data.asking;
+  const noList = !!(ask && (ask.sealed || ask.loose) && ask.listings === undefined);
+  return { data: entry.data, age, fresh: age < freshFor && !noList, stale: age > STALE_TTL };
 }
 
 // v7.91: age in ms of a figure's cached price (any age), or null.
@@ -654,7 +658,11 @@ function _sanitize(d) {
     soldUnavailable: typeof d.soldUnavailable === 'string' ? d.soldUnavailable.slice(0, 20) : null,   // v8.11
     // v8.18: backend v6.110 — asking and sold side by side, plus the sales list.
     asking: d.asking && typeof d.asking === 'object'
-      ? { sealed: _sanitizeBucket(d.asking.sealed), loose: _sanitizeBucket(d.asking.loose) } : null,
+      ? { sealed: _sanitizeBucket(d.asking.sealed), loose: _sanitizeBucket(d.asking.loose),
+          // v8.54 FIX: these two were dropped here, so "See listings" (v8.52)
+          // never appeared for a price fetched from the server.
+          listings: _askListings(d).filter(l => l.p > 0).slice(0, 12).map(l => ({ ...l, t: l.t.slice(0, 100) })),
+          q: typeof d.asking.q === 'string' ? d.asking.q.slice(0, 120) : '' } : null,
     sold: d.sold && typeof d.sold === 'object' ? {
       sealed: _sanitizeBucket(d.sold.sealed),
       loose:  _sanitizeBucket(d.sold.loose),

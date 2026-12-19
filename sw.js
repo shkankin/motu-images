@@ -3,6 +3,22 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.54 changelog:
+//   • CACHE bumped to v8.54. No service-worker logic change.
+//   • Fixes from the owner's 18 Dec audits, each checked in the app first.
+//   • FIX "See listings" (v8.52) never appeared: _sanitize() dropped
+//     asking.listings and asking.q from every fetched price. Prices saved
+//     without them are re-read once, when their figure is next opened.
+//   • Back (and a new ‹ button) steps from a sheet to the one it was opened
+//     from, and from a figure to the sheet it was opened from (Price Watch,
+//     Locations, Stats lists), where it was scrolled to. × closes them all.
+//   • Stats: For Sale figures count in "spent" and the charts, as they do in
+//     Collection Value; price age counts only the figures in the total.
+//   • Filter sheet: "Show N figures" button; Reset keeps your search; 44px
+//     chips. Sort button says "Expected". Clear pricing cache asks first.
+//   • Long-press Clear uses applyStatusChange; Escape closes that menu and a
+//     figure's More menu; missing-figure chips readable in every theme.
+//
 // v8.53 changelog:
 //   • CACHE bumped to v8.53. No service-worker logic change.
 //   • Price lookups send the figure's catalog variants (?x= / bulk "x") —
@@ -2734,7 +2750,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.53';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.54';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

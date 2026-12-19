@@ -695,6 +695,8 @@ function showContextMenu(figId, x, y) {
 
   const menu = document.createElement('div');
   menu.className = 'ctx-menu';
+  menu.setAttribute('role', 'menu');   // v8.54
+  menu.setAttribute('aria-label', fig.name);
 
   let items = `<div class="ctx-menu-header">${esc(fig.name)}`;
   // Show copy count alongside the name when there are multiple copies, so the
@@ -711,13 +713,13 @@ function showContextMenu(figId, x, y) {
   STATUSES.forEach(s => {
     const active = c.status === s;
     const dotColor = STATUS_HEX[s];
-    items += `<button class="ctx-menu-item ${active ? 'active' : ''}" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="${s}">
+    items += `<button role="menuitem" class="ctx-menu-item ${active ? 'active' : ''}" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="${s}">
       <span class="ctx-dot" style="background:${dotColor}"></span>
       ${active ? '✓ ' : ''}${STATUS_LABEL[s]}
     </button>`;
   });
   if (c.status) {
-    items += `<button class="ctx-menu-item" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="clear" style="color:var(--t3)">
+    items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="clear" style="color:var(--t3)">
       <span class="ctx-dot" style="background:var(--bd)"></span>Clear status
     </button>`;
   }
@@ -725,30 +727,30 @@ function showContextMenu(figId, x, y) {
   // Quick "Add copy" shortcut for figures that already have at least one copy.
   // Skips opening the detail screen for power users adding multiples in bulk.
   if (c.status === 'owned' || c.status === 'for-sale') {
-    items += `<button class="ctx-menu-item" data-action="ctx-add-copy" data-fig-id="${eFigId}">
+    items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-add-copy" data-fig-id="${eFigId}">
       ${icon(ICO.plus, 16)} Add another copy
     </button>`;
   }
   if (fig.line !== 'kids-core' && fig.line !== 'custom') {
-    items += `<button class="ctx-menu-item" data-action="ctx-af411" data-fig-id="${eFigId}">
+    items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-af411" data-fig-id="${eFigId}">
       ${icon(ICO.external, 16)} View on AF411
     </button>`;
   }
-  items += `<button class="ctx-menu-item" data-action="ctx-open" data-fig-id="${eFigId}">
+  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-open" data-fig-id="${eFigId}">
     ${icon(ICO.chevR, 16)} ${copyN > 1 ? 'Manage copies' : 'Open details'}
   </button>`;
   // Local edit (override) — for fixing missing/wrong AF411 metadata
-  items += `<button class="ctx-menu-item" data-action="ctx-edit-info" data-fig-id="${eFigId}">
+  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-edit-info" data-fig-id="${eFigId}">
     ${icon(ICO.edit, 16)} Edit info…${fig._overridden ? ' <span style="font-size:var(--fs-badge);color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent);padding:1px 5px;border-radius:5px;margin-left:auto">EDITED</span>' : ''}
   </button>`;
   // v6.66: in-app variant creation from long-press
-  items += `<button class="ctx-menu-item" data-action="ctx-add-variant" data-fig-id="${eFigId}">
+  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-add-variant" data-fig-id="${eFigId}">
     ${icon(ICO.plus, 16)} Add variant…
   </button>`;
-  items += `<button class="ctx-menu-item" data-action="ctx-share" data-fig-id="${eFigId}">
+  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-share" data-fig-id="${eFigId}">
     ${icon(ICO.share, 16)} Share…
   </button>`;
-  items += `<button class="ctx-menu-item" data-action="ctx-select" data-fig-id="${eFigId}">
+  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-select" data-fig-id="${eFigId}">
     ${icon(ICO.check, 16)} Select
   </button>`;
   menu.innerHTML = items;
@@ -811,10 +813,11 @@ window.ctxSetStatus = (id, status) => {
   dismissContextMenu();
   if (status === 'clear') {
     const prevColl = _clone(S.coll[id] || {});
-    if (S.coll[id]) { delete S.coll[id].status; if (!Object.keys(S.coll[id]).length) delete S.coll[id]; }
+    // v8.54 (audit): the same clear the status pills use — it also removes the
+    // empty copy left behind and records the change for the Activity chart.
+    applyStatusChange(id, '');
     saveColl(); haptic();
-    S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
-    store.set('motu-recent', S._recentChanges);
+    saveRecent();
     const fig = figById(id);
     toastUndo(`✗ ${fig ? fig.name : id} cleared`, id, prevColl);
     if (!patchFigRow(id)) render();
@@ -841,9 +844,22 @@ function navState() {
   };
 }
 
-function pushNav() {
+// v8.54: `extra` records how a screen was reached, in its own history entry —
+// `under`: the sheets a sheet was opened from (Menu → Stats → Sold), and
+// `fromSheet`: the sheet a figure was opened from. Back uses them to return
+// there; _navCur is the entry being left (popstate only gets the one arrived at).
+let _navCur = null;
+function pushNav(extra) {
   if (_skipPush) return;
-  history.pushState(navState(), '');
+  history.pushState({ ...navState(), ...(extra || {}) }, '');
+  _navCur = history.state;
+}
+// The sheet Back just returned to, scrolled to where it was.
+function _resumeSheet() {
+  const body = document.querySelector('.sheet-body');
+  const top = S._sheetTop?.[S.sheet];
+  if (body && top) body.scrollTop = top;
+  document.querySelector('#sheetOverlay .sheet-panel')?.focus({ preventScroll: true });
 }
 
 function restoreNav(state) {
@@ -889,6 +905,8 @@ function _navlog(label) {
 window.addEventListener('popstate', e => {
   _navlog('popstate-in');
   _skipPush = true;
+  const left = _navCur;   // v8.54: the history entry Back is leaving
+  _navCur = e.state;
   try {
     // Always restore bars on back navigation.
     // v6.71 BUG FIX: resetting the flags alone isn't enough. The root-level
@@ -919,8 +937,18 @@ window.addEventListener('popstate', e => {
 
     // If a sheet is open, close it — preserve select mode and selection
     if (S.sheet) {
-      S.sheet = null;
       S._accPickAdmin = false;
+      // v8.54 (audit): opened from another sheet? Back returns to that one.
+      // (× and the backdrop close them all: closeSheet skips the whole stack.)
+      const under = left?.sheet === S.sheet && Array.isArray(left.under) ? left.under : [];
+      const prevSheet = under[under.length - 1];
+      if (prevSheet && e.state?.sheet === prevSheet) {
+        S.sheet = prevSheet;
+        render();
+        _resumeSheet();
+        return;
+      }
+      S.sheet = null;
       render();
       // v7.88 A11Y-03: return focus to whatever opened the sheet. Without
       // this, focus fell back to <body> on close and a keyboard user was
@@ -961,7 +989,13 @@ window.addEventListener('popstate', e => {
       S._returningFromDetail = true;
       S.screen = 'main';
       S.activeFig = null;
+      window.closeDetailMore?.();
+      // v8.54 (audit): opened from a sheet (Price Watch, Locations, a Stats
+      // list)? Back returns to it instead of the list behind it.
+      const from = left?.screen === 'figure' ? left.fromSheet : null;
+      if (from && e.state?.sheet === from && e.state.screen === 'main') S.sheet = from;
       render();
+      if (S.sheet) _resumeSheet();
       return;
     }
 
@@ -1029,6 +1063,7 @@ window.addEventListener('popstate', e => {
     S._lastBackAtRoot = now;
     // Push exactly one absorber so the next back press fires popstate again.
     history.pushState(navState(), '');
+    _navCur = history.state;
     // v6.18: a back press at root strongly signals "I want to navigate" —
     // bars were already force-shown at the top of this handler (v6.71),
     // both flags and CSS classes, so no conditional render is needed here.
@@ -1041,6 +1076,7 @@ window.addEventListener('popstate', e => {
 
 // Seed the initial history entry so we always have something to pop
 history.replaceState(navState(), '');
+_navCur = history.state;
 
 
 
@@ -1839,6 +1875,11 @@ window.dismissContextMenu = dismissContextMenu;
 // the tutorial's keydown handler — that runs in capture phase only while the
 // tutorial overlay is open.
 document.addEventListener('keydown', e => {
+  // v8.54 (audit): Escape closes the long-press menu and a figure's More menu.
+  if (e.key === 'Escape') {
+    if (document.getElementById('ctxOverlay')) { e.preventDefault(); dismissContextMenu(); return; }
+    if (window.closeDetailMore?.(true)) { e.preventDefault(); return; }
+  }
   // v6.30: Photo viewer keyboard support — Esc closes, arrows navigate.
   // Previously documented as "has its own dismissal flow" but actually had
   // none; desktop users could only click the close button. Single-photo

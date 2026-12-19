@@ -223,7 +223,10 @@ function renderStatsSheet() {
   const pct = n => stats.total ? (n / stats.total * 100).toFixed(1) : 0;
   // Spent totals — sum paid across all copies of each owned figure.
   let totalSpent = 0, paidCount = 0;
-  S.figs.filter(f => !figIsHidden(f) && S.coll[f.id]?.status === 'owned').forEach(f => {
+  // v8.54 (audit): For Sale too — you still own it and still paid for it.
+  // Marking a figure For Sale used to take its price out of "spent" while its
+  // value stayed in Collection Value.
+  S.figs.filter(f => !figIsHidden(f) && ['owned', 'for-sale'].includes(S.coll[f.id]?.status)).forEach(f => {
     const c = S.coll[f.id];
     if (isMigrated(c)) {
       for (const cp of c.copies) {
@@ -289,6 +292,11 @@ function renderStatsSheet() {
   // and unpriced figures and overstate/understate the delta.
   {
     let haveTotal = 0, priced = 0, marketValue = 0, spentOnPriced = 0, pricedSold = 0;
+    // v7.91: how old are the prices behind this number? v8.54 (audit): counted
+    // here, over the figures in the total — a separate loop also counted hidden
+    // lines and figures no longer in the catalog, so "Refresh N older than a
+    // week" could ask for prices it never fetched.
+    let oldestAge = 0, staleN = 0;
     S.figs.filter(f => !figIsHidden(f)).forEach(f => {
       const c = S.coll[f.id];
       const st = c?.status;
@@ -297,6 +305,8 @@ function renderStatsSheet() {
       const price = getCachedAskingPrice(f);
       if (price == null) return;
       priced++;
+      const ag = getPriceAge(f.id);
+      if (ag != null) { if (ag > oldestAge) oldestAge = ag; if (ag > 7 * 86400000) staleN++; }
       if (getCachedPriceKind(f) === 'sold') pricedSold++;   // v8.13
       const copies = isMigrated(c) && c.copies?.length ? c.copies.length : 1;
       marketValue += price * copies;
@@ -307,16 +317,6 @@ function renderStatsSheet() {
     for (const s of soldLog) {
       soldGross += s.price || 0;
       if (Number.isFinite(s.paid)) { soldProfit += (s.price || 0) - s.paid; soldWithPaid++; }
-    }
-    // v7.91: how old are the prices behind this number?
-    let oldestAge = 0, staleN = 0;
-    for (const id in S.coll) {
-      const c = S.coll[id];
-      if (!c || (c.status !== 'owned' && c.status !== 'for-sale')) continue;
-      const ag = getPriceAge(id);
-      if (ag == null) continue;
-      if (ag > oldestAge) oldestAge = ag;
-      if (ag > 7 * 86400000) staleN++;
     }
     if (priced > 0 || soldLog.length > 0 || isPricingConfigured()) {
       const unrealized = marketValue - spentOnPriced;
@@ -541,7 +541,7 @@ function renderStatsSheet() {
     }
     for (const id in S.coll) {
       const c = S.coll[id];
-      if (!c || c.status !== 'owned' || !isMigrated(c) || !c.copies) continue;
+      if (!c || (c.status !== 'owned' && c.status !== 'for-sale') || !isMigrated(c) || !c.copies) continue;   // v8.54: For Sale too
       for (const cp of c.copies) {
         let key = null;
         // Prefer cp.acquired ('MM/YYYY' string)
