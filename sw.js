@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.59 changelog:
+//   • CACHE bumped to v8.59. No service-worker logic change.
+//   • FIX: notes written by the ActionFigure411 import ("From: BBTS", or your
+//     own note with "| From: BBTS" after it) now move to Where Purchased, once,
+//     the first time this version opens. v8.51 only moved "Ordered from: X".
+//     Your own words stay in the notes. EE reads Entertainment Earth, and
+//     Mattel reads Mattel Creations.
+//   • FIX: that import no longer writes the shop into the notes.
+//   • FIX: restoring an old backup tidies its notes before comparing copies, so
+//     a photo stays linked to its copy.
+//
 // v8.58 changelog:
 //   • CACHE bumped to v8.58. No service-worker logic change.
 //   • Bugs found by simulated use of other recent areas (owner asked):
@@ -2829,7 +2840,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.58';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.59';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

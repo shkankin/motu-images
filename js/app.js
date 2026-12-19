@@ -170,7 +170,8 @@ async function init() {
     // this used to serialize the whole collection twice on every cold start.
     const mig = {};
     loaded = migrateColl(loaded, mig);
-    notesMoved = moveOrderedFromNotes(loaded);   // v8.51: "Ordered from: X" note lines → Where Purchased
+    // v8.51: "Ordered from: X" note lines → Where Purchased. v8.59: and the import's "From: X", once.
+    notesMoved = moveOrderedFromNotes(loaded, !store.get('motu-from-notes-moved'));
     S.coll = loaded;
     // v8.24: the save baseline is what is STORED, so journal entries and
     // migrated entries go out as a patch; untouched entries are never rewritten.
@@ -195,9 +196,11 @@ async function init() {
   } else {
     S._collLoaded = true;
   }
+  // v8.59: done only once a start finds nothing left to move, so a save that failed is tried again.
+  if (!notesMoved?.moved && S._collLoaded && !store.get('motu-from-notes-moved')) store.set('motu-from-notes-moved', true);
   if (notesMoved?.moved && S._collLoaded) {
     const { moved, kept } = notesMoved;
-    setTimeout(() => toast(`Moved ${moved} "Ordered from" note${moved === 1 ? '' : 's'} into Where Purchased${kept ? ` · ${kept} left in notes: Where Purchased names another shop` : ''}`), 1500);
+    setTimeout(() => toast(`Moved the shop from ${moved} note${moved === 1 ? '' : 's'} into Where Purchased${kept ? ` · ${kept} left in notes: Where Purchased names another shop` : ''}`), 1500);
   }
   // Load persisted recent changes
   const rc = store.get('motu-recent');

@@ -1766,31 +1766,40 @@ function getVendorOf(c) {
 // it also tidies an old backup restored later). The lines it removes are
 // kept in localStorage motu-ordered-notes-moved, should one need restoring.
 const _ORDERED_LINE = /^\s*Ordered from: (.+?)\s*$/;
-function moveOrderedFromNotes(coll) {
+// v8.59: the ActionFigure411 import wrote the shop into the notes as well, as
+// "From: X" or "your note | From: X", and v8.51 didn't look for that. Those move
+// only when `imported` is set: once per device, and for backups made before it.
+// After that a "From: …" in the notes is the owner's own text and stays.
+const _FROM_LINE = /^(?:(.*\S)\s*\|\s*)?From: (.+?)\s*$/;
+const _AF411_SHOPS = new Map([['ee', 'Entertainment Earth'], ['mattel', 'Mattel Creations']]);   // its short names → this app's
+const _shopName = s => { s = String(s || '').trim(); return _AF411_SHOPS.get(s.toLowerCase()) || s; };
+function moveOrderedFromNotes(coll, imported = false) {
+  const has = cp => cp && typeof cp.notes === 'string' && (cp.notes.includes('Ordered from: ') || (imported && cp.notes.includes('From: ')));
   let moved = 0, kept = 0;
   const log = [];
   for (const id in coll) {
     const e = coll[id];
-    if (!isMigrated(e) || !e.copies.some(cp => cp && typeof cp.notes === 'string' && cp.notes.includes('Ordered from: '))) continue;
+    if (!isMigrated(e) || !e.copies.some(has)) continue;
     // New objects, never edits in place: at boot these entries are also the
     // stored copy the save baseline is taken from, and an in-place edit made
     // the cleanup look already saved — it was never written.
     const copies = e.copies.map(cp => {
-      if (!cp || typeof cp.notes !== 'string' || !cp.notes.includes('Ordered from: ')) return cp;
-      const out = { ...cp };
+      if (!has(cp)) return cp;
+      const out = { ...cp }, before = moved;
       const lines = cp.notes.split('\n');
       const keep = [];
       for (const line of lines) {
-        const m = _ORDERED_LINE.exec(line);
-        if (!m) { keep.push(line); continue; }
-        const shop = m[1];
+        const m = _ORDERED_LINE.exec(line), from = !m && imported ? _FROM_LINE.exec(line) : null;
+        if (!m && !from) { keep.push(line); continue; }
+        const shop = m ? m[1] : _shopName(from[2]);
         const pf = String(out.purchasedFrom || '').trim();
-        if (!pf) out.purchasedFrom = shop;
-        else if (pf.toLowerCase() !== shop.toLowerCase()) { keep.push(line); kept++; continue; }
+        if (pf && _shopName(pf).toLowerCase() !== shop.toLowerCase()) { keep.push(line); kept++; continue; }
+        if (!pf || from) out.purchasedFrom = shop;
+        if (from?.[1]) keep.push(from[1]);   // the owner's own note before the " | "
         log.push({ id, copy: cp.id, line: line.trim() });
         moved++;
       }
-      if (keep.length === lines.length) return cp;
+      if (moved === before) return cp;
       const rest = keep.join('\n').replace(/^\n+/, '');   // the line was put first, above the owner's own notes
       if (rest.trim()) out.notes = rest; else delete out.notes;
       return out;
@@ -3307,6 +3316,7 @@ async function _buildBackupBlob() {
     prefs,
     corrupt,
     exported: new Date().toISOString(),
+    fromNotesMoved: !!store.get('motu-from-notes-moved'),   // v8.59: see moveOrderedFromNotes
     collection: S.coll,
     photos: {},
     photoCopy: getPhotoCopyMap(),  // {figId: {n: copyId}} — which copy each photo belongs to
@@ -3394,11 +3404,18 @@ async function applyImportedBackup(backup) {
     const photoNMaps = {};   // v8.24 (#50): figId → {backup photo slot: slot here}
     // v1/v2 backups have flat-shape entries; v3 has copies[]. migrateEntry
     // is idempotent so it's safe to run on either.
-    Object.entries(backup.collection).forEach(([id, entry]) => {
-      if (RESERVED_KEYS.has(id)) return;
-      if (typeof id !== 'string' || !id || id.length > 200) return;   // v8.23 (#36)
-      const clean = sanitizeEntry(entry);                              // v8.23 (#36)
-      if (!clean) return;
+    // v8.59: an old backup's shop notes are moved BEFORE the merge compares copies.
+    // Moved after it (v8.51), a copy tidied here no longer matched itself in the
+    // backup, and its photo link was dropped.
+    const incomingAll = {};
+    for (const [id, entry] of Object.entries(backup.collection)) {
+      if (RESERVED_KEYS.has(id)) continue;
+      if (typeof id !== 'string' || !id || id.length > 200) continue;   // v8.23 (#36)
+      const clean = sanitizeEntry(entry);                               // v8.23 (#36)
+      if (clean) incomingAll[id] = migrateEntry(clean);
+    }
+    moveOrderedFromNotes(incomingAll, !backup.fromNotesMoved);
+    Object.entries(incomingAll).forEach(([id, incoming]) => {
       if (!overwrite && S.coll[id]?.status) {
         // v8.24 (review #21): this entry is kept as it is here, so the
         // backup's copy ids mean nothing for it. Its photo links follow a
@@ -3407,10 +3424,9 @@ async function applyImportedBackup(backup) {
         const sig = c => [c.condition||'', c.paid||'', c.variant||'', (c.notes||'').slice(0,40)].join('|');
         const local = new Map((S.coll[id].copies || []).map(c => [sig(c), c.id]));
         const idMap = copyIdMaps[id] = {};
-        for (const cp of (clean.copies || [])) idMap[cp.id] = local.has(sig(cp)) ? local.get(sig(cp)) : null;
+        for (const cp of (incoming.copies || [])) idMap[cp.id] = local.has(sig(cp)) ? local.get(sig(cp)) : null;
         skipped++; return;
       }
-      const incoming = migrateEntry(clean);
       if (overwrite) {
         S.coll[id] = incoming;
       } else {
@@ -3439,7 +3455,6 @@ async function applyImportedBackup(backup) {
       }
       imported++;
     });
-    moveOrderedFromNotes(S.coll);   // v8.51: an old backup brings the "Ordered from" lines back
     saveColl();
     // Restore photos (handle both v1 single-photo and v2/v3/v4 multi-photo formats)
     if (backup.photos) {
@@ -4141,18 +4156,17 @@ function doImportAF411(csvText, overwrite) {
       skipped++; return;
     }
     if (!overwrite && S.coll[fig.id]?.status === 'owned') { skipped++; return; }
-    const importNote = [row.note, row.where ? 'From: '+row.where : ''].filter(Boolean).join(' | ');
     // Build the new entry directly in v4.42 schema.
     const copy = { id: 1 };
     if (row.cond) copy.condition = row.cond;
     if (row.paid) copy.paid = row.paid;
-    if (importNote) copy.notes = importNote;
+    if (row.note) copy.notes = row.note;   // v8.59: notes are the owner's; the shop goes to Where Purchased only
     if (row.variation) copy.variant = row.variation;
     // v6.39: AF411 'Purchase Date' column comes in as 'MM/YYYY'. Stored
     // as-is; the chart code parses both 'MM/YYYY' and full timestamps so
     // either works as a fallback.
     if (row.acquired && /^\d{1,2}\/\d{4}$/.test(row.acquired)) copy.acquired = row.acquired;
-    if (row.where) copy.purchasedFrom = row.where;   // v8.39
+    if (row.where) copy.purchasedFrom = _shopName(row.where);   // v8.39
     S.coll[fig.id] = { status: 'owned', copies: [copy] };
     matchedIds.add(fig.id);
   });
