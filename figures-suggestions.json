@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "suggestions": {
+    "manual-eldor-mw5ahfly": {
+      "upc": [
+        {
+          "value": "194735345908",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-eldor-action-figure-jhk26",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-masters-of-the-universe-he-man-battle-cat-2on60sr9": {
+      "upc": [
+        {
+          "value": "194735355112",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/little-people-collector-masters-of-the-universe-he-man-battle-cat-jkr70",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-tauraton-mattel-creations-mrgr6544": {
+      "upc": [
+        {
+          "value": "194735345977",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-tauraton-action-figure-jhk25",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "fright-pit-playset-14048": {
+      "upc": [
+        {
+          "value": "194735377763",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-fright-pit-playset-jmj23",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        },
+        {
+          "value": "194735377763",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-fright-pit-playset-jmj23",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "gray-13693": {
+      "upc": [
+        {
+          "value": "194735345892",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-gray-action-figure-jhk24",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-man-at-arms-mw1iy0kt": {
+      "upc": [
+        {
+          "value": "194735410750",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-origins-man-at-arms-action-figure-jpm07",
+          "seen": "2026-12-19",
+          "note": "check packaging (the catalog has 194735410675, which another figure has too)"
+        }
+      ]
+    },
+    "manual-masters-of-the-universe-evil-warriors-iqgur7mp": {
+      "upc": [
+        {
+          "value": "194735355228",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/fisher-price-little-people-collector-masters-of-the-universe-evil-warriors-jkr64",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "whiplash-200x-cartoon-collection-13885": {
+      "upc": [
+        {
+          "value": "194735333202",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-cartoon-collection-whiplash-action-figure-jhk13",
+          "seen": "2026-12-19",
+          "note": "check packaging"
+        }
+      ]
+    }
+  },
+  "dismissed": []
+}
