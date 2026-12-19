@@ -480,6 +480,24 @@
   #draftNote[hidden] { display: none; }
   #draftNote button { padding: 4px 10px; font-size: 12px; }
   .lo-back { margin: 0 0 10px; }
+  /* v1.50.0: 💡 Suggestions, and the store listing on a pending card */
+  .mode-toggle button[hidden] { display: none; }
+  .sg-card { background: var(--bg2); border: 1px solid var(--bd); border-radius: 10px; padding: 10px; margin-bottom: 8px; scroll-margin-top: 56px; }
+  .sg-card.changed { border-color: var(--gold); }
+  .sg-top { display: flex; gap: 10px; align-items: center; }
+  .sg-field { border-top: 1px solid var(--bd); margin-top: 8px; padding-top: 8px; }
+  .sg-label { font-size: 12px; color: var(--t2); margin-bottom: 4px; }
+  .sg-label b { color: var(--t1); }
+  .sg-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .sg-val { flex: 1 1 170px; min-width: 0; }
+  .sg-val strong { font-size: 15px; color: var(--t1); overflow-wrap: anywhere; }
+  .sg-src { font-size: 12px; color: var(--t3); }
+  .sg-src a, .src-box a { color: var(--acc); }
+  .sg-acts { display: flex; gap: 6px; }
+  .sg-acts button { padding: 9px 14px; font-size: 13px; }
+  .sg-row.off .sg-val { opacity: .5; }
+  .src-box { background: var(--bg3); border-radius: 6px; padding: 8px 10px; margin: 6px 0; font-size: 12px; color: var(--t2); }
+  .src-box div + div { margin-top: 4px; }
   body.lo-mode #dlDownloadBtn { display: none; }
   /* The "is it live?" pill floats just above the bottom bar instead of on it
      (on a phone it sat on top of the Commit button). --dlh = bar height. */
@@ -490,6 +508,7 @@
   @media (max-width: 600px) {
     .container { padding: 12px; padding-bottom: 150px; }
     .download-bar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+    .actions { flex-wrap: wrap; }   /* v1.50.0: a decided card (+ Reset) was wider than a 360px phone */
     .download-summary { flex-basis: 100%; margin-right: 0; }
     .download-bar button { flex: 1; }
   }
@@ -533,6 +552,9 @@
       </button>
       <button id="modeLoadouts" onclick="setMode('loadouts')" role="tab" title="Loadout checklist: tick each figure's accessories, then Commit once">
         🎒 Loadouts <span id="modeLoadoutsCount" style="opacity:.7"></span>
+      </button>
+      <button id="modeSuggest" onclick="setMode('suggest')" role="tab" hidden title="Missing data found in stores: accept or dismiss each value, then Commit once">
+        💡 Suggestions <span id="modeSuggestCount" style="opacity:.7"></span>
       </button>
     </div>
   </div>
@@ -600,7 +622,7 @@
 </div>
 
 <!-- Commit progress log -->
-<div id="commitLog" style="display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--bd);padding:12px 16px;font-family:monospace;font-size:12px;z-index:9998;max-height:180px;overflow-y:auto"></div>
+<div id="commitLog" style="display:none;position:fixed;bottom:var(--dlh,0px);left:0;right:0;background:var(--bg2);border-top:1px solid var(--bd);padding:12px 16px;font-family:monospace;font-size:12px;z-index:9998;max-height:180px;overflow-y:auto"></div>
 
 <!-- v1.28: "is my edit live?" pill — now checks actual GitHub Pages
      deployment status (ported from deploy.html v1.9), not raw CDN
@@ -765,7 +787,8 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.49.0';   // v1.49.0: the field you're typing in stays above the phone keyboard — the keyboard shrinks the page (interactive-widget=resizes-content), the bottom Commit bar steps aside while it's up, and a field it still covers is scrolled into view.
+const EDITOR_VERSION = 'v1.50.0';   // v1.50.0: 💡 Suggestions tab — data the retail watch (scripts/sync_retail.py) found for catalog figures, with Accept/Dismiss per value and one Commit; pending figures from a store show the listing, look-alikes and a 'pick a line' choice; a figure with no line can't be approved, an empty Line or Faction no longer shows as the first choice, and the commit log no longer reopens over the Commit button.
+// prev: v1.49.0   // v1.49.0: the field you're typing in stays above the phone keyboard — the keyboard shrinks the page (interactive-widget=resizes-content), the bottom Commit bar steps aside while it's up, and a field it still covers is scrolled into view.
 // prev: v1.48.0   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
 // prev: v1.47.0   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
 // prev: v1.46.0   // v1.46.0: 🎒 Loadouts tab — the loadout checklist inside the editor (tick accessories in place, Next, one commit); uncommitted loadouts and field edits are kept on this device if the tab reloads; commits are built on GitHub's current copy (a loadout-only commit no longer rewrites figures.json, and a stale tab no longer undoes another device's or the sync's changes).
@@ -1912,6 +1935,189 @@ let _sublineSnap = null;
 const _sublineKey = () => JSON.stringify([customSublines, sublineOrder]);
 const _sublinesChanged = () => _sublineKey() !== (_sublineSnap ?? JSON.stringify([{}, {}]));
 
+// ── v1.50.0: 💡 Suggestions ─────────────────────────────────────────
+// scripts/sync_retail.py finds values the catalog is missing and writes them to
+// figures-suggestions.json: {suggestions: {figId: {field: [{value, store, url,
+// note?}]}}, dismissed: ["figId|field|value"]}. Accept puts the value in the
+// figure like a typed edit, so it's saved, kept as a draft and undone the same
+// way. Dismiss is remembered in the file, so the watcher never offers it again.
+const SUGG_FIELDS = { upc: 'UPC', retail: 'Retail price', bafPart: 'BAF piece' };
+let suggFile = null;               // as loaded from GitHub
+const suggDismissed = new Set();   // dismissed here, not committed yet
+const suggKey = (id, field, value) => `${id}|${field}|${value}`;
+const _smallChanges = () => _loMarkChanges() + suggDismissed.size;
+
+function ingestSuggestions(data) {
+  suggFile = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+}
+// Same rule as the script: a field is open while it's empty, or while its UPC is
+// also on another figure (then at least one of the two is wrong).
+function _upcKey(u) {
+  const d = String(u ?? '').replace(/\D/g, '');
+  return d.length >= 11 && d.length <= 14 ? d.padStart(14, '0').slice(1, 13) : '';
+}
+function _upcCounts(figs) {
+  const m = new Map();
+  for (const f of figs) { const k = _upcKey(f.upc); if (k) m.set(k, (m.get(k) || 0) + 1); }
+  return m;
+}
+function _suggOpen(f, field, counts) {
+  return !f[field] || (field === 'upc' && (counts.get(_upcKey(f.upc)) || 0) > 1);
+}
+// What there is to decide: [{ f, fields: [{ field, rows }] }]
+function _suggList() {
+  const all = suggFile && suggFile.suggestions;
+  if (!all || typeof all !== 'object') return [];
+  const byId = new Map(approvedFigs.map(f => [f.id, f])), counts = _upcCounts(approvedFigs);
+  const gone = new Set(Array.isArray(suggFile.dismissed) ? suggFile.dismissed : []);
+  const out = [];
+  for (const [id, fields] of Object.entries(all)) {
+    const f = byId.get(id);
+    if (!f || deletedFigs.has(id) || !fields || typeof fields !== 'object') continue;
+    const list = [];
+    for (const field of Object.keys(SUGG_FIELDS)) {
+      if (!Array.isArray(fields[field]) || !_suggOpen(f, field, counts)) continue;
+      // One row per value; stores that agree share it.
+      const rows = [];
+      for (const r of fields[field]) {
+        if (!r || r.value == null || gone.has(suggKey(id, field, r.value))) continue;
+        const same = rows.find(x => String(x.value) === String(r.value));
+        if (same) same.from.push(r); else rows.push({ value: r.value, from: [r] });
+      }
+      if (rows.length) list.push({ field, rows });
+    }
+    if (list.length) out.push({ f, fields: list });
+  }
+  return out;
+}
+const _suggAccepted = (id, field, value) => edits[id] !== undefined && edits[id][field] !== undefined && String(edits[id][field]) === String(value);
+function _suggTodo(list) {
+  let n = 0;
+  for (const { f, fields } of list) for (const { field, rows } of fields) {
+    if (edits[f.id]?.[field] !== undefined) continue;   // accepted, or typed by hand
+    if (rows.some(r => !suggDismissed.has(suggKey(f.id, field, r.value)))) n++;
+  }
+  return n;
+}
+function _paintSuggTab() {
+  const btn = document.getElementById('modeSuggest');
+  if (!btn) return;
+  const list = _suggList();
+  btn.hidden = !list.length && mode !== 'suggest';
+  document.getElementById('modeSuggestCount').textContent = list.length ? `(${_suggTodo(list)})` : '';
+}
+function suggAccept(id, field, value) {
+  suggDismissed.delete(suggKey(id, field, value));
+  setEdit(id, field, field === 'retail' ? Number(value) : value);
+  _suggAfter();
+}
+function suggDismiss(id, field, value) {
+  if (_suggAccepted(id, field, value)) _suggClearEdit(id, field);
+  suggDismissed.add(suggKey(id, field, value));
+  _suggAfter();
+}
+function suggUndo(id, field, value) {
+  suggDismissed.delete(suggKey(id, field, value));
+  if (_suggAccepted(id, field, value)) _suggClearEdit(id, field);
+  _suggAfter();
+}
+function _suggClearEdit(id, field) {
+  if (!edits[id]) return;
+  delete edits[id][field];
+  if (!Object.keys(edits[id]).length) delete edits[id];
+}
+function _suggAfter() {
+  const y = window.scrollY;
+  refreshUI();
+  window.scrollTo(0, y);
+}
+const _safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+function _storeLink(r) {
+  const u = _safeUrl(r.url);
+  return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.store || 'store')} ↗</a>` : esc(r.store || 'store');
+}
+function renderSuggestions() {
+  const list = document.getElementById('list');
+  document.getElementById('loProgress').hidden = true;
+  const q = document.getElementById('searchBox').value.toLowerCase().trim();
+  const line = document.getElementById('filterLine').value, sub = document.getElementById('filterSubline').value;
+  const all = _suggList();
+  const shown = all.filter(({ f }) => {
+    const sec = _loSection(f);
+    return (!q || (f.name || '').toLowerCase().includes(q)) && (!line || sec.lineId === line) && (!line || !sub || sec.filterLabel === sub);
+  }).sort((a, b) => (a.f.name || '').localeCompare(b.f.name || ''));
+  if (!shown.length) {
+    list.innerHTML = all.length
+      ? '<div class="empty"><h2>No matches</h2><div>No suggestions match your filters.</div></div>'
+      : '<div class="empty"><h2>Nothing to decide</h2><div>The retail watch runs every day and puts new finds here.</div></div>';
+    return;
+  }
+  const lineName = Object.fromEntries(LINES.map(l => [l.id, l.name]));
+  list.innerHTML = shown.map(({ f, fields }) => {
+    const sec = _loSection(f), id = jsArg(f.id);
+    const touched = fields.some(({ field, rows }) => edits[f.id]?.[field] !== undefined || rows.some(r => suggDismissed.has(suggKey(f.id, field, r.value))));
+    return `<div class="sg-card${touched ? ' changed' : ''}" data-sg="${esc(f.id)}">
+      <div class="sg-top">
+        ${f.slug ? `<img class="lo-thumb" loading="lazy" alt="" src="${esc(`${RAW_IMG}/${f.slug}.jpg`)}" onerror="this.style.visibility='hidden'">` : ''}
+        <div class="lo-info"><div class="lo-name">${esc(edits[f.id]?.name ?? f.name)}</div>
+        <div class="lo-meta">${esc(lineName[sec.lineId] || sec.lineId)} · ${esc(sec.label)}${f.wave ? ` · Wave ${esc(f.wave)}` : ''}${f.year ? ` · ${esc(f.year)}` : ''}</div></div>
+      </div>
+      ${fields.map(({ field, rows }) => {
+        const typed = edits[f.id]?.[field];
+        const other = typed !== undefined && !rows.some(r => _suggAccepted(f.id, field, r.value));
+        return `<div class="sg-field">
+          <div class="sg-label"><b>${SUGG_FIELDS[field]}</b> · ${other ? `you typed ${esc(typed)}` : f[field] ? `now ${esc(f[field])}, which another figure has too` : 'empty now'}</div>
+          ${rows.map(r => {
+            const no = suggDismissed.has(suggKey(f.id, field, r.value)), yes = _suggAccepted(f.id, field, r.value), v = jsArg(r.value);
+            return `<div class="sg-row${no || (typed !== undefined && !yes) ? ' off' : ''}">
+              <div class="sg-val"><strong>${field === 'retail' ? '$' + esc(Number(r.value).toFixed(2)) : esc(r.value)}</strong>
+                <div class="sg-src">${r.from.map(_storeLink).join(', ')}${r.from[0].note ? ` · ${esc(String(r.from[0].note).split(' (')[0])}` : ''}</div></div>
+              <div class="sg-acts">${no || yes
+                ? `<span class="lo-tag${yes ? ' changed' : ''}" style="align-self:center">${yes ? '✓ accepted' : 'dismissed'}</span><button class="secondary" onclick="suggUndo(${id},'${field}',${v})">Undo</button>`
+                : `<button class="success" onclick="suggAccept(${id},'${field}',${v})">Accept</button><button class="secondary" onclick="suggDismiss(${id},'${field}',${v})">Dismiss</button>`}</div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+// The file to commit: `base` (GitHub's copy) without what was dismissed and
+// without anything the catalog being written now has. null = no change.
+function _buildSuggestions(base, merged) {
+  if (!base || typeof base !== 'object' || !base.suggestions) return null;
+  const byId = new Map(merged.map(f => [f.id, f])), counts = _upcCounts(merged);
+  const gone = new Set([...(Array.isArray(base.dismissed) ? base.dismissed : []), ...suggDismissed]);
+  const suggestions = {};
+  for (const [id, fields] of Object.entries(base.suggestions)) {
+    const f = byId.get(id);
+    if (!f) continue;
+    for (const [field, rows] of Object.entries(fields || {})) {
+      if (!Array.isArray(rows) || !_suggOpen(f, field, counts)) continue;
+      const keep = rows.filter(r => r && !gone.has(suggKey(id, field, r.value)));
+      if (keep.length) (suggestions[id] || (suggestions[id] = {}))[field] = keep;
+    }
+  }
+  const next = { ...base, suggestions, dismissed: [...gone].sort() };
+  return JSON.stringify(next) === JSON.stringify({ ...base, dismissed: [...(base.dismissed || [])].sort() }) ? null : next;
+}
+
+// v1.50.0: where a pending figure was seen for sale (the retail watch adds this),
+// and which figures it might be. A UPC or price the card lacks is one tap away.
+function storeInfoHtml(f, eff) {
+  const src = Array.isArray(f._sources) ? f._sources : [];
+  const same = (Array.isArray(f._maybeSame) ? f._maybeSame : []).map(id => _allEditorFigs().find(x => x.id === id)).filter(Boolean);
+  if (!src.length && !same.length) return '';
+  const id = jsArg(f.id);
+  return `<div class="src-box">
+    ${f._sourceTitle && f.source === 'retail' ? `<div>“${esc(f._sourceTitle)}”</div>` : ''}
+    ${src.map(r => `<div>${_storeLink(r)}${r.price ? ` · $${esc(Number(r.price).toFixed(2))}` : ''}${r.upc ? ` · UPC ${esc(r.upc)} <span style="color:var(--gold)">(check packaging)</span>` : ''}
+      ${r.upc && !eff('upc') ? `<button class="secondary" style="padding:4px 10px;font-size:12px" onclick="setEdit(${id},'upc',${jsArg(r.upc)});_suggAfter()">Use UPC</button>` : ''}
+      ${r.price && !eff('retail') ? `<button class="secondary" style="padding:4px 10px;font-size:12px" onclick="setEdit(${id},'retail',${Number(r.price)});_suggAfter()">Use price</button>` : ''}</div>`).join('')}
+    ${same.length ? `<div>⚠ Looks like a figure you have: ${same.map(x => `<strong>${esc(x.name)}</strong> (${esc([x.line, x.group, x.year].filter(Boolean).join(', '))}${x.upc ? `, UPC ${esc(x.upc)}` : ', no UPC yet'})`).join(' · ')}. Reject it if it's the same one.</div>` : ''}
+  </div>`;
+}
+
 // ── File loading ───────────────────────────────────────────────────
 
 async function loadFromFetch(opts) {
@@ -1923,13 +2129,13 @@ async function loadFromFetch(opts) {
                || (manualFigs && manualFigs.length)
                || deletedFigs.size
                || approvedFigs.some(f => hasLoadoutChange(f.id))   // v1.46.0: loadouts count too
-               || _loMarkChanges() > 0;                            // v1.47.0: and None/✓ marks
+               || _smallChanges() > 0;                             // v1.47.0: and None/✓ marks, v1.50.0: dismissed suggestions
     if (dirty) {
       if (!confirm('Reload everything from the server? Unsaved review decisions, edits, loadouts and None/✓ marks will be discarded.')) return;
       // v1.46.0: actually discard them — the reload used to keep the old
       // edits and decisions in memory despite saying they'd be discarded.
       decisions = {}; edits = {}; figAccessories = {}; manualFigs = []; deletedFigs = new Set();
-      loTouched.clear(); loOpen = null;
+      loTouched.clear(); loOpen = null; suggDismissed.clear();
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       _hideDraftNote();
     }
@@ -1952,6 +2158,7 @@ async function loadFromFetch(opts) {
   const lds      = await tryFetch('loadouts.json');
   const rej      = await tryFetch('figures-rejected.json');
   const pending  = await tryFetch('figures-pending.json');
+  ingestSuggestions(await tryFetch('figures-suggestions.json'));   // v1.50.0 (absent until the first find)
 
   if (approved == null && pending == null) {
     setServerStatus('error', '✗ could not reach server');
@@ -2243,7 +2450,7 @@ function flushPendingEdits() {
 }
 
 function setMode(m) {
-  if (m !== 'pending' && m !== 'existing' && m !== 'loadouts') return;   // v1.46.0: + 🎒 Loadouts
+  if (m !== 'pending' && m !== 'existing' && m !== 'loadouts' && m !== 'suggest') return;   // v1.46.0: + 🎒 Loadouts
   flushPendingEdits();
   // v1.46.0: leaving Loadouts keeps its filters and scroll for the way back.
   if (mode === 'loadouts' && m !== 'loadouts') _loSaved = _loViewState();
@@ -2252,7 +2459,7 @@ function setMode(m) {
   document.getElementById('modePending').classList.toggle('active', m === 'pending');
   document.getElementById('modeExisting').classList.toggle('active', m === 'existing');
   document.getElementById('modeLoadouts').classList.toggle('active', m === 'loadouts');
-  document.body.classList.toggle('lo-mode', m === 'loadouts');
+  document.body.classList.toggle('lo-mode', m === 'loadouts' || m === 'suggest');
   // Reset per-mode filters
   document.getElementById('searchBox').value = '';
   refreshUI();
@@ -2360,8 +2567,10 @@ function refreshUI() {
   document.getElementById('modePending').classList.toggle('active', mode === 'pending');
   document.getElementById('modeExisting').classList.toggle('active', mode === 'existing');
   document.getElementById('modeLoadouts').classList.toggle('active', mode === 'loadouts');
-  document.body.classList.toggle('lo-mode', mode === 'loadouts');
+  document.getElementById('modeSuggest').classList.toggle('active', mode === 'suggest');
+  document.body.classList.toggle('lo-mode', mode === 'loadouts' || mode === 'suggest');
   _loPaintTabCount();
+  _paintSuggTab();
 
   // Filter dropdowns are populated per-mode
   const filterLine = document.getElementById('filterLine');
@@ -2389,7 +2598,10 @@ function refreshUI() {
   populateSublineFilter();
 
   // Status filter options differ per mode. Bulk button only appears in pending.
-  if (mode === 'pending') {
+  filterStatus.style.display = mode === 'suggest' ? 'none' : '';
+  if (mode === 'suggest') {   // v1.50.0: every value is decided one by one
+    bulkBtn.style.display = 'none';
+  } else if (mode === 'pending') {
     filterStatus.innerHTML = `
       <option value="all">All (incl. decided)</option>
       <option value="undecided">Undecided only</option>
@@ -2438,7 +2650,7 @@ function refreshUI() {
   const dl = document.getElementById('downloadBar');
   // v1.45.2: staged photos show the bar too. v1.37.0 let Commit accept a
   // photo-only change, but the bar holding the Commit button stayed hidden.
-  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || stagedImageCount > 0 || _loMarkChanges() > 0)) ? 'flex' : 'none';
+  dl.style.display = (haveAny && (hasPendingDecisions || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || stagedImageCount > 0 || _smallChanges() > 0)) ? 'flex' : 'none';
   // v1.26: null-guard these. refreshChromeOnly() re-renders the download
   // summary on every field edit; if its markup ever lacks one of these ids,
   // an unguarded textContent set here throws and aborts the whole re-render —
@@ -2455,7 +2667,7 @@ function refreshUI() {
   if (dlSummary) {
     dlSummary.innerHTML = mode === 'loadouts'
       ? _loDlSummary(approved, rejected, imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : '')
-      : mode === 'existing' && editedExistingCount > 0
+      : (mode === 'existing' || mode === 'suggest') && editedExistingCount > 0
       ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approved}</strong> pending approved · <strong id="dlRejected">${rejected}</strong> pending rejected${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}${_mkNote()}`
       : `<strong id="dlApproved">${approved}</strong> approved · <strong id="dlRejected">${rejected}</strong> rejected · <span id="dlPending">${undecided}</span> still undecided${imageBadge ? ' · <span id="dlImages" style="color:var(--acc)">' + imageBadge + '</span>' : ''}${_mkNote()}`;
   }
@@ -2571,7 +2783,10 @@ const loMarkChanged = id => (loMarks[id] ?? null) !== (loMarksSaved[id] ?? null)
 const _loMarkIds = () => new Set([...Object.keys(loMarks), ...Object.keys(loMarksSaved)]);
 function _loMarkChanges() { let n = 0; for (const id of _loMarkIds()) if (loMarkChanged(id)) n++; return n; }
 const loChanged = id => hasLoadoutChange(id) || loMarkChanged(id);
-function _mkNote() { const n = _loMarkChanges(); return n ? ` · <strong>${n}</strong> None/✓ mark${n === 1 ? '' : 's'}` : ''; }
+function _mkNote() {
+  const n = _loMarkChanges(), d = suggDismissed.size;
+  return (n ? ` · <strong>${n}</strong> None/✓ mark${n === 1 ? '' : 's'}` : '') + (d ? ` · <strong>${d}</strong> suggestion${d === 1 ? '' : 's'} dismissed` : '');
+}
 let loOpen = null;              // the row whose accessories are open
 const loTouched = new Set();    // rows changed here stay in "To do" until Commit
 const LO_PAGE = 300;
@@ -2889,9 +3104,10 @@ function _saveDraft() {
     if (edits[f.id] && Object.keys(edits[f.id]).length) { ed[f.id] = edits[f.id]; n++; }
   }
   for (const id of _loMarkIds()) if (loMarkChanged(id)) { mk[id] = loMarks[id] || null; n++; }   // v1.47.0
+  n += suggDismissed.size;   // v1.50.0
   try {
     if (!n) localStorage.removeItem(DRAFT_KEY);
-    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), accs, edits: ed, marks: mk }));
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), accs, edits: ed, marks: mk, sugg: [...suggDismissed] }));
   } catch {}
   if (!n) _hideDraftNote();
 }
@@ -2936,6 +3152,14 @@ function _restoreDraft() {
       got.add(id);
     }
   }
+  // v1.50.0: dismissed suggestions, except those GitHub already has as dismissed.
+  if (Array.isArray(d.sugg) && suggFile) {
+    const gone = new Set(Array.isArray(suggFile.dismissed) ? suggFile.dismissed : []);
+    for (const k of d.sugg) {
+      if (typeof k !== 'string' || gone.has(k) || !byId.has(k.split('|')[0])) continue;
+      suggDismissed.add(k); got.add(k.split('|')[0]);
+    }
+  }
   if (legacy) { _saveDraft(); try { localStorage.removeItem(LO_MARKS_KEY); } catch {} }   // moved into the draft
   if (got.size) _showDraftNote(got.size, d.at, legacyN);
 }
@@ -2956,6 +3180,8 @@ function showDraftChanges() {
   if (lo) {
     if (mode !== 'loadouts') setMode('loadouts');
     document.getElementById('filterStatus').value = 'changed';
+  } else if (suggDismissed.size && !approvedFigs.some(f => hasEdits(f.id))) {   // v1.50.0
+    if (mode !== 'suggest') setMode('suggest');
   } else {
     if (mode !== 'existing') setMode('existing');
     document.getElementById('filterStatus').value = 'edited';
@@ -2964,24 +3190,26 @@ function showDraftChanges() {
   document.getElementById('list').scrollIntoView({ block: 'start' });
 }
 function discardDraft() {
-  if (!confirm('Discard every uncommitted loadout, None/✓ mark and field edit on catalog figures?')) return;
+  if (!confirm('Discard every uncommitted loadout, None/✓ mark, suggestion and field edit on catalog figures?')) return;
   for (const f of approvedFigs) {
     delete edits[f.id];
     if (loadouts[f.id]) figAccessories[f.id] = [...loadouts[f.id]]; else delete figAccessories[f.id];
   }
   loMarks = { ...loMarksSaved };   // v1.47.0
+  suggDismissed.clear();           // v1.50.0
   loTouched.clear();
   _hideDraftNote();
   refreshUI();
 }
 window.addEventListener('beforeunload', e => {
   const unsaved = Object.keys(decisions).length || deletedFigs.size || manualFigs.length
-    || Object.keys(pendingImages).length || approvedFigs.some(f => hasEdits(f.id)) || _loMarkChanges() > 0;
+    || Object.keys(pendingImages).length || approvedFigs.some(f => hasEdits(f.id)) || _smallChanges() > 0;
   if (unsaved) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function renderList() {
   if (mode === 'loadouts') { renderLoadoutList(); return; }   // v1.46.0
+  if (mode === 'suggest') { renderSuggestions(); return; }     // v1.50.0
   document.getElementById('loProgress').hidden = true;
   // v1.46.0: "All fields ›" from Loadouts gets a way back at the top.
   const back = mode === 'existing' && _loReturn
@@ -3118,7 +3346,7 @@ function renderCard(f) {
   const lineNow = eff('line');
   const groupOpts = groupsForLine(lineNow);
   const accs = figAccessories[f.id] || [];
-  const sourceLineWarning = (f.sourceLine && f.sourceLine !== lineNow)
+  const sourceLineWarning = (f.sourceLine && f.sourceLine !== lineNow && f.source !== 'retail')
     ? `<div class="warning">⚠ AF411 categorized this under <strong>${f.sourceLine}</strong>. You\u2019ve set it to <strong>${lineNow}</strong>. The override will be preserved on future syncs.</div>`
     : '';
 
@@ -3148,7 +3376,7 @@ function renderCard(f) {
           <div class="fig-name">${esc(eff('name'))}</div>
           <div class="fig-id">${esc(f.id)}</div>
           ${(() => { const g = catalogGaps(f); return g.length ? `<div class="fig-missing">${g.map(k => `<span class="mtag">${k}</span>`).join('')}</div>` : ''; })()}
-          <div class="fig-meta-orig">AF411 said: line=<strong>${esc(f.sourceLine || f.line)}</strong>, group=<strong>${esc(f.group || '—')}</strong>, year=${esc(f.year ?? '—')}, wave=${esc(f.wave || '—')}</div>
+          <div class="fig-meta-orig">${f.source === 'retail' ? 'From the store page' : 'AF411 said'}: line=<strong>${esc(f.sourceLine || f.line || '—')}</strong>, group=<strong>${esc(f.group || '—')}</strong>, year=${esc(f.year ?? '—')}, wave=${esc(f.wave || '—')}</div>
         </div>
         <div class="actions" style="border:none;padding:0">
           <button class="success" onclick="decide(${jsArg(f.id)},'approved')" ${dec==='approved'?'disabled':''}>Approve</button>
@@ -3156,11 +3384,12 @@ function renderCard(f) {
           ${dec ? `<button class="secondary" onclick="decide(${jsArg(f.id)},null)">Reset</button>` : ''}
         </div>
       </div>
+      ${storeInfoHtml(f, eff)}
       ${sourceLineWarning}
       <div class="fig-grid">
         <div class="field${e.line!==undefined?' changed':''}"><label>Line</label>
           <select onchange="setEdit(${jsArg(f.id)},'line',this.value)">
-            ${LINES.map(l => `<option value="${l.id}" ${l.id===lineNow?'selected':''}>${l.name}</option>`).join('')}
+            ${lineNow ? '' : '<option value="" selected>— pick a line —</option>'}${LINES.map(l => `<option value="${l.id}" ${l.id===lineNow?'selected':''}>${l.name}</option>`).join('')}
           </select>
         </div>
         <div class="field${e.group!==undefined?' changed':''}"><label>Group / Subline</label>
@@ -3172,7 +3401,7 @@ function renderCard(f) {
         </div>
         <div class="field${e.faction!==undefined?' changed':''}"><label>Faction</label>
           <select onchange="setEdit(${jsArg(f.id)},'faction',this.value)">
-            ${FACTIONS.map(fac => `<option value="${fac}" ${fac===eff('faction')?'selected':''}>${fac}</option>`).join('')}
+            ${FACTIONS.includes(eff('faction')) ? '' : `<option value="${esc(eff('faction'))}" selected>${esc(eff('faction')) || '— not set —'}</option>`}${FACTIONS.map(fac => `<option value="${fac}" ${fac===eff('faction')?'selected':''}>${fac}</option>`).join('')}
           </select>
         </div>
         <div class="field${e.name!==undefined?' changed':''}"><label>Name</label>
@@ -3433,7 +3662,7 @@ function renderExistingCard(f) {
       <div class="fig-grid">
         <div class="field${e.line!==undefined?' changed':''}"><label>Line</label>
           <select onchange="setEdit(${jsArg(f.id)},'line',this.value)">
-            ${LINES.map(l => `<option value="${l.id}" ${l.id===lineNow?'selected':''}>${l.name}</option>`).join('')}
+            ${lineNow ? '' : '<option value="" selected>— pick a line —</option>'}${LINES.map(l => `<option value="${l.id}" ${l.id===lineNow?'selected':''}>${l.name}</option>`).join('')}
           </select>
         </div>
         <div class="field${e.group!==undefined?' changed':''}"><label>Group / Subline</label>
@@ -3445,7 +3674,7 @@ function renderExistingCard(f) {
         </div>
         <div class="field${e.faction!==undefined?' changed':''}"><label>Faction</label>
           <select onchange="setEdit(${jsArg(f.id)},'faction',this.value)">
-            ${FACTIONS.map(fac => `<option value="${fac}" ${fac===eff('faction')?'selected':''}>${fac}</option>`).join('')}
+            ${FACTIONS.includes(eff('faction')) ? '' : `<option value="${esc(eff('faction'))}" selected>${esc(eff('faction')) || '— not set —'}</option>`}${FACTIONS.map(fac => `<option value="${fac}" ${fac===eff('faction')?'selected':''}>${fac}</option>`).join('')}
           </select>
         </div>
         <div class="field${e.name!==undefined?' changed':''}"><label>Name</label>
@@ -3498,7 +3727,13 @@ function resetExistingEdit(fid) {
 
 // ── Decisions / edits ──────────────────────────────────────────────
 
+// v1.50.0: without a line the app has nowhere to show a figure.
+const _noLine = f => !(edits[f.id]?.line ?? f.line);
 function decide(id, status) {
+  if (status === 'approved') {
+    const f = pendingFigs.find(x => x.id === id);
+    if (f && _noLine(f)) { alert(`Pick a line for “${edits[id]?.name ?? f.name}” first.`); return; }
+  }
   if (status == null) delete decisions[id];
   else decisions[id] = status;
   refreshUI();
@@ -3627,14 +3862,14 @@ function refreshChromeOnly() {
   // v1.45.2: staged photos count here too (this runs on every field edit).
   const imgN = Object.keys(pendingImages).length ? _stagedImageCount(buildPayloads().merged) : 0;
   const imgNote = imgN ? ` · <span id="dlImages" style="color:var(--acc)"><strong>${imgN}</strong> image(s) staged</span>` : '';
-  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || imgN > 0 || _loMarkChanges() > 0)) ? 'flex' : 'none';
+  dl.style.display = (haveAny && (approvedN > 0 || rejectedN > 0 || editedExistingCount > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || imgN > 0 || _smallChanges() > 0)) ? 'flex' : 'none';
   const dlSummary = document.querySelector('.download-summary');
   if (dlSummary) {
     // v1.26: keep the same id="dl*" attributes the full refreshUI() render uses,
     // so these elements never disappear after a light edit-refresh (a missing id
     // here is what previously made refreshUI() throw and break Approve).
     dlSummary.innerHTML = mode === 'loadouts' ? _loDlSummary(approvedN, rejectedN, imgNote)   // v1.46.0
-      : mode === 'existing' && editedExistingCount > 0
+      : (mode === 'existing' || mode === 'suggest') && editedExistingCount > 0
       ? `<strong>${editedExistingCount}</strong> existing figure(s) edited · <strong id="dlApproved">${approvedN}</strong> pending approved · <strong id="dlRejected">${rejectedN}</strong> pending rejected${imgNote}${_mkNote()}`
       : `<strong id="dlApproved">${approvedN}</strong> approved · <strong id="dlRejected">${rejectedN}</strong> rejected · <span id="dlPending">${undecidedN}</span> still undecided${imgNote}${_mkNote()}`;
   }
@@ -3692,8 +3927,10 @@ function bulkApproveLine() {
     return true;
   });
   if (targets.length === 0) { alert('No undecided figures match the current filter.'); return; }
-  if (!confirm(`Approve ${targets.length} figure(s) as-is?`)) return;
-  for (const f of targets) decisions[f.id] = 'approved';
+  const noLine = targets.filter(_noLine).length;   // v1.50.0
+  if (noLine === targets.length) { alert('These figures have no line yet. Pick one on each card first.'); return; }
+  if (!confirm(`Approve ${targets.length - noLine} figure(s) as-is?` + (noLine ? ` ${noLine} without a line will be left for you.` : ''))) return;
+  for (const f of targets) if (!_noLine(f)) decisions[f.id] = 'approved';
   refreshUI();
 }
 
@@ -3907,6 +4144,9 @@ function buildPayloads(server) {
     'figures.json': merged,
     'loadouts.json': ldOut,
   };
+  // v1.50.0: suggestions decided here (or overtaken by the catalog) leave the file.
+  const suggOut = _buildSuggestions('sugg' in server ? server.sugg : suggFile, merged);
+  if (suggOut) files['figures-suggestions.json'] = suggOut;
   if (rejectedChanged)  files['figures-rejected.json'] = allRejected;
   if (pendingChanged)   files['figures-pending.json']  = undecidedPending;
 
@@ -3934,7 +4174,7 @@ function commitToGitHub() {
   const { approvedNew, rejectedNew, editedExisting, merged } = buildPayloads();
   if (approvedNew.length === 0 && rejectedNew.length === 0 && editedExisting.length === 0
       && !_sublinesChanged()   // v1.46.0: was "has any subline config", which is always true
-      && _loMarkChanges() === 0   // v1.47.0
+      && _smallChanges() === 0   // v1.47.0, v1.50.0
       && deletedFigs.size === 0 && manualFigs.length === 0 && _stagedImageCount(merged) === 0) {
     alert('No decisions or edits to commit.'); return;
   }
@@ -3989,7 +4229,10 @@ function setLiveStatus(seq, color, text, detail) {
   document.getElementById('liveDot').style.background = map[color] || '#888';
   document.getElementById('liveText').textContent = text;
   const logType = color === 'green' ? 'ok' : color === 'red' ? 'err' : 'dim';
-  _commitLog(logType, `Pages: ${text}`);
+  // v1.50.0: only while the log is open. These lines come for minutes after a
+  // commit; each one reopened the log, over the Commit button, and it stayed.
+  // The pill shows the same text.
+  if (document.getElementById('commitLog')?.style.display === 'block') _commitLog(logType, `Pages: ${text}`);
 }
 
 async function checkDataLive() {
@@ -4087,6 +4330,7 @@ async function _doCommit(token) {
   if (fieldEdited)            parts.push(`${fieldEdited} edited`);
   if (loChangedN)             parts.push(`${loChangedN} loadout${loChangedN === 1 ? '' : 's'}`);
   { const mk = _loMarkChanges(); if (mk) parts.push(`${mk} checklist mark${mk === 1 ? '' : 's'}`); }   // v1.47.0
+  { const n = suggDismissed.size; if (n) parts.push(`${n} suggestion${n === 1 ? '' : 's'} dismissed`); }   // v1.50.0
   if (_sublinesChanged())     parts.push('subline config');
   { const n = _stagedImageCount(pre.merged); if (n) parts.push(`${n} image${n === 1 ? '' : 's'}`); }   // v1.37.0
   const message = `Editor: ${parts.join(', ') || 'loadout update'}`;
@@ -4145,6 +4389,7 @@ async function _doCommit(token) {
       }
       if (pre.pendingChanged)  head['figures-pending.json']  = await readHead('figures-pending.json');
       if (pre.rejectedChanged) head['figures-rejected.json'] = await readHead('figures-rejected.json');
+      if (suggFile) head['figures-suggestions.json'] = await readHead('figures-suggestions.json');   // v1.50.0
     } catch (e) {
       _commitLog('err', `✗ Couldn't read the current files on GitHub (${e.message}). Aborted — nothing written.`);
       if (btn) { btn.textContent = origLabel; btn.disabled = false; }
@@ -4156,6 +4401,7 @@ async function _doCommit(token) {
       lds: head['loadouts.json']?.json,
       pending: head['figures-pending.json']?.json,
       rejected: head['figures-rejected.json']?.json,
+      sugg: head['figures-suggestions.json']?.json,
     };
 
     // What this commit sends, so changes made while it runs stay as changes.
@@ -4167,6 +4413,7 @@ async function _doCommit(token) {
       deleted: new Set(deletedFigs),
       manual: new Set(manualFigs.map(f => f.id)),
       marks: { ...loMarks },   // v1.47.0
+      sugg: new Set(suggDismissed),   // v1.50.0
     };
     const built = buildPayloads(server);
     const { merged } = built;
@@ -4345,6 +4592,8 @@ function _afterCommit(built, sent) {
     loMarksSaved = { ...savedMarks };
   }
 
+  if (built.files['figures-suggestions.json']) suggFile = built.files['figures-suggestions.json'];   // v1.50.0
+  for (const k of sent.sugg || []) suggDismissed.delete(k);
   if (sent.figChange && Array.isArray(built.merged) && built.merged.length) approvedFigs = built.merged;
   const finalIds = new Set(approvedFigs.map(f => f.id));
   for (const id of Object.keys(edits)) {

@@ -1,0 +1,120 @@
+name: Retail Release Watch
+
+# Reads the public MOTU listings of Mattel's two stores once a day, an hour
+# after the AF411 sync. New figures go to figures-pending.json, data missing
+# from the catalog goes to figures-suggestions.json; both are reviewed in
+# figures-editor.html. It never changes figures.json (see the commit step).
+run-name: "Retail Release Watch · ${{ github.event_name }}${{ inputs.audit_only && ' · audit only' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      audit_only:
+        description: 'Audit only (report what it would do, commit nothing)'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: '0 7 * * *'   # 07:00 UTC, an hour after sync-af411.yml
+
+permissions:
+  contents: write
+
+# Two runs at once would queue the same listing twice.
+concurrency:
+  group: sync-retail
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Offline tests
+        run: python scripts/tests/test_retail.py
+
+      - name: Read the stores
+        env:
+          IN_AUDIT_ONLY: ${{ inputs.audit_only }}
+        run: |
+          set -- python scripts/sync_retail.py
+          if [ "$IN_AUDIT_ONLY" != "true" ]; then set -- "$@" --commit; fi
+          echo "Running: $*"
+          "$@"
+
+      - name: Commit and push changes
+        if: ${{ success() && !inputs.audit_only }}
+        run: |
+          git config user.name "MOTU Vault Bot"
+          git config user.email "motu-vault-bot@users.noreply.github.com"
+          # These three files only. figures.json is deliberately not here.
+          for f in figures-pending.json figures-suggestions.json retail-seen.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "sync: retail watch — $(date -u +"%Y-%m-%d %H:%M UTC")"
+          for attempt in 1 2 3; do
+            if git push; then echo "✅ Pushed"; exit 0; fi
+            echo "⚠ push rejected (attempt $attempt), rebasing on latest main…"
+            # No "-X theirs": if the queue changed in between (the owner just
+            # committed a review), this run gives way and tomorrow's does the work.
+            if ! git pull --rebase origin main; then
+              git rebase --abort || true
+              echo "::warning::The queue was changed while this ran. Nothing pushed; the next run picks it up."
+              rm -f /tmp/motu-retail-summary.json
+              exit 0
+            fi
+            # A text merge of two JSON edits can come out broken. Never push that.
+            for f in figures-pending.json figures-suggestions.json retail-seen.json; do
+              [ ! -f "$f" ] || python -m json.tool "$f" > /dev/null || { echo "::error::$f is not valid JSON after the rebase. Nothing pushed."; exit 1; }
+            done
+            sleep 3
+          done
+          echo "::error::Could not push after 3 tries."
+          exit 1
+
+      # One message per run, and none when nothing changed: the script writes
+      # the summary only for new figures, new suggestions or a store that has
+      # just started refusing.
+      - name: Notify Discord
+        if: ${{ success() && !inputs.audit_only }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          SUMMARY=/tmp/motu-retail-summary.json
+          if [ ! -f "$SUMMARY" ]; then echo "Nothing changed, no message"; exit 0; fi
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then echo "DISCORD_WEBHOOK_URL not set, no message"; exit 0; fi
+          jq --arg repo "https://github.com/$GH_REPOSITORY" '
+            def few($n; f): (.[0:$n] | map(f) | join("\n")) + (if length > $n then "\n…and \(length - $n) more" else "" end);
+            . as $s
+            | [ (if ($s.new | length) > 0 then "**New in stores**\n" + ($s.new | few(10; "• [\(.name)](\(.url))" + (if .line != "" then " (\(.line))" else "" end) + " · \(.store)")) else empty end),
+                (if ($s.suggestions | length) > 0 then "**Missing data found**\n" + ($s.suggestions | few(10; "• \(.name): \(.field) \(.value)")) else empty end),
+                (if ($s.refused | length) > 0 then "**Not answering**\n" + ($s.refused | few(5; "• \(.)")) else empty end),
+                "[Open editor →](https://motucollector.app/figures-editor.html) · [View commits →](\($repo)/commits)"
+              ] | join("\n\n")
+            | { embeds: [{
+                title: "🛒 Retail watch: \($s.new | length) new, \($s.suggestions | length) suggestion\(if ($s.suggestions | length) == 1 then "" else "s" end)",
+                description: .[0:4000],
+                color: 3447003,
+                timestamp: (now | todate)
+              }] }' "$SUMMARY" > /tmp/discord-payload.json
+          HTTP=$(curl -sS -o /tmp/discord-resp.txt -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+            --data @/tmp/discord-payload.json "$DISCORD_WEBHOOK_URL" || echo 000)
+          case "$HTTP" in
+            2*) echo "✅ Discord notified" ;;
+            *)  echo "⚠ Discord webhook failed (HTTP $HTTP)"; cat /tmp/discord-resp.txt || true ;;   # never fails the run
+          esac

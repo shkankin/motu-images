@@ -13,6 +13,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'">
 <title>MOTU Collector — Deploy</title>
 <!-- ════════════════════════════════════════════════════════════════
+     deploy.html  v1.29
+       • v1.29: PATH_MAP + sync_retail.py and sync-retail.yml.
      deploy.html  v1.28
        • v1.28: PATH_MAP + LICENSE.
      deploy.html  v1.27
@@ -452,7 +454,7 @@
 <body>
 
 <header>
-  <h1>⚔ MOTU Collector — Deploy <span style="font-size:12px;font-weight:400;color:var(--t3);vertical-align:middle;margin-left:6px">v1.28</span></h1>
+  <h1>⚔ MOTU Collector — Deploy <span style="font-size:12px;font-weight:400;color:var(--t3);vertical-align:middle;margin-left:6px">v1.29</span></h1>
   <p>Drop updated files to commit them directly to <code>shkankin/motu-images</code>. Backend files (<code>pricing-worker.js</code>, <code>wrangler.toml</code>) deploy to <code>backend/</code>. Scripts (<code>.py</code>) to <code>scripts/</code>. Workflows (<code>.yml</code>) to <code>.github/workflows/</code>. Images (<code>.jpg</code>/<code>.png</code>) to <code>images/</code>.</p>
 </header>
 
@@ -581,10 +583,12 @@ const PATH_MAP = {
   'loadouts.json':        'loadouts.json',
   // /scripts
   'sync_af411.py':        'scripts/sync_af411.py',
+  'sync_retail.py':       'scripts/sync_retail.py',
   'import_hemanorg.py':   'scripts/import_hemanorg.py',
   'lint_handlers.mjs':    'scripts/lint_handlers.mjs',
   // /.github/workflows
   'sync-af411.yml':           '.github/workflows/sync-af411.yml',
+  'sync-retail.yml':          '.github/workflows/sync-retail.yml',
   'import-hemanorg.yml':      '.github/workflows/import-hemanorg.yml',
   'lint.yml':                 '.github/workflows/lint.yml',
   'eslint.config.mjs':        'eslint.config.mjs',   // v1.11: root eslint config (no-undef gate)

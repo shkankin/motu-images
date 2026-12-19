@@ -11,6 +11,13 @@ Usage:
   python sync_af411.py --audit            # compare only, detailed report
 
 CHANGELOG
+  v1.12.0 (2026-12-18) — merge by barcode
+    - sync_retail.py queues a figure as soon as a store lists it, often before
+      AF411 does. When AF411 then lists a figure whose UPC is on such an entry
+      (or on one added by hand), in the catalog or in the review queue, it is
+      merged into that entry through the existing "AF411 #" claim instead of
+      being queued as a second figure. Only new AF411 figures' pages are read
+      for this, and only while there is an unlinked entry with a UPC.
   v1.11.0 (2026-12-07) — build-a-figure (BAF) titles
     - AF411 titles carry BAF wording ("Leonardo w/ Metal-Boto BAF Head",
       "Raphael (BAF Piece)"). Scraped names are cleaned before anything is
@@ -249,7 +256,7 @@ from pathlib import Path
 
 # AUDIT FIX v1.7: bumped for visual confirmation in CI logs (printed in the
 # startup banner below) and to ship atomic JSON writes — see atomic_write_text.
-SCRIPT_VERSION = "v1.11.0"
+SCRIPT_VERSION = "v1.12.0"
 
 BASE = "https://www.actionfigure411.com"
 MOTU = "/masters-of-the-universe"
@@ -803,6 +810,50 @@ def enrich_upcs(figs, existing_by_id, delay, limit=None):
     return got
 
 
+def upc_key(upc):
+    """The part of a barcode that names the product: the same for a UPC-12, an
+    EAN-13 and a GTIN-14 (a carton's extra first digit changes the check digit)."""
+    d = re.sub(r"\D", "", str(upc or ""))
+    return d.zfill(14)[1:13] if 11 <= len(d) <= 14 else None
+
+
+def claim_by_upc(scraped_by_id, fids, entries, delay, limit=40, fetch=None):
+    """v1.12.0: a figure queued by sync_retail.py (or added by hand) exists before
+    AF411 lists it. When AF411 then does, its barcode says they are the same: set
+    the entry's `af411` number, exactly what the owner's "AF411 #" claim does, and
+    the claim merge in main() takes it from there.
+
+    Only entries with a barcode and no AF411 link yet can be claimed, and only by
+    one AF411 figure each. The checklist has no barcodes, so each new figure's
+    page is read once — a handful on an ordinary day. Returns [(fid, entry id)]."""
+    open_ = {}
+    for f in entries:
+        k = upc_key(f.get("upc"))
+        if k and str(f.get("id", "")).startswith("manual-") and not f.get("af411") and not f.get("af411_id"):
+            open_.setdefault(k, []).append(f)
+    if not open_:
+        return []
+    fetch = fetch or fetch_upc
+    claims, fetched = [], 0
+    for fid in sorted(fids):
+        s = scraped_by_id[fid]
+        num = re.search(r"(\d+)$", fid)
+        if not num:
+            continue
+        if not s.get("upc") and s.get("af411_url") and fetched < limit:
+            if fetched:
+                time.sleep(delay)
+            fetched += 1
+            s["upc"] = fetch(s["af411_url"])
+        hits = open_.get(upc_key(s.get("upc")), [])
+        if len(hits) == 1 and not hits[0].get("af411"):
+            hits[0]["af411"] = int(num.group(1))
+            claims.append((fid, hits[0]["id"]))
+        elif len(hits) > 1:
+            print(f"  ⚠ {fid}: UPC {s['upc']} is on {len(hits)} entries ({', '.join(h['id'] for h in hits)}), not merged")
+    return claims
+
+
 # ─── Main ─────────────────────────────────────────────────────────
 
 def main():
@@ -946,9 +997,21 @@ def main():
         m = re.search(r"(\d+)$", fid or "")
         return int(m.group(1)) if m else None
 
+    # v1.12.0: barcode claims first, so they go through the same merge below.
+    # Figures AF411 merely renamed aren't new; their pages aren't read again.
+    _known_nums = {_af411_num(f.get("id")) for f in existing + pending if not str(f.get("id", "")).startswith("manual-")}
+    _claimed_nums = {f.get("af411") for f in existing + pending}
+    upc_claims = claim_by_upc(
+        scraped_by_id,
+        {fid for fid in new_candidates if _af411_num(fid) not in _known_nums and _af411_num(fid) not in _claimed_nums},
+        existing + pending, args.delay)
+    for fid, target_id in upc_claims:
+        print(f"  ⇄ same barcode: '{fid}' is '{target_id}'")
+
     # v1.9: manual-claim merge. See header changelog for the policy.
+    # v1.12.0: figures still in the review queue can hold a claim too.
     claimed_by_num = {}
-    for f in existing:
+    for f in existing + pending:
         if str(f.get("id", "")).startswith("manual-") and isinstance(f.get("af411"), int):
             claimed_by_num.setdefault(f["af411"], f)
 
@@ -995,6 +1058,8 @@ def main():
     # unwritten change. See the v1.9.3 changelog: without this, the
     # "Everything is in sync!" early-return threw those merges away.
     claim_changed = [fid for fid, _, changes in claim_merged if changes]
+    # v1.12.0: …or into an entry of the review queue, which is its own file.
+    claim_changed_pending = [fid for fid, mid, changes in claim_merged if changes and mid in pending_ids]
     new_candidates -= claimed_ids
     # v1.9.2: pending_refresh was computed (line ~720) before claims are
     # resolved, so it can still hold ids this block is about to drop from
@@ -1368,7 +1433,7 @@ def main():
     # stayed committed in figures-pending.json despite the run reporting
     # "0 in pending queue." Any of the three reasons the queue can change
     # must trigger the write.
-    if new_for_pending or pending_refresh or claim_resolved_pending:
+    if new_for_pending or pending_refresh or claim_resolved_pending or claim_changed_pending:
         new_pending.sort(key=lambda f: (line_order.get(f.get("line", ""), 99), f.get("name", "")))
         atomic_write_text(PENDING_JSON, json.dumps(new_pending, indent=2, ensure_ascii=False))
         print(f"  ✓ Wrote {len(new_pending)} figures to figures-pending.json")

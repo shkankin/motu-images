@@ -192,6 +192,13 @@ and saves the same collection as the app in that browser. Click
   computers. Desktop browsers are sent there automatically; "Open the app
   view →" opts out, and the choice is remembered. `figures-editor.html`
   maintains the catalog and `deploy.html` is the release tool.
+- **Catalog watch** — two daily jobs look for new releases.
+  `scripts/sync_af411.py` reads ActionFigure411's checklists, and
+  `scripts/sync_retail.py` reads Mattel's two public stores. New figures
+  wait for review in `figures-pending.json`. Data the catalog is missing,
+  such as a barcode or a price, waits in `figures-suggestions.json` and
+  shows in the editor's Suggestions tab. Nothing enters the catalog until
+  it's accepted there.
 
 ## Data & privacy
 
