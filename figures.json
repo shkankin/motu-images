@@ -184,7 +184,7 @@
     "wave": "1",
     "af411_id": "battle-armor-man-at-arms-shadow-beast-14471",
     "af411": 14471,
-    "upc": "194735410675",
+    "upc": "194735410750",
     "bafOf": "manual-shadow-beast-baf-mxe1bv1n",
     "bafPart": "Right leg"
   },
@@ -930,7 +930,8 @@
     "slug": "manual-eldor-mw5ahfly",
     "source": "manual",
     "af411_id": "eldor-14487",
-    "af411": 14487
+    "af411": 14487,
+    "upc": "194735345908"
   },
   {
     "id": "eternia-playset-5229",
@@ -1261,7 +1262,8 @@
     "retail": 49,
     "slug": "fright-pit-playset-14048",
     "faction": "Evil Horde",
-    "source": "af411"
+    "source": "af411",
+    "upc": "194735377763"
   },
   {
     "id": "fright-zone-playset-11294",
@@ -1367,7 +1369,8 @@
     "retail": 22,
     "slug": "gray-13693",
     "faction": "Heroic Warriors",
-    "source": "af411"
+    "source": "af411",
+    "upc": "194735345892"
   },
   {
     "id": "grayskull-mania-12035",
@@ -4714,7 +4717,8 @@
     "slug": "manual-tauraton-mattel-creations-mrgr6544",
     "source": "manual",
     "af411": 14049,
-    "af411_id": "tauraton-14049"
+    "af411_id": "tauraton-14049",
+    "upc": "194735345977"
   },
   {
     "id": "teela-2398",
@@ -5349,7 +5353,8 @@
     "retail": 24.99,
     "slug": "whiplash-200x-cartoon-collection-13885",
     "faction": "Evil Warriors",
-    "source": "af411"
+    "source": "af411",
+    "upc": "194735333202"
   },
   {
     "id": "whiplash-cartoon-collection-11291",
@@ -8184,7 +8189,8 @@
     "retail": 27,
     "slug": "manual-masters-of-the-universe-evil-warriors-iqgur7mp",
     "faction": "Evil Warriors",
-    "source": "manual"
+    "source": "manual",
+    "upc": "194735355228"
   },
   {
     "id": "manual-evil-lyn-a9bee754",
@@ -8280,7 +8286,8 @@
     "retail": 27,
     "slug": "manual-masters-of-the-universe-he-man-battle-cat-2on60sr9",
     "faction": "Heroic Warriors",
-    "source": "manual"
+    "source": "manual",
+    "upc": "194735355112"
   },
   {
     "id": "manual-he-man-madsaki-mp7g7q9q",
