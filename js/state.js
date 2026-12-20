@@ -114,7 +114,7 @@ const FACTIONS = ['Heroic Warriors','Evil Warriors','Evil Horde','Snake Men','Gr
 // Malaysia, Mexico's Lili Ledy, Brazil's Estrela…), so it is recorded per
 // copy (cp.origin), not on the catalog entry. Shown on these lines only.
 const ORIGIN_LINES = new Set(['original', 'new-adventures']);
-const ORIGIN_COUNTRIES = ['Taiwan','Hong Kong','Malaysia','China','Indonesia','Mexico','Spain','Italy','France','Brazil','Argentina','Other'];
+const ORIGIN_COUNTRIES = ['Taiwan','Hong Kong','Malaysia','China','Indonesia','Mexico','USA','Spain','Italy','France','Brazil','Argentina','Other'];
 const CONDITIONS = ['Mint in Box','Mint on Card','Loose Complete','Loose Incomplete','Damaged','New/Sealed'];
 // v4.87: canonical accessory list. Covers classic MOTU loadouts — the
 // "Custom…" picker option lets users enter anything not listed. The list

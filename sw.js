@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.63 changelog:
+//   • CACHE bumped to v8.63. No service-worker logic change.
+//   • Country of Origin: USA added to the list (some Battle Armor Skeletors and a rare He-Man are
+//     stamped USA).
+//
 // v8.62 changelog:
 //   • CACHE bumped to v8.62. No service-worker logic change.
 //   • Figure screen: eBay prices are on Sold | Asking tabs, with a tile each for Sealed and Loose.
@@ -2869,7 +2874,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.62';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.63';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
