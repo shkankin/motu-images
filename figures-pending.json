@@ -23,6 +23,14 @@
         "upc": "194735244287",
         "sku": "HYD18",
         "seen": "2026-12-19"
+      },
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-beast-man-action-figure-hyd18",
+        "price": 17.99,
+        "upc": "194735244287",
+        "sku": "HYD18",
+        "seen": "2026-12-20"
       }
     ],
     "upc": "194735244287",
@@ -31,35 +39,32 @@
     ]
   },
   {
-    "id": "manual-he-man-and-skeletor-jrt38",
-    "name": "He-Man and Skeletor",
-    "sourceName": "He-Man and Skeletor",
-    "line": "chronicles",
-    "sourceLine": "chronicles",
+    "id": "manual-stranger-things-multipack-hvv72",
+    "name": "Stranger Things Multipack",
+    "sourceName": "Stranger Things Multipack",
+    "line": "origins",
+    "sourceLine": "origins",
     "group": "",
     "sourceGroup": "",
     "wave": "",
     "year": null,
-    "retail": 50,
-    "slug": "he-man-and-skeletor-jrt38",
+    "retail": 35,
+    "slug": "stranger-things-multipack-hvv72",
     "faction": "",
     "source": "retail",
-    "_addedToPending": 1797685372,
-    "_sourceTitle": "Masters of the Universe Chronicles He-Man and Skeletor Action Figure 2-Pack",
+    "_addedToPending": 1797730759,
+    "_sourceTitle": "Masters of the Universe Origins Stranger Things Multipack",
     "_sources": [
       {
         "store": "Mattel Creations",
-        "url": "https://creations.mattel.com/products/masters-of-the-universe-chronicles-he-man-and-skeletor-action-figure-2-pack-jrt38",
-        "price": 50,
-        "upc": "194735427642",
-        "sku": "JRT38",
-        "seen": "2026-12-19"
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-stranger-things-multipack-hvv72",
+        "price": 35,
+        "upc": "194735208692",
+        "sku": "HVV72",
+        "seen": "2026-12-20"
       }
     ],
-    "upc": "194735427642",
-    "_maybeSame": [
-      "manual-he-man-vs-skeletor-mt87cnmh"
-    ]
+    "upc": "194735208692"
   },
   {
     "id": "manual-anti-eternia-he-man-english-card-r9ybgw0y",
@@ -1288,9 +1293,9 @@
     "source": "manual"
   },
   {
-    "id": "manual-barbie-signature-teela-doll-in-fashions-jkg65",
-    "name": "Barbie Signature Teela Doll in Fashions",
-    "sourceName": "Barbie Signature Teela Doll in Fashions",
+    "id": "manual-hot-wheels-character-cars-5-pk-grm88",
+    "name": "Hot Wheels Character Cars 5 Pk",
+    "sourceName": "Hot Wheels Character Cars 5 Pk",
     "line": "",
     "sourceLine": "",
     "group": "",
@@ -1298,98 +1303,49 @@
     "wave": "",
     "year": null,
     "retail": 0,
-    "slug": "barbie-signature-teela-doll-in-fashions-jkg65",
+    "slug": "hot-wheels-character-cars-5-pk-grm88",
     "faction": "",
     "source": "retail",
-    "_addedToPending": 1797685483,
-    "_sourceTitle": "Barbie Signature Teela Collectible Doll in MOTU Movie Fashions",
+    "_addedToPending": 1797730836,
+    "_sourceTitle": "Hot Wheels Character Cars Motu 5 Pk",
     "_sources": [
       {
         "store": "Mattel Shop",
-        "url": "https://shop.mattel.com/products/barbie-masters-of-the-universe-teela-doll-jkg65",
-        "price": 59.4,
-        "upc": "194735349357",
-        "sku": "JKG65",
-        "seen": "2026-12-19"
+        "url": "https://shop.mattel.com/products/hot-wheels-motu-character-car-bundle-grm88-en-ca",
+        "price": null,
+        "upc": "887961908077",
+        "sku": "GRM88",
+        "seen": "2026-12-20"
       }
     ],
-    "upc": "194735349357",
-    "_maybeSame": [
-      "manual-teela-motu-x-barbie-signature-collection-mp7inn62"
-    ]
+    "upc": "887961908077"
   },
   {
-    "id": "manual-battle-for-eternia-playset-jkn95",
-    "name": "Battle For Eternia Playset",
-    "sourceName": "Battle For Eternia Playset",
+    "id": "manual-princess-of-power-she-ra-doll-jbj33",
+    "name": "Princess of Power She-Ra Doll",
+    "sourceName": "Princess of Power She-Ra Doll",
     "line": "",
     "sourceLine": "",
     "group": "",
     "sourceGroup": "",
     "wave": "",
     "year": null,
-    "retail": 0,
-    "slug": "battle-for-eternia-playset-jkn95",
+    "retail": 55,
+    "slug": "princess-of-power-she-ra-doll-jbj33",
     "faction": "",
     "source": "retail",
-    "_addedToPending": 1797685441,
-    "_sourceTitle": "Masters Of The Universe Battle For Eternia Playset, Castle Grayskull, Snake Mountain & Skeletor",
-    "_sources": [
-      {
-        "store": "Mattel Shop",
-        "url": "https://shop.mattel.com/products/masters-of-the-universe-battle-for-eternia-playset-jkn95",
-        "price": 86.39,
-        "upc": "194735353958",
-        "sku": "JKN95",
-        "seen": "2026-12-19"
-      }
-    ],
-    "upc": "194735353958",
-    "_maybeSame": [
-      "battle-for-eternia-skeletor-panthor-man-e-faces-2850",
-      "battle-for-eternia-13924"
-    ]
-  },
-  {
-    "id": "manual-man-at-arms-jkh95",
-    "name": "Man-At-Arms",
-    "sourceName": "Man-At-Arms",
-    "line": "",
-    "sourceLine": "",
-    "group": "",
-    "sourceGroup": "",
-    "wave": "",
-    "year": null,
-    "retail": 10,
-    "slug": "man-at-arms-jkh95",
-    "faction": "",
-    "source": "retail",
-    "_addedToPending": 1797685370,
-    "_sourceTitle": "Masters of the Universe 2026 Movie Man-At-Arms Action Figure",
+    "_addedToPending": 1797730707,
+    "_sourceTitle": "Masters of the Universe Princess of Power She-Ra Doll",
     "_sources": [
       {
         "store": "Mattel Creations",
-        "url": "https://creations.mattel.com/products/masters-of-the-universe-2026-movie-man-at-arms-action-figure-jkh95",
-        "price": 10,
-        "upc": "194735350476",
-        "sku": "JKH95",
-        "seen": "2026-12-19"
-      },
-      {
-        "store": "Mattel Shop",
-        "url": "https://shop.mattel.com/products/masters-of-the-universe-2026-movie-man-at-arms-action-figure-jkh95",
-        "price": 10.79,
-        "upc": "194735350476",
-        "sku": "JKH95",
-        "seen": "2026-12-19"
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-princess-of-power-she-ra-doll-jbj33",
+        "price": 55,
+        "upc": "194735261444",
+        "sku": "JBJ33",
+        "seen": "2026-12-20"
       }
     ],
-    "upc": "194735350476",
-    "_maybeSame": [
-      "man-at-arms-movie-13977",
-      "man-at-arms-14013",
-      "man-at-arms-idris-elba-13243",
-      "man-at-arms-sketchbook-14325"
-    ]
+    "upc": "194735261444"
   }
 ]

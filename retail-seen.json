@@ -193,15 +193,15 @@
   "creations:9120264978637": {
    "sku": "JKH95",
    "upc": "194735350476",
-   "to": "manual-man-at-arms-jkh95",
-   "as": "new",
+   "to": "man-at-arms-14013",
+   "as": "likely",
    "on": "2026-12-19"
   },
   "creations:9117569581261": {
    "sku": "JRT38",
    "upc": "194735427642",
-   "to": "manual-he-man-and-skeletor-jrt38",
-   "as": "new",
+   "to": "manual-he-man-vs-skeletor-mt87cnmh",
+   "as": "known",
    "on": "2026-12-19"
   },
   "creations:9119407833293": {
@@ -438,8 +438,8 @@
   "shop:15049417589101": {
    "sku": "JKN95",
    "upc": "194735353958",
-   "to": "manual-battle-for-eternia-playset-jkn95",
-   "as": "new",
+   "to": "battle-for-eternia-13924",
+   "as": "likely",
    "on": "2026-12-19"
   },
   "shop:15067529642349": {
@@ -508,8 +508,8 @@
   "shop:15063577690477": {
    "sku": "JKH95",
    "upc": "194735350476",
-   "to": "manual-man-at-arms-jkh95",
-   "as": "known",
+   "to": "man-at-arms-14013",
+   "as": "likely",
    "on": "2026-12-19"
   },
   "shop:15023368569197": {
@@ -676,8 +676,8 @@
   "shop:14967132946797": {
    "sku": "JKG65",
    "upc": "194735349357",
-   "to": "manual-barbie-signature-teela-doll-in-fashions-jkg65",
-   "as": "new",
+   "to": "manual-teela-motu-x-barbie-signature-collection-mp7inn62",
+   "as": "likely",
    "on": "2026-12-19"
   },
   "shop:14967132881261": {
@@ -742,6 +742,853 @@
    "to": "he-man-nicholas-galitzine-13549",
    "as": "known",
    "on": "2026-12-19"
+  },
+  "creations:9110534422733": {
+   "sku": "JKH94",
+   "upc": "194735350438",
+   "to": "mekaneck-13547",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9110526787789": {
+   "sku": "JKH93",
+   "upc": "194735350391",
+   "to": "skel-knight-13545",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9110524788941": {
+   "sku": "JKH92",
+   "upc": "194735350421",
+   "to": "skeletor-13542",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446806221": {
+   "sku": "JKH90",
+   "upc": "194735350414",
+   "to": "teela-13552",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446707917": {
+   "sku": "JKH89",
+   "upc": "194735350452",
+   "to": "he-man-nicholas-galitzine-13549",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446576845": {
+   "sku": "JKJ27",
+   "upc": "194735350742",
+   "to": "trap-jaw-sam-c-wilson-13561",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446478541": {
+   "sku": "JKJ23",
+   "upc": "194735350735",
+   "to": "skeletor-jared-leto-13553",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108346306765": {
+   "sku": "JJY03",
+   "upc": "194735344062",
+   "to": "manual-he-man-motu-x-barbie-signature-collection-mp7iowyf",
+   "as": "likely",
+   "on": "2026-12-20"
+  },
+  "creations:9108346208461": {
+   "sku": "JKG65",
+   "upc": "194735349357",
+   "to": "manual-teela-motu-x-barbie-signature-collection-mp7inn62",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108447264973": {
+   "sku": "JKJ26",
+   "upc": "194735350766",
+   "to": "he-man-nicholas-galitzine-13242",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446413005": {
+   "sku": "JKJ25",
+   "upc": "194735350773",
+   "to": "man-at-arms-idris-elba-13243",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108446314701": {
+   "sku": "JKJ24",
+   "upc": "194735350759",
+   "to": "tri-klops-kojo-attah-13244",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108440907981": {
+   "sku": "JKJ32",
+   "upc": "194735350797",
+   "to": "battle-cat-13245",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108346011853": {
+   "sku": "JMG59",
+   "upc": "194735376650",
+   "to": "beast-man-deluxe-13523",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9109661941965": {
+   "sku": "JKR64",
+   "upc": "194735355228",
+   "to": "manual-masters-of-the-universe-evil-warriors-iqgur7mp",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9107960660173": {
+   "sku": "JKN98",
+   "upc": "194735353989",
+   "to": "king-grayskull-13486",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108055523533": {
+   "sku": "JHJ98",
+   "upc": "194735333295",
+   "to": "zodac-200x-cartoon-collection-12848",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108055589069": {
+   "sku": "JHJ97",
+   "upc": "194735333356",
+   "to": "skeletor-200x-cartoon-collection-12847",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108055490765": {
+   "sku": "JHJ99",
+   "upc": "194735333165",
+   "to": "prince-adam-200x-cartoon-collection-12849",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9108055621837": {
+   "sku": "JHK11",
+   "upc": "194735333417",
+   "to": "clawful-200x-cartoon-collection-13003",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9107087491277": {
+   "sku": "JMG93",
+   "upc": "194735376896",
+   "to": "james-jean-floral-he-man-and-battle-cat-13313",
+   "as": "likely",
+   "on": "2026-12-20"
+  },
+  "creations:9107087294669": {
+   "sku": "JLN02",
+   "upc": "194735367771",
+   "to": "james-jean-coral-skeletor-and-panthor-13312",
+   "as": "likely",
+   "on": "2026-12-20"
+  },
+  "creations:9107087556813": {
+   "sku": "JHK21",
+   "upc": "194735345915",
+   "to": "laser-power-he-man-13263",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9022653399245": {
+   "sku": "JBJ33",
+   "upc": "194735261444",
+   "to": "manual-princess-of-power-she-ra-doll-jbj33",
+   "as": "new",
+   "on": "2026-12-20"
+  },
+  "creations:9099167727821": {
+   "sku": "JKC44",
+   "upc": "194735346554",
+   "to": "king-randor-cartoon-collection-12459",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104444031181": {
+   "sku": "JHK18",
+   "upc": "194735345953",
+   "to": "stonedar-13031",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104116515021": {
+   "sku": "JHJ84",
+   "upc": "194735333233",
+   "to": "keldor-12500",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104117006541": {
+   "sku": "JHJ83",
+   "upc": "194735333325",
+   "to": "despara-12499",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104116809933": {
+   "sku": "JHJ82",
+   "upc": "194735333394",
+   "to": "dragstor-12501",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104612786381": {
+   "sku": "JLV14",
+   "upc": "194735369485",
+   "to": "samurai-he-man-cartoon-collection-12143",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104116678861": {
+   "sku": "JKC45",
+   "upc": "194735346561",
+   "to": "queen-marlena-cartoon-collection-12977",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104447832269": {
+   "sku": "JHJ96",
+   "upc": "194735333462",
+   "to": "moss-man-200x-cartoon-collection-12502",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104116941005": {
+   "sku": "JHJ95",
+   "upc": "194735333240",
+   "to": "evil-lyn-200x-cartoon-collection-12503",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9104116056269": {
+   "sku": "JHJ94",
+   "upc": "194735333332",
+   "to": "man-at-arms-200x-cartoon-collection-12504",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9096453259469": {
+   "sku": "JJB49",
+   "upc": "194735338979",
+   "to": "teela-12882",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9100159221965": {
+   "sku": "JHK17",
+   "upc": "194735345922",
+   "to": "blast-attak-12884",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099166777549": {
+   "sku": "JHJ93",
+   "upc": "194735333448",
+   "to": "tri-klops-200x-cartoon-collection-12172",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099269079245": {
+   "sku": "JHJ92",
+   "upc": "194735333509",
+   "to": "stratos-200x-cartoon-collection-12171",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099167006925": {
+   "sku": "JHJ91",
+   "upc": "194735333219",
+   "to": "he-man-200x-cartoon-collection-12170",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099167957197": {
+   "sku": "JHJ80",
+   "upc": "194735333424",
+   "to": "mosquitor-12167",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099166810317": {
+   "sku": "JHJ81",
+   "upc": "194735333479",
+   "to": "mantenna-12168",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9099167367373": {
+   "sku": "JHJ79",
+   "upc": "194735333318",
+   "to": "anti-eternia-he-man-12166",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9097064939725": {
+   "sku": "JHK23",
+   "upc": "194735345939",
+   "to": "great-black-wizard-12852",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9096453488845": {
+   "sku": "JKH87",
+   "upc": "194735350377",
+   "to": "castle-grayskull-mark-taylor-11375",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9096453423309": {
+   "sku": "JKC46",
+   "upc": "194735346578",
+   "to": "multi-bot-deluxe-12232",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9096453325005": {
+   "sku": "JHK09",
+   "upc": "194735333493",
+   "to": "beast-man-200x-cartoon-collection-12169",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9096453292237": {
+   "sku": "JHK10",
+   "upc": "194735333400",
+   "to": "ram-man-200x-cartoon-collection-deluxe-12505",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8852633485517": {
+   "sku": "HPR01",
+   "upc": "194735165551",
+   "to": "leonardo-7892",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:9093473403085": {
+   "sku": "JCC41",
+   "upc": "194735267873",
+   "to": "dragstor-collectors-edition-12512",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8747425595597": {
+   "sku": "HPR02",
+   "upc": "194735165582",
+   "to": "donatello-7895",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8771961848013": {
+   "sku": "HYC51",
+   "upc": "194735243501",
+   "to": "mekaneck-7324",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8747426971853": {
+   "sku": "HYD18",
+   "upc": "194735244287",
+   "to": "manual-beast-man-hyd18",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8747427070157": {
+   "sku": "HPR04",
+   "upc": "194735165568",
+   "to": "man-at-arms-7894",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8852630798541": {
+   "sku": "HVV72",
+   "upc": "194735208692",
+   "to": "manual-stranger-things-multipack-hvv72",
+   "as": "new",
+   "on": "2026-12-20"
+  },
+  "shop:14967133110637": {
+   "sku": "JKJ26",
+   "upc": "194735350766",
+   "to": "he-man-nicholas-galitzine-13242",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133307245": {
+   "sku": "JKH90",
+   "upc": "194735350414",
+   "to": "teela-13552",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133274477": {
+   "sku": "JKJ24",
+   "upc": "194735350759",
+   "to": "tri-klops-kojo-attah-13244",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133471085": {
+   "sku": "JKJ32",
+   "upc": "194735350797",
+   "to": "battle-cat-13245",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133241709": {
+   "sku": "JJY03",
+   "upc": "194735344062",
+   "to": "manual-he-man-motu-x-barbie-signature-collection-mp7iowyf",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133405549": {
+   "sku": "JKJ25",
+   "upc": "194735350773",
+   "to": "man-at-arms-idris-elba-13243",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14967133372781": {
+   "sku": "JKJ04",
+   "upc": "194735350544",
+   "to": "battle-cat-13551",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14973047112045": {
+   "sku": "JHJ98",
+   "upc": "194735333295",
+   "to": "zodac-200x-cartoon-collection-12848",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14880042942829": {
+   "sku": "JKC44",
+   "upc": "194735346554",
+   "to": "king-randor-cartoon-collection-12459",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955020779885": {
+   "sku": "JKJ37",
+   "upc": "194735350834",
+   "to": "spikor-2026-movie-13443",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955020910957": {
+   "sku": "JKJ36",
+   "upc": "194735350865",
+   "to": "he-man-nick-galitzine-13442",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955020845421": {
+   "sku": "JKJ43",
+   "upc": "194735350919",
+   "to": "trap-jaw-2026-movie-deluxe-13438",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955020812653": {
+   "sku": "JKJ34",
+   "upc": "194735350810",
+   "to": "ram-man-jon-xue-zhang-fisto-jhannes-haukur-jhannesson-13441",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955021107565": {
+   "sku": "JKJ40",
+   "upc": "194735350872",
+   "to": "fright-fighter-2026-movie-13439",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955021042029": {
+   "sku": "JKJ33",
+   "upc": "194735350803",
+   "to": "2026-movie-4-pack-13440",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14955021009261": {
+   "sku": "JMJ22",
+   "upc": "194735377770",
+   "to": "he-man-and-sky-sled-2026-movie-13444",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14943850889581": {
+   "sku": "JHK01",
+   "upc": "194735333301",
+   "to": "orko-200x-cartoon-collection-13224",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14943850856813": {
+   "sku": "JHK00",
+   "upc": "194735333257",
+   "to": "teela-200x-cartoon-collection-13222",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14943850758509": {
+   "sku": "JHJ99",
+   "upc": "194735333165",
+   "to": "prince-adam-200x-cartoon-collection-12849",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14944438321517": {
+   "sku": "JFW94",
+   "upc": "194735307623",
+   "to": "cheetara-10554",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14944426721645": {
+   "sku": "HLB39",
+   "upc": "194735111459",
+   "to": "evil-lyn-skelesorc-5297",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14943887229293": {
+   "sku": "JKC46",
+   "upc": "194735346578",
+   "to": "multi-bot-deluxe-12232",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14943868649837": {
+   "sku": "JHK11",
+   "upc": "194735333417",
+   "to": "clawful-200x-cartoon-collection-13003",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14907060224365": {
+   "sku": "JHK02",
+   "upc": "194735333226",
+   "to": "mer-man-200x-cartoon-collection-13223",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14904879350125": {
+   "sku": "JLV13",
+   "upc": "194735369478",
+   "to": "scare-glow-13246",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14898728305005": {
+   "sku": "JJB51",
+   "upc": "194735338962",
+   "to": "beast-man-13253",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14898728337773": {
+   "sku": "JLV14",
+   "upc": "194735369485",
+   "to": "samurai-he-man-cartoon-collection-12143",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14898759074157": {
+   "sku": "JJB49",
+   "upc": "194735338979",
+   "to": "teela-12882",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14880042746221": {
+   "sku": "JHJ80",
+   "upc": "194735333424",
+   "to": "mosquitor-12167",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14880042615149": {
+   "sku": "JMJ19",
+   "upc": "194735377725",
+   "to": "panthor-man-12460",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14880042451309": {
+   "sku": "JMJ20",
+   "upc": "194735377732",
+   "to": "panthro-version-2-13005",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14880043139437": {
+   "sku": "JMJ18",
+   "upc": "194735377749",
+   "to": "lion-o-gold-armor-13004",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14870568698221": {
+   "sku": "JHJ79",
+   "upc": "194735333318",
+   "to": "anti-eternia-he-man-12166",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14861463748973": {
+   "sku": "JHK10",
+   "upc": "194735333400",
+   "to": "ram-man-200x-cartoon-collection-deluxe-12505",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14855426769261": {
+   "sku": "JHJ94",
+   "upc": "194735333332",
+   "to": "man-at-arms-200x-cartoon-collection-12504",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14855426670957": {
+   "sku": "JHJ82",
+   "upc": "194735333394",
+   "to": "dragstor-12501",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14855426638189": {
+   "sku": "JHJ84",
+   "upc": "194735333233",
+   "to": "keldor-12500",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14855426376045": {
+   "sku": "JHJ83",
+   "upc": "194735333325",
+   "to": "despara-12499",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14852757520749": {
+   "sku": "JKH87",
+   "upc": "194735350377",
+   "to": "castle-grayskull-mark-taylor-11375",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844774351213": {
+   "sku": "JHJ96",
+   "upc": "194735333462",
+   "to": "moss-man-200x-cartoon-collection-12502",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844774220141": {
+   "sku": "JHJ97",
+   "upc": "194735333356",
+   "to": "skeletor-200x-cartoon-collection-12847",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844774154605": {
+   "sku": "JHK09",
+   "upc": "194735333493",
+   "to": "beast-man-200x-cartoon-collection-12169",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844769960301": {
+   "sku": "JHJ95",
+   "upc": "194735333240",
+   "to": "evil-lyn-200x-cartoon-collection-12503",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844769927533": {
+   "sku": "JHJ92",
+   "upc": "194735333509",
+   "to": "stratos-200x-cartoon-collection-12171",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844769829229": {
+   "sku": "JHJ91",
+   "upc": "194735333219",
+   "to": "he-man-200x-cartoon-collection-12170",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14844769763693": {
+   "sku": "JHJ93",
+   "upc": "194735333448",
+   "to": "tri-klops-200x-cartoon-collection-12172",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14820962795885": {
+   "sku": "JGT19",
+   "upc": "194735321582",
+   "to": "starscream-armor-scare-glow-12134",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14820962763117": {
+   "sku": "JGT18",
+   "upc": "194735321605",
+   "to": "optimus-prime-armor-he-man-12114",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14748966781293": {
+   "sku": "JBP84",
+   "upc": "194735264926",
+   "to": "teela-11634",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14748966519149": {
+   "sku": "JBP85",
+   "upc": "194735265039",
+   "to": "hordak-11385",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14740683063661": {
+   "sku": "JFX01",
+   "upc": "194735307579",
+   "to": "skell-ra-skeletor-mumm-ra-10555",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14729191358829": {
+   "sku": "JGT17",
+   "upc": "194735321599",
+   "to": "bumblebee-armor-man-at-arms-11411",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14729191227757": {
+   "sku": "JGT16",
+   "upc": "194735321575",
+   "to": "megatron-armor-skeletor-11412",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14659888972141": {
+   "sku": "JBP79",
+   "upc": "194735264919",
+   "to": "king-randor-9392",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14659888808301": {
+   "sku": "JBP78",
+   "upc": "194735265008",
+   "to": "roboto-9391",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14645149696365": {
+   "sku": "JBM83",
+   "upc": "194735264391",
+   "to": "leech-cartoon-collection-9388",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14623602049389": {
+   "sku": "JBP76",
+   "upc": "194735265015",
+   "to": "fisto-9096",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14623602377069": {
+   "sku": "JBP75",
+   "upc": "194735264872",
+   "to": "flying-fist-he-man-9097",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:14623602213229": {
+   "sku": "JBM77",
+   "upc": "194735264445",
+   "to": "ram-man-cartoon-collection-8942",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8484077273253": {
+   "sku": "HYC56",
+   "upc": "194735243655",
+   "to": "thunder-punch-he-man-8416",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8767690834085": {
+   "sku": "HTN00",
+   "upc": "194735194292",
+   "to": "the-collector-cartoon-collection-8409",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8484076978341": {
+   "sku": "HYC53",
+   "upc": "194735243617",
+   "to": "emperor-hordak-8417",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8482288500901": {
+   "sku": "HYC50",
+   "upc": "194735243624",
+   "to": "king-keldor-7943",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8368672374949": {
+   "sku": "HYC52",
+   "upc": "194735243549",
+   "to": "tri-klops-7325",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8368668704933": {
+   "sku": "HYD26",
+   "upc": "194735244362",
+   "to": "she-ra-fan-favorite-7316",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:8229864472741": {
+   "sku": "HKM63",
+   "upc": "194735104277",
+   "to": "talon-fighter-point-dread-6223",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "shop:7648663437477": {
+   "sku": "GRM88",
+   "upc": "887961908077",
+   "to": "manual-hot-wheels-character-cars-5-pk-grm88",
+   "as": "new",
+   "on": "2026-12-20"
   }
  },
  "refused": {}

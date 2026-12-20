@@ -1,5 +1,133 @@
 {
   "version": 1,
-  "suggestions": {},
+  "suggestions": {
+    "man-at-arms-14013": {
+      "upc": [
+        {
+          "value": "194735350476",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-2026-movie-man-at-arms-action-figure-jkh95",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Masters of the Universe 2026 Movie Man-At-Arms Action Figure”"
+        },
+        {
+          "value": "194735350476",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-2026-movie-man-at-arms-action-figure-jkh95",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Masters of the Universe 2026 Movie Man-At-Arms Action Figure”"
+        }
+      ]
+    },
+    "battle-for-eternia-13924": {
+      "upc": [
+        {
+          "value": "194735353958",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-battle-for-eternia-playset-jkn95",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Masters Of The Universe Battle For Eternia Playset, Castle Grayskull, Snake Mountain & Skeletor”"
+        }
+      ]
+    },
+    "manual-teela-motu-x-barbie-signature-collection-mp7inn62": {
+      "upc": [
+        {
+          "value": "194735349357",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/barbie-masters-of-the-universe-teela-doll-jkg65",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Barbie Signature Teela Collectible Doll in MOTU Movie Fashions”"
+        },
+        {
+          "value": "194735349357",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-teela-doll-jkg65",
+          "seen": "2026-12-20",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-he-man-vs-skeletor-mt87cnmh": {
+      "upc": [
+        {
+          "value": "194735427642",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-chronicles-he-man-and-skeletor-action-figure-2-pack-jrt38",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Masters of the Universe Chronicles He-Man and Skeletor Action Figure 2-Pack”"
+        }
+      ]
+    },
+    "manual-he-man-motu-x-barbie-signature-collection-mp7iowyf": {
+      "upc": [
+        {
+          "value": "194735344062",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-he-man-doll-jjy03",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “Barbie Signature Masters of the Universe He-Man Doll”"
+        },
+        {
+          "value": "194735344062",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/barbie-masters-of-the-universe-he-man-doll-jjy03",
+          "seen": "2026-12-20",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "james-jean-floral-he-man-and-battle-cat-13313": {
+      "upc": [
+        {
+          "value": "194735376896",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/james-jean-he-man-and-battle-cat-2-pack-jmg93",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “James Jean Floral He-Man and Battle Cat”"
+        }
+      ]
+    },
+    "james-jean-coral-skeletor-and-panthor-13312": {
+      "upc": [
+        {
+          "value": "194735367771",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/james-jean-skeletor-and-panthor-2-pack-jln02",
+          "seen": "2026-12-20",
+          "note": "check packaging · listed as “James Jean Coral Skeletor and Panthor”"
+        }
+      ]
+    },
+    "samurai-he-man-cartoon-collection-12143": {
+      "upc": [
+        {
+          "value": "194735369485",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-he-man-action-figure-jlv14",
+          "seen": "2026-12-20",
+          "note": "check packaging"
+        },
+        {
+          "value": "194735369485",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-origins-200x-samurai-armor-he-man-jlv14",
+          "seen": "2026-12-20",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "dragstor-collectors-edition-12512": {
+      "upc": [
+        {
+          "value": "194735267873",
+          "store": "Mattel Creations",
+          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-dragstor-action-figure-jcc41",
+          "seen": "2026-12-20",
+          "note": "check packaging"
+        }
+      ]
+    }
+  },
   "dismissed": []
 }
