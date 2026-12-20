@@ -3889,7 +3889,7 @@ html {
   font-size: 12px; font-weight: 600;
 }
 
-/* ── v6.78: Waves in Progress — expandable missing-figure detail ──── */
+/* ── v6.78: Stats rows that open, and the figure chips in them ─────── */
 .wave-row { border-bottom: 1px solid color-mix(in srgb, var(--bd) 30%, transparent); }
 .wave-row-head {
   width: 100%; display: flex; align-items: center; gap: 10px;
@@ -4291,6 +4291,11 @@ select.ghost-input option { color: var(--t1); font-style: normal; }
 @media (hover: hover) { .stats-sec-head:hover, .wave-row-head:hover, button.kpi:hover { background: color-mix(in srgb, var(--acc) 7%, var(--bg3)); } }
 .wave-caret { display: inline-flex; flex-shrink: 0; color: var(--t3); transition: transform .2s; }
 .wave-caret.open { transform: rotate(90deg); }
+.coo-name { width: 84px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* v8.64 */
+.coo-name.unset { color: var(--t3); font-weight: 400; }
+.coo-bar { flex: 1; min-width: 0; }
+.coo-bar > div { height: 6px; min-width: 4px; background: var(--acc); border-radius: 3px; }
+.coo-n { min-width: 28px; text-align: right; font-size: 13px; font-weight: 700; color: var(--t1); }
 .wave-missing-chip.plain { background: var(--bg3); color: var(--t1); border-color: var(--bd); }
 
 /* v8.55: Collection Stats — four summary cards, the status bar, the price row. */

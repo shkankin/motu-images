@@ -115,6 +115,17 @@ const FACTIONS = ['Heroic Warriors','Evil Warriors','Evil Horde','Snake Men','Gr
 // copy (cp.origin), not on the catalog entry. Shown on these lines only.
 const ORIGIN_LINES = new Set(['original', 'new-adventures']);
 const ORIGIN_COUNTRIES = ['Taiwan','Hong Kong','Malaysia','China','Indonesia','Mexico','USA','Spain','Italy','France','Brazil','Argentina','Other'];
+// v8.64: every list filter with its "off" value — the one place to add one.
+// Reset, the Filter button's dot, the list cache and Back from a Stats list
+// all read this.
+const FILTERS = {
+  filterFaction: '',
+  filterLine: '',
+  filterStatus: '',
+  filterLoadout: '',   // v6.37: 'complete' | 'incomplete'. Only Owned figures with a loadout.
+  filterHas: '',       // v8.64: HAS_FILTERS keys (data.js), comma-joined; a figure must match all
+  filterOrigin: '',    // v8.64: a country, or 'none' = a copy without one
+};
 const CONDITIONS = ['Mint in Box','Mint on Card','Loose Complete','Loose Incomplete','Damaged','New/Sealed'];
 // v4.87: canonical accessory list. Covers classic MOTU loadouts — the
 // "Custom…" picker option lets users enter anything not listed. The list
@@ -432,13 +443,7 @@ const S = {
   screen: 'main',     // main | figure
   activeFig: null,
   search: '',
-  filterFaction: '',
-  filterLine: '',
-  filterStatus: '',
-  filterVariants: false,
-  // v6.37: 'complete' | 'incomplete' | '' (off). Implicit-owned — only
-  // matters for figures with status === 'owned' AND a defined loadout.
-  filterLoadout: '',
+  ...FILTERS,
   // v6.37: Filter sheet keeps the long Line list collapsed by default,
   // expanded inline by tapping the section header. UI-only state, not
   // persisted — defaults to collapsed each session.
@@ -529,5 +534,5 @@ window.getThemeTitles = getThemeTitles;
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  ICO, icon, ROOT, IMG, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, DEFAULT_TITLE, getThemeTitles
+  ICO, icon, ROOT, IMG, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, DEFAULT_TITLE, getThemeTitles
 };

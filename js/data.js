@@ -24,7 +24,7 @@ import { getCachedAskingPrice } from './pricing.js';
 import {
   S, store, ICO, icon, IMG, FIGS_URL, LOADOUTS_URL, AF411_PATHS_URL, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY,
   CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_KEY, LOADOUTS_CACHE_KEY, CACHE_TTL,
-  LINES, FACTIONS, CONDITIONS, ACCESSORIES, OPTIONAL_ACCESSORIES,
+  LINES, FACTIONS, CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES,
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX,
   THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP,
   ln, normalize, esc, jsArg, isSelecting, _clone,
@@ -2592,11 +2592,9 @@ const _derived = {
     if (S._hiddenKey == null) S._hiddenKey = S.hiddenItems.length ? S.hiddenItems.join('|') : '';
     return [
       S.tab, S.activeLine, S.activeSubline, S.search,
-      S.sortBy, S.filterFaction, S.filterStatus,
-      S.filterVariants ? 1 : 0, S.filterLine,
-      S.filterLoadout || '',
-      S.filterWave || '',
-      S.filterSeries || '',
+      S.sortBy, ...Object.keys(FILTERS).map(k => S[k]),
+      // v8.64: photos load after the list and don't bump _collVersion.
+      S.filterHas.includes('photo') ? Object.keys(S.customPhotos).join('|') : '',
       S.searchScope || '',
       S.figs.length, S._hiddenKey,
       S._collVersion,
@@ -2659,27 +2657,18 @@ function _computeSortedFigs() {
     return !!st && (S.filterStatus ? true : st !== 'wishlist');
   });
   if (S.filterLine) list = list.filter(f => f.line === S.filterLine);
-  // v6.68: wave checklist filter. Set via the Waves section in Stats (no
-  // chip UI in the filter sheet yet) — cleared by "Reset all filters".
-  if (S.filterWave) list = list.filter(f => String(f.wave || '') === String(S.filterWave));
-  // v7.89: narrow to one SERIES, set by Stats → "View whole wave". Without it
-  // that jump showed every series' wave N in the line at once — the same
-  // pooling bug the Waves panel had. Matched through SUBLINES so a series
-  // spanning group-name aliases keeps all its figures; a line with no subline
-  // config falls back to treating the value as a literal group name.
-  if (S.filterSeries) {
-    const sub = (SUBLINES[S.filterLine] || []).find(x => x.key === S.filterSeries);
-    const groups = sub ? (sub.groups || []) : [S.filterSeries];
-    list = list.filter(f => groups.includes(f.group || ''));
-  }
   if (S.filterFaction) list = list.filter(f => f.faction === S.filterFaction);
   if (S.filterStatus === 'unowned') list = list.filter(f => !S.coll[f.id]?.status);
   else if (S.filterStatus) list = list.filter(f => S.coll[f.id]?.status === S.filterStatus);
-  // v6.70: "Has variants" now means the structured model — figure is part
-  // of a variant family (has variants, or is one). Legacy copy-level
-  // free-text variant values still count so old data remains findable.
-  if (S.filterVariants) list = list.filter(f =>
-    f.variantOf || figVariants(f.id).length > 0 || /\w/.test(copyVariant(S.coll[f.id]) || ''));
+  if (S.filterHas) {
+    const on = S.filterHas.split(',');
+    const tests = HAS_FILTERS.filter(h => on.includes(h.key));
+    list = list.filter(f => tests.every(h => h.test(f)));
+  }
+  if (S.filterOrigin) {
+    const want = S.filterOrigin === 'none' ? '' : S.filterOrigin;
+    list = list.filter(f => copyOrigins(f).includes(want));
+  }
   // v6.37: loadout completeness filter. Implicit-owned and implicit-
   // has-loadout — figures without either silently drop out, since the
   // filter is meaningless for them.
@@ -2702,6 +2691,57 @@ function _computeSortedFigs() {
   const sb = S.sortBy;
   return _sortFigs(list, sb);
 }
+// v8.64: the copies behind an Owned or For Sale figure. Other statuses can
+// still hold copies from before, but the app doesn't show those.
+function _heldCopies(f) {
+  const c = S.coll[f.id];
+  if (c?.status !== 'owned' && c?.status !== 'for-sale') return [];
+  return isMigrated(c) && c.copies.length ? c.copies : [c];
+}
+// v8.64 (owner): the "Has" filters. Adding one here adds its chip.
+const HAS_FILTERS = [
+  { key: 'notes', label: 'Notes', test: f => _heldCopies(f).some(cp => /\S/.test(cp.notes || '')) },
+  { key: 'photo', label: 'Custom photo', test: f => !!S.customPhotos[f.id]?.length },
+  { key: 'copies', label: '2+ copies', test: f => _heldCopies(f).length > 1 },
+  // The build-a-figure itself, or a figure that comes with a piece of one.
+  { key: 'baf', label: 'Build-a-figure (BAF)', test: f => !!bafEntryOf(f) || bafPartsOf(f).length > 0 || /\(BAF\)/i.test(f.name) },
+  // v6.70: the structured model — figure is part of a variant family (has
+  // variants, or is one). Legacy copy-level free-text variant values still
+  // count so old data remains findable.
+  { key: 'variants', label: 'Variants', test: f => !!f.variantOf || figVariants(f.id).length > 0 || /\w/.test(copyVariant(S.coll[f.id]) || '') },
+];
+// v8.64: Country of Origin, one entry per copy you have; '' = not set, only on
+// the lines that ask for it. An imported "taiwan" counts as Taiwan.
+function copyOrigins(f) {
+  const ask = ORIGIN_LINES.has(f.line);
+  return _heldCopies(f).map(cp => {
+    const o = String(cp.origin || '').trim();
+    return ORIGIN_COUNTRIES.find(x => x.toLowerCase() === o.toLowerCase()) || o;
+  }).filter(o => o || ask);
+}
+// [{ origin, figs: Map(figure → copies), n: copies }], most copies first and
+// '' (not set) last.
+function originGroups() {
+  const by = new Map();
+  for (const f of S.figs) {
+    if (figIsHidden(f)) continue;
+    for (const o of copyOrigins(f)) {
+      if (!by.has(o)) by.set(o, { origin: o, figs: new Map(), n: 0 });
+      const g = by.get(o);
+      g.figs.set(f, (g.figs.get(f) || 0) + 1);
+      g.n++;
+    }
+  }
+  return [...by.values()].sort((a, b) => !a.origin - !b.origin || b.n - a.n || a.origin.localeCompare(b.origin));
+}
+// The heading a figure goes under when the list is sorted by country. The
+// number puts figures with no country after the ones that have one.
+function _originRank(f) {
+  const all = copyOrigins(f), set = [...new Set(all.filter(Boolean))].sort();
+  return set.length ? [0, set.join(' · ')] : all.length ? [1, 'Country not set'] : [2, 'Other figures'];
+}
+const originHeading = f => _originRank(f)[1];
+
 // v8.28: the search matcher on its own, so the "did you mean" suggestion can
 // count results for a corrected query with exactly the same rules.
 function _searchFilter(list, query, scope) {
@@ -2831,6 +2871,14 @@ function _sortFigs(list, sb) {
       return (a.year||9999)-(b.year||9999);
     });
   }
+  // v8.64 (owner): by country, then oldest first.
+  else if (sb === 'origin') {
+    const rank = new Map(list.map(f => [f, _originRank(f)]));
+    list.sort((a, b) => {
+      const ra = rank.get(a), rb = rank.get(b);
+      return ra[0] - rb[0] || ra[1].localeCompare(rb[1]) || (a.year || 9999) - (b.year || 9999) || a.name.localeCompare(b.name);
+    });
+  }
   else if (sb === 'added-desc') list.sort((a,b) => {
     const d = figAddedTs(b.id) - figAddedTs(a.id);
     return d !== 0 ? d : (b.year||0)-(a.year||0);
@@ -2882,7 +2930,9 @@ function getLineStats() {
   });
 }
 
-function hasFilters() { return S.search || S.filterFaction || S.filterStatus || S.filterVariants || S.filterLine || S.filterLoadout || S.filterWave || S.filterSeries; }
+// A filter is set. hasFilters() counts a search too.
+function filtersSet() { return Object.keys(FILTERS).some(k => S[k]); }
+function hasFilters() { return S.search || filtersSet(); }
 
 function progressRing(pct, size=48, color='var(--acc)') {
   const r = (size/2)-4, circ = 2*Math.PI*r;
@@ -4304,6 +4354,7 @@ function bafPieceName(f) {
 }
 
 export {
+  HAS_FILTERS, filtersSet, copyOrigins, originGroups, originHeading,
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
   parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS

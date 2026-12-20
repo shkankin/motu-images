@@ -864,12 +864,11 @@ registerAll({
   // v7.89: Identify-by-Photo removed (owner request — never worked well).
 
   // Stats sheet
-  'go-to-filtered':    (e, el, d) => window.goToFiltered?.(d.status),
+  'go-to-filtered':    (e, el, d) => window.goToFiltered?.(d.status, d.origin),
   'fetch-all-pricing': () => window.fetchAllOwnedPricing?.(),
   'export-gaps':       () => window.exportGaps?.(),
   'toggle-wave-expand':(e, el, d) => window.toggleWaveExpand?.(d.waveId),
   'toggle-stats-sec':  (e, el, d) => window.toggleStatsSec?.(d.sec),   // v8.42: collapsible Stats sections
-  'go-to-wave':        (e, el, d) => window.goToWave?.(d.line, d.wave, d.series),
 
   // Share sheet
   'copy-share-url':  () => window.copyShareURL?.(),

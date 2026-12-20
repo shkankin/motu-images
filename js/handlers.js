@@ -15,7 +15,7 @@ const onSearch = (...a) => window.onSearch?.(...a);
 
 import {
   S, store, ICO, icon, IMG, LINES, FACTIONS, KIDS_CORE_KEY, CUSTOM_FIGS_KEY,
-  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES,
+  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, FILTERS,
   ln, normalize, esc, _clone, isSelecting,
 } from './state.js';
 import {
@@ -1228,10 +1228,7 @@ function _neighborSig() {
   return [
     S.tab,
     S.search || '',
-    S.filterLine || '',
-    S.filterFaction || '',
-    S.filterStatus || '',
-    S.filterVariants ? '1' : '',
+    ...Object.keys(FILTERS).map(k => S[k]),   // v8.64: all of them
     S.searchScope || '',
     S.sortBy || '',
     S.viewMode || '',

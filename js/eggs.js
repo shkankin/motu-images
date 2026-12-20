@@ -8,7 +8,7 @@
 
 import {
   S, ICO, icon, ROOT, IMG, THEMES, store,
-  esc, normalize, getThemeTitles, ln, SUBLINES,
+  esc, normalize, getThemeTitles, ln, SUBLINES, FILTERS,
 } from './state.js';
 import {
   figById, figIsHidden, toggleHidden, clearOverrides, saveColl, rebuildFigIndex,
@@ -472,39 +472,14 @@ window.setViewMode = mode => { S.viewMode = mode; store.set('motu-view', mode); 
 window.listFrom = () => {
   if (!S.sheet || S.screen !== 'main' || history.state?.sheet !== S.sheet) return null;
   _keepSheetTop();
-  const { filterStatus, filterFaction, filterVariants, filterLine, filterLoadout, filterWave, filterSeries } = S;
-  return { listFrom: { sheet: S.sheet, filters: { filterStatus, filterFaction, filterVariants, filterLine, filterLoadout, filterWave, filterSeries } } };
+  return { listFrom: { sheet: S.sheet, filters: Object.fromEntries(Object.keys(FILTERS).map(k => [k, S[k]])) } };
 };
-window.goToFiltered = status => {
+window.goToFiltered = (status, origin) => {
   const from = window.listFrom();
   S.sheet = null;
-  S.search = ''; S.filterLine = ''; S.filterLoadout = '';   // v8.56: the counts tapped are for the whole collection
-  S.filterStatus = status;
-  S.filterFaction = '';
-  S.filterVariants = false;
-  S.filterWave = '';
-  S.filterSeries = '';   // v7.89: must clear alongside filterWave or it sticks
-  S.activeLine = null;
-  S.activeSubline = null;
-  S.tab = 'all';
-  S.savedScroll = 0;
-  S.barsHidden = false;
-  S.searchBarHidden = false;
-  pushNav(from);
-  render();
-};
-// v6.68: jump to a wave checklist from the Stats sheet. Shows the full
-// wave (owned + unowned, status dots intact) so it reads as a checklist.
-window.goToWave = (lineId, wave, series) => {
-  const from = window.listFrom();
-  S.sheet = null;
-  S.search = ''; S.filterLoadout = '';   // v8.56: the whole wave
-  S.filterStatus = '';
-  S.filterFaction = '';
-  S.filterVariants = false;
-  S.filterLine = lineId;
-  S.filterWave = String(wave);
-  S.filterSeries = series ? String(series) : '';   // v7.89: one series, not every series' wave N
+  // v8.56: the counts tapped are for the whole collection, so every other filter goes.
+  S.search = '';
+  Object.assign(S, FILTERS, { filterStatus: status || '', filterOrigin: origin || '' });
   S.activeLine = null;
   S.activeSubline = null;
   S.tab = 'all';

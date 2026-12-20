@@ -15,7 +15,7 @@ const refreshEditSheet = (...a) => window.refreshEditSheet?.(...a);
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, STATUSES,
   STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, CONDITIONS,
-  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY,
+  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS,
   ln, normalize, esc, jsArg, _clone, getThemeTitles,
 } from './state.js';
 import { bigGet } from './idb-store.js';
@@ -25,7 +25,7 @@ import {
 } from './photos.js';
 import {
   figById, figIsHidden, getStats, getSortedFigs, getLineStats,
-  hasFilters, getOverrideField, getOverridesFor, getAccAvail,
+  hasFilters, filtersSet, HAS_FILTERS, originGroups, getOverrideField, getOverridesFor, getAccAvail,
   entryCopyCount, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, getAllLocations,
   renderExportSheet, renderSheetBody,
@@ -810,13 +810,13 @@ function renderWishlistHistorySheet() {
 }
 
 // v8.54 (audit): filters set in this sheet — a search is separate (it has its
-// own box and ×), so it neither shows the Reset button nor gets reset by it.
-const _filtersSet = () => !!(S.filterFaction || S.filterStatus || S.filterVariants || S.filterLine || S.filterLoadout || S.filterWave || S.filterSeries);
+// own box and ×), so it neither shows the Reset button nor gets reset by it
+// (filtersSet in data.js).
 // How many figures the list behind the sheet shows now.
 function _filterFooter() {
   const n = getSortedFigs().length;
   const also = S.search ? `<div class="filter-foot-note">Searching “${esc(S.search.trim())}” too</div>` : '';
-  return (!n && _filtersSet()
+  return (!n && filtersSet()
     ? `<button class="btn btn-block" data-action="filter" data-filter-op="clear">No matches — reset filters</button>`
     : `<button class="btn btn-block btn-primary" data-action="close-sheet">${n ? `Show ${n.toLocaleString()} figure${n === 1 ? '' : 's'}` : 'No figures match'}</button>`) + also;
 }
@@ -831,7 +831,7 @@ function renderFilterSheet() {
   const lineFilter = S.filterLine || '';
   const lineExpanded = S._filterLineExpanded || !!lineFilter;
   let html = '';
-  if (_filtersSet()) {
+  if (filtersSet()) {
     html += `<button class="clear-all-btn" data-action="filter" data-filter-op="clear" style="width:100%;margin-bottom:14px">Reset all filters</button>`;
   }
 
@@ -874,10 +874,26 @@ function renderFilterSheet() {
   html += `<button class="chip ${lo==='complete'?'active':''}" data-action="filter" data-filter-op="loadout" data-filter-val="complete">Complete</button>`;
   html += `<button class="chip ${lo==='incomplete'?'active':''}" data-action="filter" data-filter-op="loadout" data-filter-val="incomplete">Incomplete</button>`;
 
-  // Misc binary toggles in a single row — Variants + Search Scope.
-  // Reduces the section count and surfaces both as small toggles.
-  html += '</div><div class="label text-upper text-dim text-xs" style="margin-bottom:8px">Misc</div><div class="chip-group">';
-  html += `<button class="chip ${S.filterVariants?'active':''}" data-action="filter" data-filter-op="variants" data-filter-val="${!S.filterVariants}">${S.filterVariants?'☑':'☐'} Has variants</button>`;
+  // v8.64 (owner): what a figure has. Tick more than one to narrow it further.
+  html += '</div><div class="label text-upper text-dim text-xs" style="margin-bottom:8px">Has</div><div class="chip-group">';
+  const has = S.filterHas.split(',');
+  HAS_FILTERS.forEach(h => {
+    const on = has.includes(h.key);
+    html += `<button class="chip ${on?'active':''}" data-action="filter" data-filter-op="has" data-filter-val="${h.key}" aria-pressed="${on}">${on?'☑':'☐'} ${h.label}</button>`;
+  });
+
+  // v8.64 (owner): only countries your copies have; hidden when none of your
+  // figures are from a line that asks.
+  const origins = originGroups().map(g => g.origin || 'none');
+  if (S.filterOrigin && !origins.includes(S.filterOrigin)) origins.push(S.filterOrigin);
+  if (origins.length) {
+    html += '</div><div class="label text-upper text-dim text-xs" style="margin-bottom:8px">Country of Origin</div><div class="chip-group">';
+    ['', ...origins].forEach(o => {
+      html += `<button class="chip ${S.filterOrigin===o?'active':''}" data-action="filter" data-filter-op="origin" data-filter-val="${esc(o)}">${o === 'none' ? 'Not set' : esc(o) || 'All'}</button>`;
+    });
+  }
+
+  html += '</div><div class="label text-upper text-dim text-xs" style="margin-bottom:8px">Search</div><div class="chip-group">';
   const scope = S.searchScope || 'all';
   html += `<button class="chip ${scope==='name'?'active':''}" data-action="filter" data-filter-op="searchScope" data-filter-val="${scope==='name'?'all':'name'}">${scope==='name'?'☑':'☐'} Name-only search</button>`;
   html += '</div>';
@@ -893,11 +909,15 @@ function renderFilterSheet() {
 // the same work that would happen on sheet-close anyway.
 window.patchFilter = (key, val) => {
   if (key === 'clear') {
-    S.filterFaction=''; S.filterStatus=''; S.filterVariants=false; S.filterLine=''; S.filterLoadout=''; S.filterWave=''; S.filterSeries='';
+    Object.assign(S, FILTERS);
   } else if (key === 'line')     S.filterLine = val;
   else if (key === 'faction')    S.filterFaction = val;
   else if (key === 'status')     S.filterStatus = val;
-  else if (key === 'variants')   S.filterVariants = val;
+  else if (key === 'origin')     S.filterOrigin = val;
+  else if (key === 'has') {
+    const on = S.filterHas.split(',');
+    S.filterHas = HAS_FILTERS.map(h => h.key).filter(k => on.includes(k) !== (k === val)).join(',');
+  }
   else if (key === 'loadout')    S.filterLoadout = val;   // v6.37: '' | 'complete' | 'incomplete'
   else if (key === 'toggleLineExpand') S._filterLineExpanded = !S._filterLineExpanded;
   else if (key === 'searchScope') {
@@ -924,6 +944,8 @@ function renderSortSheet() {
     {v:'wave',l:'Wave'},{v:'name',l:'Name A → Z'},{v:'name-desc',l:'Name Z → A'},
     {v:'retail',l:'Price (low → high)'},{v:'retail-desc',l:'Price (high → low)'},
   ];
+  // v8.64 (owner): offered once a copy has a country (or it's the current sort).
+  if (S.sortBy === 'origin' || originGroups().some(g => g.origin)) opts.push({v:'origin',l:'Country of Origin'});
   // v8.04: only offered once something is on order (or it's the current sort).
   if (S.sortBy === 'expected' || Object.values(S.coll).some(c => c?.status === 'ordered')) {
     opts.push({v:'expected',l:'Expected date — orders first'});

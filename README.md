@@ -167,10 +167,11 @@ and saves the same collection as the app in that browser. Click
 </p>
 
 - **Collection** — owned, ordered and for-sale figures with spending
-  totals, a strip of recent changes, list or grid view, and rich sorting.
+  totals, a strip of recent changes, list or grid view, and rich sorting
+  and filtering (notes, custom photos, build-a-figures, country of origin).
 - **Lines** — progress for each line and subline; hide the lines you
   don't collect.
-- **Stats** — completion, waves in progress, spending by year, an
+- **Stats** — completion, country of origin, spending by year, an
   activity timeline, a market-value dashboard, a collection-worth chart,
   and a list of missing details.
 - **Pricing** — an optional self-hosted pricing service fetches eBay sold

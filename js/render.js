@@ -41,7 +41,7 @@ import {
 import {
   figById, figVariants, figIsHidden, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, entryCopyCount,
-  getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, progressRing,
+  getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, filtersSet, originHeading, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
   getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
@@ -680,13 +680,13 @@ function renderMain() {
   const stats = getStats();
   // v7.100: Filter/Sort do nothing on the Lines grid — hide them there (search widens to fill the row).
   const onLinesHome = S.tab === 'lines' && !S.activeLine;
-  const sortBase = S.sortBy === 'expected' ? 'Expected' : S.sortBy === 'added-desc' ? 'Added' : S.sortBy.includes('year') ? 'Year' : S.sortBy === 'wave' ? 'Wave' : S.sortBy.includes('name') ? 'Name' : 'Price';
+  const sortBase = S.sortBy === 'expected' ? 'Expected' : S.sortBy === 'added-desc' ? 'Added' : S.sortBy.includes('year') ? 'Year' : S.sortBy === 'wave' ? 'Wave' : S.sortBy === 'origin' ? 'Country' : S.sortBy.includes('name') ? 'Name' : 'Price';
   const sortDesc = /-desc$/.test(S.sortBy);
   const sortLabel = sortBase + (sortDesc ? ' ↓' : ' ↑');   // v7.100: show the direction
   const hf = hasFilters();
   // v7.96: the Filter button's active state means a FILTER is set — typing a
   // search no longer lights it (hasFilters() also counts S.search).
-  const filtersOnly = !!(S.filterFaction || S.filterStatus || S.filterVariants || S.filterLine || S.filterLoadout || S.filterWave || S.filterSeries);
+  const filtersOnly = filtersSet();
   const syncCls = S.isOffline ? 'offline' : (S.syncStatus === 'syncing' ? 'syncing' : S.syncStatus === 'ok' ? 'sync-ok' : S.syncStatus === 'err' ? 'sync-err' : '');
   const syncClick = S.isOffline ? 'sync-offline' : 'sync-now';
   const syncTitle = S.isOffline ? 'Offline' : 'Sync';
@@ -730,7 +730,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.63</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.64</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1670,14 +1670,15 @@ function renderFigItem(f, standalone = false) {
   return S.viewMode === 'grid' ? renderFigCard(f, standalone) : renderFigRow(f, standalone);
 }
 
-function yearHeader(year) {
-  return `<div style="padding:12px 4px 6px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;border-bottom:1px solid var(--bd);margin-bottom:4px">${esc(year || 'Unknown')}</div>`;   // v8.23 (#8)
+function listHeader(text) {
+  return `<div style="padding:12px 4px 6px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;border-bottom:1px solid var(--bd);margin-bottom:4px">${esc(text || 'Unknown')}</div>`;   // v8.23 (#8)
 }
 
-function renderFigsWithHeaders(figs, renderFn) {
-  const showHeaders = !S.search && (S.sortBy === 'year' || S.sortBy === 'year-desc') && S.viewMode === 'list';
+// `prev`: the figure just above, when this is the second part of a list.
+function renderFigsWithHeaders(figs, renderFn, prev) {
+  const byOrigin = S.sortBy === 'origin';   // v8.64: country headings
+  const showHeaders = !S.search && (byOrigin || S.sortBy === 'year' || S.sortBy === 'year-desc') && S.viewMode === 'list';
   let html = '';
-  let lastYear = null;
   // v6.82: normalize year for header grouping. Catalog years are ints, but
   // overrides/custom figures created via some paths can persist a STRING
   // year (e.g. "2026"). Strict !== then treated "2026" and 2026 as different
@@ -1685,11 +1686,13 @@ function renderFigsWithHeaders(figs, renderFn) {
   // figures. Compare (and display) a normalized key so same-year figures
   // group together regardless of how the value was stored.
   const yearKey = (y) => (y === '' || y == null) ? '' : String(y).trim();
+  const keyOf = f => !showHeaders ? null : byOrigin ? originHeading(f) : yearKey(f.year);
+  let lastKey = prev ? keyOf(prev) : null;   // v8.64 FIX: the heading was repeated where the two parts meet
   figs.forEach(f => {
-    const yk = yearKey(f.year);
-    if (showHeaders && yk !== lastYear) {
-      lastYear = yk;
-      html += yearHeader(f.year);
+    const key = keyOf(f);
+    if (key !== lastKey) {
+      lastKey = key;
+      html += listHeader(key);
     }
     html += renderFn(f);
   });
@@ -1890,7 +1893,7 @@ function renderFigList() {
         requestAnimationFrame(() => {
           const container = document.getElementById('figListRest');
           if (!container || gen !== _figListGen) return;   // v8.25 (#14)
-          container.innerHTML = renderFigsWithHeaders(rest, renderFigItem);
+          container.innerHTML = renderFigsWithHeaders(rest, renderFigItem, first[first.length - 1]);
           bindLongPress(container);
         });
       }
@@ -2649,7 +2652,7 @@ window.renderContent = renderContent;
 
 // ── Exports ─────────────────────────────────────────────────
 // v6.79: trimmed to names actually imported by other modules. Several
-// render helpers (renderFigRow/Card, renderCopyCard, yearHeader, etc.)
+// render helpers (renderFigRow/Card, renderCopyCard, listHeader, etc.)
 // are internal-only and were dropped from this list — they're still
 // defined and used within render.js, just no longer part of the public
 // surface, which keeps the module boundary honest.

@@ -3,17 +3,17 @@
 // ════════════════════════════════════════════════════════════════════
 // Self-contained: renderStatsSheet() builds the entire Collection Stats
 // sheet body (status breakdown, collection-value dashboard, by-line bars,
-// waves-in-progress, and the activity/spend charts). Two window-exposed
+// country of origin, and the activity/spend charts). Two window-exposed
 // companions live here too: fetchAllOwnedPricing (bulk price fetch) and
-// toggleWaveExpand (waves drill-down). Cross-module data comes through
-// explicit imports below; render() / openFig() / goToWave() etc. are
+// toggleWaveExpand (rows that open). Cross-module data comes through
+// explicit imports below; render() / openFig() etc. are
 // reached via window.* (already bridged in app.js) to avoid a circular
 // import with render.js.
 
-import { S, store, esc, ln, icon, ICO, jsArg, SUBLINES } from './state.js';
+import { S, store, esc, ln, icon, ICO, jsArg, ORIGIN_LINES } from './state.js';
 import {
   getStats, getLineStats, getSoldLog, figIsHidden, isMigrated, figById, orderDue, getVendorOf,
-  isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures, ownedPct, collSavesSuspended,
+  isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures, ownedPct, collSavesSuspended, originGroups,
 } from './data.js';
 import {
   getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
@@ -492,100 +492,33 @@ function _renderStats() {
     html = '';
   }
 
-  // ── v6.68: Waves in Progress ─────────────────────────────────────
-  // Collectors complete by wave; this surfaces every line+wave the user
-  // has started but not finished (0 < owned < total). v6.78: each row is
-  // now tap-to-expand, listing the specific missing figures inline so the
-  // section answers "what am I missing" without leaving the sheet. The
-  // figure name still deep-links to that figure; a "View whole wave"
-  // affordance jumps to the filtered checklist (goToWave).
+  // ── v8.64 (owner): Country of Origin ─────────────────────────────
+  // Where the copies you have were made, on the lines that record it. Replaced
+  // "Waves in progress" here: the catalog's waves are incomplete.
   {
-    // v7.89: grouped by SERIES, not just line. Waves are numbered per series,
-    // so "line + wave" pooled unrelated series together — measured on the live
-    // catalog, 52 of 99 buckets mixed 2+ series, e.g. "Original · Wave 1" was
-    // She-Ra + Commemorative + Vehicles + Action Figures counted as one wave.
-    // The series is resolved through SUBLINES, i.e. the series AS THE APP
-    // PRESENTS IT, so group-name aliases the subline config already merges
-    // (Original's 'Vehicles and Playsets' vs 'Vehicles & Playsets') stay one
-    // series here too. Lines with no subline config fall back to the group.
-    const seriesOf = f => {
-      const g = f.group || '';
-      const sub = (SUBLINES[f.line] || []).find(s => (s.groups || []).includes(g));
-      return sub ? { key: sub.key, label: sub.label, group: g } : { key: g, label: g, group: g };
-    };
-    const waveAgg = {}; // "line\x00series\x00wave" → {line, series, seriesLabel, group, wave, total, owned, missing:[figs]}
-    for (const f of S.figs) {
-      if (figIsHidden(f) || !f.wave) continue;
-      const ser = seriesOf(f);
-      const k = f.line + '\x00' + ser.key + '\x00' + f.wave;
-      const a = waveAgg[k] || (waveAgg[k] = { line: f.line, series: ser.key, seriesLabel: ser.label, group: ser.group, wave: String(f.wave), total: 0, owned: 0, missing: [] });
-      a.total++;
-      const st = S.coll[f.id]?.status;
-      if (st === 'owned' || st === 'for-sale') a.owned++;
-      else a.missing.push(f);
-    }
-    const lineIdx = id => { const i = S.lineOrder.indexOf(id); return i === -1 ? 99 : i; };
-    const inProgress = Object.values(waveAgg)
-      .filter(a => a.owned > 0 && a.owned < a.total)
-      .sort((a, b) => lineIdx(a.line) - lineIdx(b.line) ||
-        a.seriesLabel.localeCompare(b.seriesLabel) ||
-        ((parseFloat(a.wave) || 99) - (parseFloat(b.wave) || 99)) ||
-        a.wave.localeCompare(b.wave));
-    if (inProgress.length) {
-      // v7.91: was the first 14 waves in line order plus an un-tappable
-      // "+N more" — in practice Origins and nothing else. Now grouped by
-      // line, each collapsible; the first line starts open.
-      const byLine = [];
-      for (const a of inProgress) {
-        let g = byLine[byLine.length - 1];
-        if (!g || g.line !== a.line) byLine.push(g = { line: a.line, waves: [] });
-        g.waves.push(a);
-      }
-      html += `<div style="font-size:11px;color:var(--t3);margin-bottom:6px">Tap a wave to see what you're missing.</div>`;
-      byLine.forEach((g, gi) => {
-        const gid = 'wl_' + String(g.line).replace(/[^\w]/g, '');
-        html += `<button class="wave-row-head" ${_rowAttrs(gid, gi === 0)} style="color:var(--t1);font-size:13px;font-weight:700">
-          <span style="flex:1">${esc(ln(g.line))}</span>
-          <span style="font-size:11px;font-weight:400;color:var(--t3)">${g.waves.length} in progress</span>
-          ${_rowCaret(gid, gi === 0)}
-        </button>
-        <div ${_rowPanel(gid, 'padding-left:10px', gi === 0)}>`;
-      g.waves.forEach(a => {
-        const pctW = Math.round(a.owned / a.total * 100);
-        const missing = a.total - a.owned;
-        // v7.89: series in the id too — two series can share a wave number.
-        const wid = `wave_${esc(a.line)}_${esc(a.series)}_${esc(a.wave)}`.replace(/[^\w]/g, '');
-        // Missing-figure chips, name-sorted; each deep-links to the figure.
-        const missList = _withDisambig(a.missing
-          .slice()
-          .sort((x, y) => x.name.localeCompare(y.name)))
-          .map(m => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(m.id)}" title="${esc(m.name)}">${esc(m.name)}${S.coll[m.id]?.status === 'ordered' ? ' · on order' : ''}</button>`)   // v8.57
-          .join('');
+    const groups = originGroups();
+    if (groups.length) {
+      const set = groups.filter(g => g.origin);
+      const n = set.reduce((a, g) => a + g.n, 0), total = groups.reduce((a, g) => a + g.n, 0);
+      for (const g of groups) {
+        const name = g.origin || 'Not set';
+        const wid = 'coo_' + g.origin.replace(/[^a-z0-9]/gi, ch => '_' + ch.charCodeAt(0));
+        const figs = _withDisambig([...g.figs].map(([f, k]) => ({ id: f.id, name: f.name, k })).sort((a, b) => a.name.localeCompare(b.name)));
         html += `<div class="wave-row">
-          <button class="wave-row-head" ${_rowAttrs(wid)}>
-            <div style="flex:1;min-width:0">
-              <div style="font-size:12px;font-weight:600;color:var(--t1);margin-bottom:4px">${a.seriesLabel ? esc(a.seriesLabel) + ' · ' : ''}Wave ${esc(a.wave)}</div>
-              <div style="height:3px;background:var(--bd);border-radius:2px;overflow:hidden">
-                <div style="height:100%;width:${pctW}%;background:var(--acc);border-radius:2px"></div>
-              </div>
-            </div>
-            <div style="text-align:right;flex-shrink:0;display:flex;align-items:center;gap:8px">
-              <div>
-                <div style="font-size:12px;font-weight:700;color:var(--gold)">${a.owned}/${a.total}</div>
-                <div style="font-size:var(--fs-xs);color:var(--t3)">${missing} to go</div>
-              </div>
-              ${_rowCaret(wid)}
-            </div>
+          <button class="wave-row-head" ${_rowAttrs(wid)} aria-label="${esc(name)}: ${g.n} ${g.n === 1 ? 'copy' : 'copies'}. Show figures">
+            <div class="coo-name${g.origin ? '' : ' unset'}">${esc(name)}</div>
+            <div class="coo-bar">${g.origin ? `<div style="width:${g.n / set[0].n * 100}%"></div>` : ''}</div>
+            <div class="coo-n">${g.n}</div>
+            ${_rowCaret(wid)}
           </button>
           <div class="wave-missing" ${_rowPanel(wid)}>
-            <div class="wave-missing-chips">${missList}</div>
-            <button class="wave-viewall" data-action="go-to-wave" data-line="${esc(a.line)}" data-wave="${esc(a.wave)}" data-series="${esc(a.series)}">View whole wave →</button>
+            <div class="wave-missing-chips">${figs.map(x => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(x.id)}">${esc(x.name)}${x.k > 1 ? ` ×${x.k}` : ''}</button>`).join('')}</div>
+            <button class="wave-viewall" data-action="go-to-filtered" data-origin="${esc(g.origin || 'none')}">Open as a list →</button>
           </div>
         </div>`;
-      });
-        html += `</div>`;
-      });
-      sections.push(['waves', 'Waves in progress', `${inProgress.length} wave${inProgress.length === 1 ? '' : 's'}`, html]);
+      }
+      html += `<div class="st-note" style="margin-top:8px">Counts your ${[...ORIGIN_LINES].map(id => esc(ln(id))).join(' and ')} copies. Set a copy's country on its figure's screen.</div>`;
+      sections.push(['origin', 'Country of Origin', `${n} of ${total} set`, html]);
       html = '';
     }
   }

@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.64 changelog:
+//   • CACHE bumped to v8.64. No service-worker logic change.
+//   • Stats: Country of Origin replaces Waves in progress. Copies per country and how many are
+//     not set; each row opens to its figures and can be shown as a list.
+//   • Filter: Notes, Custom photo, 2+ copies, Build-a-figure (BAF) and Country of Origin.
+//   • Sort: Country of Origin, with a heading per country in list view.
+//   • Fixed: in long lists sorted by year, one year's heading was printed twice.
+//
 // v8.63 changelog:
 //   • CACHE bumped to v8.63. No service-worker logic change.
 //   • Country of Origin: USA added to the list (some Battle Armor Skeletors and a rare He-Man are
@@ -2874,7 +2882,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.63';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.64';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
