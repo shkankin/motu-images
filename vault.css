@@ -4023,23 +4023,30 @@ html {
 .share-fab { left: auto; right: 16px; }
 
 /* v8.60: figure screen eBay prices — a small card under the status buttons. */
-.market-line { background: var(--bg2); border: 1px solid var(--bd); border-radius: 14px; padding: 10px 14px 4px; margin: 0 0 var(--sp-4); }
-.market-line .mk-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; }
+.market-line { background: var(--bg2); border: 1px solid var(--bd); border-radius: 14px; padding: 10px 14px 2px; margin: 0 0 var(--sp-4); }
+.market-line .mk-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 38px; }
 .market-line .mk-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); }
 .market-line .mk-cap { font-size: var(--fs-xs); color: var(--t3); }
-.market-line > .mk-cap { padding: 2px 0 10px; }
-.market-line .mk-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.market-line .mk-table td, .market-line .mk-table th { padding: 2px 6px 2px 0; text-align: left; vertical-align: baseline; font-size: var(--fs-xs); font-weight: 400; color: var(--t3); }
-.market-line .mk-table tr > :first-child { width: 58px; }
-.market-line .mk-table th[scope=row] { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.market-line .mk-price { font-size: var(--fs-xl); font-weight: 700; color: var(--t1); }
+.market-line > .mk-cap { padding: 4px 0 10px; }
+.market-line .mk-tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 2px; background: var(--bg3); border: 1px solid var(--bd); border-radius: 999px; }
+.market-line .mk-tab { position: relative; min-height: 0; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--t2); font-size: var(--fs-md); font-weight: 700; }
+.market-line .mk-tab::after { content: ''; position: absolute; inset: -6px 0; }
+.market-line .mk-tab.on { background: var(--acc-fill, var(--acc)); color: var(--btn-t); }
+.market-line .mk-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 10px; margin-top: var(--sp-2); font-variant-numeric: tabular-nums; }
+.market-line .mk-tile { background: var(--bg3); border: 1px solid var(--bd); border-radius: 12px; padding: 9px 11px; container-type: inline-size; }
+.market-line .mk-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; font-size: var(--fs-xs); color: var(--t3); }
+.market-line .mk-cond { font-weight: 700; color: var(--t2); }
+/* 22px, or smaller when the longest price (--n characters, up to .58em each) wouldn't fit the tile. */
+.market-line .mk-price { font-size: 22px; font-size: min(22px, calc(100cqi / (var(--n) * .58))); line-height: 29px; font-weight: 700; color: var(--t1); white-space: nowrap; }
 .market-line .mk-sold .mk-price { color: var(--gold); }
-.market-line .mk-table .mk-dim { font-weight: 500; }
-.market-line .mk-table .mk-none { font-size: var(--fs-xl); }
+.market-line .mk-tiles .mk-none { color: var(--t3); }
+.market-line .mk-alt { font-size: var(--fs-xs); color: var(--t3); }
+.market-line .mk-alt b { font-weight: 700; color: var(--t2); }
 .market-line .mk-n { white-space: nowrap; }
 .market-line .mk-one { color: var(--or); font-weight: 600; }
 [data-theme="light"] .market-line .mk-one { color: color-mix(in srgb, var(--or) 75%, #000); }
-.market-line .mk-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--sp-3); min-height: 36px; }
+.market-line .mk-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; }
+.market-line .mk-links { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--sp-3); }
 .market-line .mk-btn { flex-shrink: 0; min-height: 0; border: 1px solid var(--bd); background: var(--bg3); color: var(--t2); }
 .market-line .mk-round { width: 32px; min-width: 0; height: 32px; border-radius: 50%; display: grid; place-items: center; padding: 0; position: relative; }
 .market-line .mk-round::after { content: ''; position: absolute; inset: -6px; }

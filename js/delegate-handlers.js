@@ -232,6 +232,7 @@ registerAll({
   'share-figure':    (e, el, d) => window.shareFigure?.(d.figId),   // v8.02: detail screen share button
   'check-sold-price': (e, el, d) => window.checkSoldPrice?.(d.figId),  // v8.11: figure screen eBay line
   'retry-market-line': (e, el, d) => window.retryMarketLine?.(d.figId), // v8.13: after a failed lookup
+  'set-market-tab': (e, el, d) => window.setMarketTab?.(d.figId, d.tab),   // v8.62: Sold | Asking on the price card
   'open-ebay-sales': (e, el, d) => window.openEbaySales?.(d.figId),     // v8.18: the sales behind the Sold price
   'open-ebay-listings': (e, el, d) => window.openEbayListings?.(d.figId),   // v8.52: the listings behind the Asking price
   'ctx-select':      (e, el, d) => { window.dismissContextMenu?.(); window.enterSelectModeWith?.(d.figId); },

@@ -472,62 +472,81 @@ export function renderMarketLine(f) {
     });
   }
   const d = cached?.data;
-  const card = (btn, body) => `<div class="market-line"><div class="mk-head"><h3 class="mk-title">eBay prices</h3>${btn}</div>${body}</div>`;
+  const card = (btn, body, title = 'eBay prices') => `<div class="market-line"><div class="mk-head"><h3 class="mk-title">${title}</h3>${btn}</div>${body}</div>`;
   if (!d && _mkFailed.has(f.id)) {
     return card(`<button class="mk-btn mk-pill" data-action="retry-market-line" data-fig-id="${esc(f.id)}">Retry</button>`,
       `<div class="mk-cap">${navigator.onLine === false ? 'No connection — no saved eBay price for this figure' : 'Couldn’t load eBay prices'}</div>`);
   }
-  // v8.18: Sold (what it actually went for) over Asking (what it's listed at
+  // v8.18: Sold (what it actually went for) and Asking (what it's listed at
   // now), never one or the other: the gap between them is the useful part.
+  // v8.62: on two tabs (owner's pick of Gemini's Option A), so each tile also
+  // names the other tab's price. Only one kind of price: no tabs.
   const soldB = d ? _soldOf(d) : null;
   const askB  = d ? _askingOf(d) : null;
+  const tabs = !!(soldB && askB);
+  const onSold = !!soldB && !(tabs && S._mkAsk === f.id);
   const sales = d?.sold?.sales || [];
   const paidLookup = !!d?.sold?.apifyAsof || d?.source === 'ebay-sold';   // "Check sold" already used
   const pending = _soldInflight.has(f.id) || (isPricePending(f.id) && (cached?.age ?? Infinity) < 3 * 60 * 1000);
   const cnt = b => (b?.sealed?.n || 0) + (b?.loose?.n || 0);
   const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const btn = pending
+  const seg = (t, on) => `<button class="mk-tab${on ? ' on' : ''}" data-action="set-market-tab" data-fig-id="${esc(f.id)}" data-tab="${t}" aria-pressed="${on}">${t === 'sold' ? 'Sold' : 'Asking'}</button>`;
+  const head = tabs ? `<div class="mk-tabs" role="group" aria-label="Which eBay prices">${seg('sold', onSold)}${seg('asking', !onSold)}</div>`
+    : d && !paidLookup && !pending ? `<button class="mk-btn mk-pill" data-action="check-sold-price" data-fig-id="${esc(f.id)}">Check sold</button>` : '';
+  // Looks up sold prices only (15 a day), so the Asking tab doesn't offer it.
+  const refresh = pending
     ? `<button class="mk-btn mk-round mk-spin" disabled aria-label="Checking sold prices">${_ICO_REFRESH}</button>`
-    : paidLookup
-      ? `<button class="mk-btn mk-round" data-action="check-sold-price" data-fig-id="${esc(f.id)}" aria-label="Update sold prices" title="Update sold prices">${_ICO_REFRESH}</button>`
-      : d ? `<button class="mk-btn mk-pill" data-action="check-sold-price" data-fig-id="${esc(f.id)}">Check sold</button>` : '';
-  // While it loads, the same table with dots: the box keeps its height when
+    : paidLookup && (onSold || !tabs)
+      ? `<button class="mk-btn mk-round" data-action="check-sold-price" data-fig-id="${esc(f.id)}" aria-label="Update sold prices" title="Update sold prices">${_ICO_REFRESH}</button>` : '';
+  // While it loads, the same tiles with dots: the box keeps its height when
   // the prices come in.
-  const rows = !d ? [['Asking', null, '']] : [['Sold', soldB, 'sold'], ['Asking', askB, 'listed']].filter(r => r[1]);
-  const cols = [['sealed', 'Sealed'], ['loose', 'Loose']].filter(([k]) => !d || rows.some(r => r[1][k]));
-  const cell = (b, word) => {
-    if (!b) return `<td class="mk-none">${d ? '—' : '…'}</td>`;
-    const price = Number.isFinite(b.median) ? b.median : b.avg;
+  const now = onSold ? soldB : askB, other = onSold ? askB : soldB;
+  const word = onSold ? 'sale' : 'listing';
+  const price = b => fmt(Number.isFinite(b.median) ? b.median : b.avg);
+  const tile = ([k, label]) => {
+    const b = now?.[k], o = other?.[k];
     // v8.27 (review #82): a price from ONE listing stands out — one outlier
     // could otherwise pass for a market value.
-    return `<td><b class="mk-price${b.confidence === 'low' ? ' mk-dim' : ''}">${fmt(price)}</b> <span class="mk-n${b.n === 1 ? ' mk-one' : ''}">${b.n} ${word}</span></td>`;
+    return `<div class="mk-tile">
+      <div class="mk-top"><span class="mk-cond">${label}</span><span class="mk-n${b?.n === 1 ? ' mk-one' : ''}">${b ? pl(b.n, word) : d ? `no ${word}s` : ''}</span></div>
+      <div class="mk-price${b ? '' : ' mk-none'}">${b ? price(b) : d ? '—' : '…'}</div>
+      ${tabs ? `<div class="mk-alt">${onSold ? 'Asking' : 'Sold'} <b>${o ? price(o) : '—'}</b></div>` : ''}
+    </div>`;
   };
-  const table = rows.length ? `<table class="mk-table"${d ? '' : ' aria-busy="true"'}>
-      <tr><td></td>${cols.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr>
-      ${rows.map(([l, b, w]) => `<tr class="mk-${l.toLowerCase()}"><th scope="row">${l}</th>${cols.map(([k]) => cell(b?.[k], w)).join('')}</tr>`).join('')}
-    </table>` : '';
+  const cols = [['sealed', 'Sealed'], ['loose', 'Loose']].filter(([k]) => !d || now?.[k] || other?.[k]);
+  // --n: the longest price on either tab. The CSS shrinks the numbers to fit it.
+  const longest = Math.max(1, ...cols.flatMap(([k]) => [now?.[k], other?.[k]]).filter(Boolean).map(b => price(b).length));
+  const tiles = cols.length ? `<div class="mk-tiles${onSold ? ' mk-sold' : ''}" style="--n:${longest}"${d ? '' : ' aria-busy="true"'}>${cols.map(tile).join('')}</div>` : '';
   let foot;
   if (!d) foot = '<span class="mk-cap">Loading…</span>';
   else if (pending) foot = '<span class="mk-cap">Checking eBay sold listings…</span>';
   else {
     const parts = [];
     const nSold = cnt(soldB);
-    if (sales.length) parts.push(`<button class="mk-link" data-action="open-ebay-sales" data-fig-id="${esc(f.id)}">${nSold ? `${pl(nSold, 'sale')} in 90 days` : 'See sales'} ›</button>`);
-    else if (soldB) parts.push(`<span class="mk-cap">${pl(nSold, 'sale')} in 90 days</span>`);
+    if (sales.length && (onSold || !soldB)) parts.push(`<button class="mk-link" data-action="open-ebay-sales" data-fig-id="${esc(f.id)}">See ${nSold ? pl(nSold, 'sale') : 'sales'} ›</button>`);
+    else if (onSold) parts.push(`<span class="mk-cap">${pl(nSold, 'sale')} in 90 days</span>`);
     // v8.52: which listings the Asking price came from. Worker v6.113+ sends
     // them; until then the link opens the same eBay search the server ran.
-    if (askB) parts.push(_askListings(d).length
-      ? `<button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">${pl(cnt(askB), 'listing')} ›</button>`
+    if (askB && !onSold) parts.push(_askListings(d).length
+      ? `<button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">See ${pl(cnt(askB), 'listing')} ›</button>`
       : `<a class="mk-link" href="${esc(_ebaySearchUrl(_askQuery(d, f)))}" target="_blank" rel="noopener noreferrer">${pl(cnt(askB), 'listing')} on eBay ↗</a>`);
-    if (!rows.length) parts.push('<span class="mk-cap">No eBay listings found</span>');
+    if (!cols.length) parts.push('<span class="mk-cap">No eBay listings found</span>');
     if (!soldB && d.sold?.watching) parts.push(`<span class="mk-cap">watching ${d.sold.watching} for sales</span>`);
+    // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
+    const days = Math.floor((cached?.age || 0) / 86400000);
+    if (askB && days > 1) parts.push(`<span class="mk-cap mk-when">${days} days ago</span>`);
     foot = parts.join('');
   }
-  // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
-  const days = Math.floor((cached?.age || 0) / 86400000);
-  const when = askB && days > 1 ? `<span class="mk-cap mk-when">${days} days ago</span>` : '';
-  return card(when + btn, `${table}<div class="mk-foot">${foot}</div>`);
+  return card(head, `${tiles}<div class="mk-foot"><div class="mk-links">${foot}</div>${refresh}</div>`,
+    tabs || !cols.length || !d ? 'eBay prices' : onSold ? 'eBay sold prices' : 'eBay asking prices');
 }
+
+// v8.62: the Sold | Asking tabs. A figure always opens on Sold (openFig clears this).
+window.setMarketTab = (figId, tab) => {
+  S._mkAsk = tab === 'asking' ? figId : null;
+  window.rerenderMarketLine?.(figId);
+  document.querySelector('.market-line .mk-tab.on')?.focus({ preventScroll: true });   // the redraw drops keyboard focus
+};
 
 // v8.52: the Buy It Now listings behind the Asking price (worker v6.113+).
 // Only eBay item links are kept — the sheet links straight to them.

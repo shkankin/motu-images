@@ -526,6 +526,7 @@ window.openFig = id => {
   const from = S.screen === 'main' ? S.sheet : null;
   if (from) _keepSheetTop();
   S.sheet = null;
+  S._mkAsk = null;   // v8.62: the price card opens on its Sold tab
   S.activeFig = figById(id);
   S.screen = 'figure'; pushNav(from ? { fromSheet: from } : null); render();
 };
