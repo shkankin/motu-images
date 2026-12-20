@@ -328,7 +328,7 @@
     "source": "af411",
     "sourceLine": "origins",
     "sourceGroup": "",
-    "upc": "194735190249"
+    "upc": "194735244287"
   },
   {
     "id": "beast-man-deluxe-13523",
@@ -899,7 +899,8 @@
     "faction": "Evil Horde",
     "source": "af411",
     "sourceLine": "origins",
-    "sourceGroup": ""
+    "sourceGroup": "",
+    "upc": "194735267873"
   },
   {
     "id": "duplico-5835",
@@ -3547,7 +3548,8 @@
     "faction": "Heroic Warriors",
     "source": "af411",
     "sourceLine": "origins",
-    "sourceGroup": ""
+    "sourceGroup": "",
+    "upc": "194735369485"
   },
   {
     "id": "scare-glow-2401",
@@ -7307,7 +7309,8 @@
     "retail": 86.39,
     "slug": "battle-for-eternia-13924",
     "faction": "Other",
-    "source": "af411"
+    "source": "af411",
+    "upc": "194735353958"
   },
   {
     "id": "beast-man-13550",
@@ -7433,7 +7436,8 @@
     "retail": 9.99,
     "slug": "man-at-arms-14013",
     "faction": "Heroic Warriors",
-    "source": "af411"
+    "source": "af411",
+    "upc": "194735350476"
   },
   {
     "id": "mekaneck-13547",
@@ -7798,7 +7802,8 @@
     "slug": "manual-he-man-vs-skeletor-mt87cnmh",
     "source": "manual",
     "af411_id": "he-man-and-skeletor-14263",
-    "af411": 14263
+    "af411": 14263,
+    "upc": "194735427642"
   },
   {
     "id": "king-grayskull-13486",
@@ -8028,7 +8033,8 @@
     "sourceGroup": "Hot Wheels & Die-Cast",
     "year": 2021,
     "slug": "manual-5-pack-character-vehicles",
-    "source": "manual"
+    "source": "manual",
+    "upc": "887961908077"
   },
   {
     "id": "manual-battle-armor-he-man-1712eee9",
@@ -8314,7 +8320,8 @@
     "year": 2026,
     "slug": "manual-he-man-motu-x-barbie-signature-collection",
     "source": "manual",
-    "retail": 60
+    "retail": 60,
+    "upc": "194735344062"
   },
   {
     "id": "manual-he-man-motu-x-katun-mp821ksg",
@@ -8353,7 +8360,8 @@
     "faction": "Evil Warriors",
     "source": "af411",
     "sourceLine": "origins",
-    "sourceGroup": ""
+    "sourceGroup": "",
+    "upc": "194735367771"
   },
   {
     "id": "james-jean-floral-he-man-and-battle-cat-13313",
@@ -8367,7 +8375,8 @@
     "faction": "Heroic Warriors",
     "source": "af411",
     "sourceLine": "origins",
-    "sourceGroup": ""
+    "sourceGroup": "",
+    "upc": "194735376896"
   },
   {
     "id": "manual-king-randor-3ae48fb4",
@@ -8578,7 +8587,8 @@
     "year": 2025,
     "slug": "manual-she-ra-barbie-40th-anniversary-doll",
     "source": "manual",
-    "retail": 55
+    "retail": 55,
+    "upc": "194735261444"
   },
   {
     "id": "manual-shogun-masters-faker-mp207hu0",
@@ -8878,7 +8888,8 @@
     "year": 2026,
     "slug": "manual-teela-motu-x-barbie-signature-collection",
     "source": "manual",
-    "retail": 60
+    "retail": 60,
+    "upc": "194735349357"
   },
   {
     "id": "manual-trap-jaw-464cb54c",
