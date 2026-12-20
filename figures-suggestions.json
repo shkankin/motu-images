@@ -1,28 +1,5 @@
 {
   "version": 1,
-  "suggestions": {
-    "she-ra-new-etheria-10358": {
-      "upc": [
-        {
-          "value": "194735265053",
-          "store": "Mattel Creations",
-          "url": "https://creations.mattel.com/products/masters-of-the-universe-masterverse-new-etheria-she-ra-jbp83",
-          "seen": "2026-12-20",
-          "note": "check packaging"
-        }
-      ]
-    },
-    "snake-lair-playset-11542": {
-      "upc": [
-        {
-          "value": "194735194247",
-          "store": "Mattel Creations",
-          "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-snake-lair-playset-crowdfund-htn01",
-          "seen": "2026-12-20",
-          "note": "check packaging"
-        }
-      ]
-    }
-  },
+  "suggestions": {},
   "dismissed": []
 }
