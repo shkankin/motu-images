@@ -2254,6 +2254,314 @@
    "to": null,
    "as": "unclear",
    "on": "2026-12-20"
+  },
+  "creations:8771961192653": {
+   "sku": "HYC48",
+   "upc": "194735243563",
+   "to": null,
+   "as": "unclear",
+   "on": "2026-12-20"
+  },
+  "creations:8771971481805": {
+   "sku": "HYC50",
+   "upc": "194735243624",
+   "to": "king-keldor-7943",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8771964141773": {
+   "sku": "HYC49",
+   "upc": "194735243631",
+   "to": "battle-armor-he-man-8164",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8771963977933": {
+   "sku": "HYC52",
+   "upc": "194735243549",
+   "to": "tri-klops-7325",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8765431840973": {
+   "sku": "HTN02",
+   "upc": "194735194278",
+   "to": "snout-spout-8165",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:8749010583757": {
+   "sku": "HTG87",
+   "upc": "194735189946",
+   "to": "orko-and-gwildor-7326",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073658573": {
+   "sku": "HLB52",
+   "upc": "194735111473",
+   "to": "horde-skeletor-6231",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073724109": {
+   "sku": "HLB51",
+   "upc": "194735111398",
+   "to": "clamp-champ-6232",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7168697434317": {
+   "sku": "HKM91",
+   "upc": "194735104086",
+   "to": "duplico-5835",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7214968111309": {
+   "sku": "HPG41",
+   "upc": "194735158232",
+   "to": "snake-mountain-playset-6446",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7154800984269": {
+   "sku": "HKM82",
+   "upc": "194735104147",
+   "to": "frog-monger-5334",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7132616753357": {
+   "sku": "HDY27",
+   "upc": "194735035144",
+   "to": "space-sumo-4935",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7124986396877": {
+   "sku": "HGW44",
+   "upc": "194735059072",
+   "to": "camo-khan-deluxe-5540",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7124900380877": {
+   "sku": "HRG17",
+   "upc": "194735175628",
+   "to": null,
+   "as": "unclear",
+   "on": "2026-12-20"
+  },
+  "creations:7098130890957": {
+   "sku": "HDR44",
+   "upc": "194735030255",
+   "to": "teela-classic-3905",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7078975766733": {
+   "sku": "HRN37",
+   "upc": "194735181773",
+   "to": "manual-he-man-be-rbrick-100-and-400-hrn37",
+   "as": "new",
+   "on": "2026-12-20"
+  },
+  "creations:7043446407373": {
+   "sku": "HRG18",
+   "upc": "194735175635",
+   "to": null,
+   "as": "unclear",
+   "on": "2026-12-20"
+  },
+  "creations:7208073560269": {
+   "sku": "HLB54",
+   "upc": "194735111411",
+   "to": "webstor-6230",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208074084557": {
+   "sku": "HLB53",
+   "upc": "194735111350",
+   "to": "prince-adam-6229",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073232589": {
+   "sku": "HKM63",
+   "upc": "194735104277",
+   "to": "talon-fighter-point-dread-6223",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073691341": {
+   "sku": "HKM79",
+   "upc": "194735104321",
+   "to": "spikor-6214",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073953485": {
+   "sku": "HKM76",
+   "upc": "194735104239",
+   "to": "serpent-claw-man-at-arms-6212",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7268559487181": {
+   "sku": "HKM78",
+   "upc": "194735104260",
+   "to": "sssqueeze-6215",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073167053": {
+   "sku": "HLB57",
+   "upc": "194735111510",
+   "to": "ram-man-deluxe-6211",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7238562611405": {
+   "sku": "HPL13",
+   "upc": "194735161843",
+   "to": "motherboard-7123",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7225081364685": {
+   "sku": "HKM62",
+   "upc": "194735104031",
+   "to": "ground-ripper-mekaneck-5291",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7228524331213": {
+   "sku": "HKM81",
+   "upc": "194735104178",
+   "to": "thunder-punch-he-man-deluxe-5295",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073265357": {
+   "sku": "HLB58",
+   "upc": "194735111541",
+   "to": "clawful-deluxe-6224",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073920717": {
+   "sku": "HKM88",
+   "upc": "194735104338",
+   "to": "dragon-blaster-skeletor-deluxe-6217",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208073494733": {
+   "sku": "HKM87",
+   "upc": "194735104093",
+   "to": "snake-face-deluxe-6213",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7227026571469": {
+   "sku": "HLB63",
+   "upc": "194735111572",
+   "to": "vykron-6867",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216398893261": {
+   "sku": "HLB43",
+   "upc": "194735111428",
+   "to": "the-sorceress-5566",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216399941837": {
+   "sku": "HLB40",
+   "upc": "194735111435",
+   "to": "roboto-5296",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7208066416845": {
+   "sku": "HKM74",
+   "upc": "194735104253",
+   "to": "snake-trooper-5839",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216395583693": {
+   "sku": "HLB56",
+   "upc": "194735111534",
+   "to": "skeletor-deluxe-5332",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216396828877": {
+   "sku": "HLB44",
+   "upc": "194735111480",
+   "to": "shadow-weaver-5568",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216398139597": {
+   "sku": "HLB45",
+   "upc": "194735111367",
+   "to": "man-e-faces-deluxe-5368",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216396140749": {
+   "sku": "HLB46",
+   "upc": "194735111404",
+   "to": "pig-head-5567",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216399384781": {
+   "sku": "HLB55",
+   "upc": "194735111527",
+   "to": "he-man-deluxe-5331",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216400597197": {
+   "sku": "HLB42",
+   "upc": "194735111442",
+   "to": "frosta-5298",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216397418701": {
+   "sku": "HLB39",
+   "upc": "194735111459",
+   "to": "evil-lyn-skelesorc-5297",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7216391192781": {
+   "sku": "HLB41",
+   "upc": "194735111503",
+   "to": "stratos-5059",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7186379636941": {
+   "sku": "HLB50",
+   "upc": "194735111466",
+   "to": "faker-6226",
+   "as": "known",
+   "on": "2026-12-20"
+  },
+  "creations:7186379800781": {
+   "sku": "HLB49",
+   "upc": "194735111497",
+   "to": "buzz-off-6228",
+   "as": "known",
+   "on": "2026-12-20"
   }
  },
  "refused": {}

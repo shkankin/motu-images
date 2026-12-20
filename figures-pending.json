@@ -1252,5 +1252,33 @@
     "year": 2017,
     "slug": "manual-zodac-e8vqdege",
     "source": "manual"
+  },
+  {
+    "id": "manual-he-man-be-rbrick-100-and-400-hrn37",
+    "name": "He-Man BE@RBRICK 100% & 400%",
+    "sourceName": "He-Man BE@RBRICK 100% & 400%",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 200,
+    "slug": "he-man-be-rbrick-100-and-400-hrn37",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797772149,
+    "_sourceTitle": "Masters of the Universe He-Man BE@RBRICK 100% & 400%",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-he-man-bearbrick-set-of-2-hrn37",
+        "price": 200,
+        "upc": "194735181773",
+        "sku": "HRN37",
+        "seen": "2026-12-20"
+      }
+    ],
+    "upc": "194735181773"
   }
 ]
