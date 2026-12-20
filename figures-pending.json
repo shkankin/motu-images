@@ -1252,33 +1252,5 @@
     "year": 2017,
     "slug": "manual-zodac-e8vqdege",
     "source": "manual"
-  },
-  {
-    "id": "manual-figure8-gwv43",
-    "name": "FIGURE8",
-    "sourceName": "FIGURE8",
-    "line": "",
-    "sourceLine": "",
-    "group": "",
-    "sourceGroup": "",
-    "wave": "",
-    "year": null,
-    "retail": 30,
-    "slug": "figure8-gwv43",
-    "faction": "",
-    "source": "retail",
-    "_addedToPending": 1797746222,
-    "_sourceTitle": "Masters of the Universe x FIGURE8 Collectible Figure",
-    "_sources": [
-      {
-        "store": "Mattel Creations",
-        "url": "https://creations.mattel.com/products/mattel-creations-masters-of-the-universe-x-figure8-gwv43",
-        "price": 30,
-        "upc": "887961947755",
-        "sku": "GWV43",
-        "seen": "2026-12-20"
-      }
-    ],
-    "upc": "887961947755"
   }
 ]
