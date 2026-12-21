@@ -1169,6 +1169,52 @@
     "skeletor-spin-blade-6568": [
       "Spin Blade",
       "Double Blade Sword"
+    ],
+    "stratos-6548": [
+      "Missile"
+    ],
+    "sy-klone-6661": [
+      "Shield",
+      "Blade Ring"
+    ],
+    "teela-6566": [
+      "Shield",
+      "Staff",
+      "Sword"
+    ],
+    "trap-jaw-6570": [
+      "Claw Attachment",
+      "Blaster Attachment",
+      "Hook Attachment"
+    ],
+    "tri-klops-6569": [
+      "Sword",
+      "Doomseeker",
+      "Stand"
+    ],
+    "two-bad-6675": [
+      "Shield",
+      "Double-headed Mace"
+    ],
+    "khan-venom-spitting-6696": [
+      "Gun/Blaster",
+      "Missile"
+    ],
+    "whiplash-6676": [
+      "Trident Sword"
+    ],
+    "wolf-armor-he-man-snake-armor-skeletor-6682": [
+      "2 Shields",
+      "Wolf Claw",
+      "Battle Helmet",
+      "Sword",
+      "VHS Tape"
+    ],
+    "zodak-snakemen-6688": [
+      "Cosmic Staff",
+      "Missile Launcher",
+      "Missile",
+      "Helmet"
     ]
   },
   "customAccessories": [
@@ -1182,6 +1228,7 @@
     "2 Halberds",
     "2 Heads",
     "2 Horns",
+    "2 Shields",
     "2 Torsos",
     "3 Missiles",
     "3 Waists",
@@ -1205,11 +1252,14 @@
     "Bat Wing Propeller",
     "Battle Axe",
     "Battle Glove",
+    "Battle Helmet",
     "Battle Missile",
     "Battle Rocket",
     "Battle Staff",
     "Bedspread",
     "Blade Missile",
+    "Blade Ring",
+    "Blaster Attachment",
     "Blasterpak",
     "Breastplate",
     "Bridle & Reins",
@@ -1226,6 +1276,7 @@
     "Choker",
     "Claw",
     "Claw Arm",
+    "Claw Attachment",
     "Claws",
     "Clip-on Dragon",
     "Clothes Stand",
@@ -1233,12 +1284,15 @@
     "Comb",
     "Combat Training Device",
     "Cosmic Key",
+    "Cosmic Staff",
     "Crown",
     "Crystal Ball",
     "Cuffs",
     "Dagger",
     "Dart Launcher",
+    "Doomseeker",
     "Double Blade Sword",
+    "Double-headed Mace",
     "Dragonfly Weapon",
     "Dress",
     "Dual Arrow Bow",
@@ -1262,6 +1316,7 @@
     "Headpiece",
     "Hood",
     "Hook Arm",
+    "Hook Attachment",
     "Horn-mounted Laser Weapon",
     "Hypnotic Wheel",
     "Ice Blades",
@@ -1349,6 +1404,7 @@
     "Towel",
     "Track Trigger",
     "Treasure Chest w/ Jewels",
+    "Trident Sword",
     "Trigger Cord",
     "Two Swords",
     "Two-part Laser",
@@ -1359,7 +1415,8 @@
     "Warrior's Ring",
     "Weapon Staff",
     "Weapons Rack",
-    "Wings"
+    "Wings",
+    "Wolf Claw"
   ],
   "sublineOrder": {
     "origins": [
