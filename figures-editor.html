@@ -787,7 +787,7 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.50.0';   // v1.50.0: 💡 Suggestions tab — data the retail watch (scripts/sync_retail.py) found for catalog figures, with Accept/Dismiss per value and one Commit; pending figures from a store show the listing, look-alikes and a 'pick a line' choice; a figure with no line can't be approved, an empty Line or Faction no longer shows as the first choice, and the commit log no longer reopens over the Commit button.
+const EDITOR_VERSION = 'v1.50.1';   // v1.50.1: 200X Stactions subline. v1.50.0: 💡 Suggestions tab — data the retail watch (scripts/sync_retail.py) found for catalog figures, with Accept/Dismiss per value and one Commit; pending figures from a store show the listing, look-alikes and a 'pick a line' choice; a figure with no line can't be approved, an empty Line or Faction no longer shows as the first choice, and the commit log no longer reopens over the Commit button.
 // prev: v1.49.0   // v1.49.0: the field you're typing in stays above the phone keyboard — the keyboard shrinks the page (interactive-widget=resizes-content), the bottom Commit bar steps aside while it's up, and a field it still covers is scrolled into view.
 // prev: v1.48.0   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
 // prev: v1.47.0   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
@@ -953,6 +953,7 @@ let SUBLINES = {
     {key:'action',    label:'Action Figures',         groups:['Action Figures']},
     {key:'creatures', label:'Creatures',              groups:['Creatures']},
     {key:'vehicles',  label:'Vehicles & Playsets',    groups:['Vehicles & Playsets']},
+    {key:'stactions', label:'Stactions',              groups:['Stactions']},
   ],
   super7: [
     {key:'ultimate', label:'Ultimate',          groups:['Ultimate']},
