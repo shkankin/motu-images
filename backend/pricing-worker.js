@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.116
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.117
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,14 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.117 — SEARCHES BY THE FIGURE'S NAME. The search and the name check went by
+// the catalog id, and 203 of the 1,378 ids hold words the figure's name doesn't:
+// ids of figures added by hand end in a random code ("manual-man-at-arms-mw1iy0kt"),
+// so no listing could match. The app (v8.66+) sends the name as ?n= (bulk:
+// body.n) and watched figures remember it; without a name, "manual-" and the
+// code are cut off the id. "Merman" and "Mer-Man", "Blaster Hawk" and
+// "Blasterhawk" count as the same words now.
 //
 // v6.116 — SIMPLER SEARCHES (owner). "motu <line> <subline> <figure>" instead
 // of "<figure> Masters of the Universe <line>" (eBay treats the two brand names
@@ -220,10 +228,12 @@ export default {
       // v6.114: per-figure variants — body.x = { figId: "scratchin sound|storm" }.
       const xs = (body.x && typeof body.x === 'object' && !Array.isArray(body.x)) ? body.x : {};
       const gs = (body.g && typeof body.g === 'object' && !Array.isArray(body.g)) ? body.g : {};
+      const ns = (body.n && typeof body.n === 'object' && !Array.isArray(body.n)) ? body.n : {};
       const metaFor = id => {
         const x = Object.prototype.hasOwnProperty.call(xs, id) ? parseVariants(xs[id]) : undefined;
         const g = Object.prototype.hasOwnProperty.call(gs, id) ? cleanSub(gs[id]) : undefined;   // v6.116
-        return x || g ? { ...meta, ...(x ? { x } : {}), ...(g ? { g } : {}) } : meta;
+        const n = Object.prototype.hasOwnProperty.call(ns, id) ? cleanName(ns[id]) : undefined;   // v6.117
+        return x || g || n ? { ...meta, ...(x ? { x } : {}), ...(g ? { g } : {}), ...(n ? { n } : {}) } : meta;
       };
       const fresh = body.fresh === true;
       const keyed = await hasAppKey(request, env);
@@ -263,6 +273,7 @@ export default {
         year: url.searchParams.get('year') || undefined,
         x: parseVariants(url.searchParams.get('x')),   // v6.114
         g: cleanSub(url.searchParams.get('g')),   // v6.116
+        n: cleanName(url.searchParams.get('n')),   // v6.117
       };
       // v6.59: ?fresh=1 bypasses the worker KV cache so the in-app refresh
       // button can re-query eBay through the new filters without manual KV deletes.
@@ -631,8 +642,9 @@ async function ebayActiveProvider(figId, env, meta = {}, opts = {}) {
   const tries = await Promise.allSettled((mapped ? [mapped] : [queryName, queryName + EBAY_ON_CARD, queryName + ' loose']).map(search));
   if (tries.every(t => t.status === 'rejected')) throw tries[0].reason;
   for (const t of tries) if (t.status === 'fulfilled') add(t.value);
-  if (!mapped && meta.g && items.length < 12 && !opts.bulk) {
-    try { add(await search(figIdToQuery(figId, { ...meta, g: undefined }))); } catch { /* the subline search already answered */ }
+  const wider = figIdToQuery(figId, { ...meta, g: undefined });   // v6.117: the same words when the name has the subline
+  if (!mapped && meta.g && wider !== queryName && items.length < 12 && !opts.bulk) {
+    try { add(await search(wider)); } catch { /* the subline search already answered */ }
   }
 
   // v6.114: vintage — eBay's used conditions count as loose when the title
@@ -668,7 +680,8 @@ async function ebayActiveProvider(figId, env, meta = {}, opts = {}) {
 // rejection counts. Extracted verbatim from ebayActiveProvider; the only
 // additions are opt-in (requireName, condition) so ebay-active is unchanged.
 function classifyListings(rows, figId, meta = {}, opts = {}) {
-  const nameTokens = opts.requireName ? figNameTokens(figId) : [];
+  const figName = figNameOf(figId, meta);   // v6.117
+  const nameWords = opts.requireName ? figNameWords(figName) : [];
   const variants = Array.isArray(meta.x) ? meta.x : [];   // v6.114: from parseVariants
   // v6.114: merchandise that names a figure and says "sealed"/"new".
   const MERCH_RE = /\b(kites?|erasers?|crayons?|wallets?|flashlights?|zipper|napkins|party plates|paper plates|slime can|lunch ?box(?:es)?|thermos|puzzles?|costumes?|toothbrush|bubble bath|sleeping bag|coloring book|story ?book|cassette|vhs|dvd|pillow(?:case)?|board game|card game|trading cards?|mugs?|funko|tote|satchel|backpack|duffle|gym bag)\b/i;
@@ -705,7 +718,6 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   // a less-ambiguous character name. "He-Man", "Skeletor", and "MOTU" are
   // dropped from the list entirely since they double as franchise words.
   const MOTU_CHARACTERS = ['tung lashor','slamurai','mer-man','merman','beast man','beastman','man-at-arms','teela','evil-lyn','evillyn','trap jaw','trapjaw','tri-klops','triklops','stratos','zodac','mosquitor','two bad','twobad','clamp champ','rio blast','sy-klone','ram man','ramman','fisto','snout spout','roboto','mekaneck','stinkor','spikor','buzz-off','buzzoff','grizzlor','leech','mantenna','modulok','multi-bot','hordak','king hiss','rattlor','kobra khan','snake face','snakeface','sssqueeze','orko','prince adam','battle cat','battlecat','panthor','cringer','horde trooper','faker','sorceress','queen marlena','king randor','prahvus','flogg','optikk','hoove','nocturna','crita','slush head','butthead','blade','saurod','blast attak','dragon blaster','clawful','jitsu','whiplash','dragstor','extendar','rotar','twistoid','karatti','staghorn','draego-man','geldor','demo-man','demogorgon','mighty spector','procrustus','keldor','strobo','marzo','hypno','reptilax','huntara','ninjor','spinwit'];
-  const figName = (figId || '').replace(/-\d{2,6}$/, '').replace(/-/g, ' ').toLowerCase();
   const SEP_CTX = '(?:^|[\\s,+&|/\\\\]|\\band\\b|\\bwith\\b|\\bfeat(?:uring)?\\b)';
   // Require the character name to appear in a separator context — this
   // distinguishes "Tung Lashor + Slamurai" (bundle) from "He-Man brand
@@ -714,8 +726,9 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   // the scheduled tracker classifies several searches per run).
   // v6.112 (#31): every character named in the figure's OWN name is exempt —
   // "Skeletor and Panthor" listings name Panthor, and were all rejected.
-  const ownName = ' ' + figName.replace(/[^a-z0-9]+/g, ' ') + ' ';
-  const otherCharRes = MOTU_CHARACTERS.filter(c => c !== figName && !ownName.includes(' ' + c.replace(/[^a-z0-9]+/g, ' ') + ' ')).map(c =>
+  // v6.117: spelled together too — "Merman" is Mer-Man, not another figure.
+  const ownName = ' ' + figName.replace(/[^a-z0-9]+/g, ' ') + ' ', ownJoined = joinWords(figName);
+  const otherCharRes = MOTU_CHARACTERS.filter(c => !ownName.includes(' ' + c.replace(/[^a-z0-9]+/g, ' ') + ' ') && !ownJoined.has(c.replace(/[^a-z0-9]+/g, ''))).map(c =>
     new RegExp(SEP_CTX + c.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&') + '(?=[\\s,+&|/\\\\]|$|\\bwith\\b)', 'i'));
   const countOtherCharacters = (title) => {
     let count = 0;
@@ -781,7 +794,7 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
     // v6.105: sold search is far looser than the Browse API ("masterverse
     // skeletor" returned Man-At-Arms, Stratos, Whiplash…), so the sold provider
     // also requires every significant word of the figure's own name.
-    if (nameTokens.length && !nameTokens.every(t => new RegExp('\\b' + t + '\\b').test(normTitle))) {
+    if (nameWords.length && !namesFigure(title, nameWords, figName)) {
       rejLine++; if (debug && dbg.line.length < 8) dbg.line.push(`[name] ${rawTitle.slice(0, 80)}`);
       continue;
     }
@@ -827,12 +840,34 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   return { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose };
 }
 
-// v6.105: significant words of a figure's name, from its id
-// ("terror-claws-skeletor-10556" → terror, claws, skeletor).
+// v6.105: significant words of a figure's name (terror, claws, skeletor).
+// v6.117: from the name the app sends; without one, from the id.
 const NAME_STOPWORDS = new Set(['the', 'and', 'with', 'of', 'vs', 'version', 'figure', 'action']);
-function figNameTokens(figId) {
-  return (figId || '').replace(/-\d{2,6}$/, '').toLowerCase().split(/[^a-z0-9]+/)
-    .filter(t => t.length >= 3 && !NAME_STOPWORDS.has(t));
+function figNameOf(figId, meta) {
+  return meta?.n || String(figId || '').toLowerCase().replace(/^manual-(.+)-[a-z0-9]{5,9}$/, '$1').replace(/-\d{2,6}$/, '').replace(/[-_]+/g, ' ').trim();
+}
+// "he-man (battle armor)" → [{ all: 'heman', parts: ['he','man'] }, …]
+function figNameWords(name) {
+  return name.split(/\s+/).map(w => ({ all: w.replace(/[^a-z0-9]/g, ''), parts: w.split(/[^a-z0-9]+/).filter(Boolean) }))
+    .filter(w => w.all.length >= 3 && !NAME_STOPWORDS.has(w.all));
+}
+// The words of a text, and each two or three neighbours written as one, so
+// "Mer-Man", "Mer Man" and "Merman" are the same, like "Man-E-Faces".
+function joinWords(text) {
+  const ws = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), out = new Set(ws);
+  ws.forEach((w, i) => { if (ws[i + 1]) out.add(w + ws[i + 1]); if (ws[i + 2]) out.add(w + ws[i + 1] + ws[i + 2]); });
+  return out;
+}
+// Does the title say every word of the name? A hyphenated word may be said in
+// parts ("Man @ Arms"), but its short leftovers don't count: "man" isn't He-Man.
+function namesFigure(title, nameWords, name) {
+  const said = joinWords(title);
+  if (said.has(name.replace(/[^a-z0-9]/g, ''))) return true;
+  return nameWords.every(w => {
+    if (said.has(w.all)) return true;
+    const long = w.parts.filter(p => p.length >= 3);
+    return w.parts.length > 1 && (long.length > 1 || long[0]?.length > 3) && long.every(p => said.has(p));
+  });
 }
 
 // ── eBay OAuth token (client-credentials, KV-cached 2h) ─────────────
@@ -1031,7 +1066,7 @@ const LINE_REQUIRED_TERMS = {
 };
 
 function figIdToQuery(figId, meta = {}) {
-  const name = figId.replace(/-\d{2,6}$/, '').replace(/-/g, ' ').trim();
+  const name = figNameOf(figId, meta);   // v6.117
   const g = meta.g && !` ${name} `.includes(` ${meta.g} `) ? meta.g : '';
   return ['motu', (meta.line && LINE_SEARCH_TERMS[meta.line]) || '', g, name].filter(Boolean).join(' ');
 }
@@ -1039,6 +1074,10 @@ function figIdToQuery(figId, meta = {}) {
 // lowercase words, or nothing.
 function cleanSub(v) {
   return typeof v === 'string' && /^[a-z0-9][a-z0-9 .'-]{1,38}$/.test(v) ? v : undefined;
+}
+// v6.117: the figure's name as the app sends it ("man-at-arms", "king grayskull (movie)" without the brackets).
+function cleanName(v) {
+  return typeof v === 'string' && /^[a-z0-9][a-z0-9 .'-]{1,79}$/.test(v) ? v : undefined;
 }
 // v6.109: must start with a letter or digit. Internal keys used to live in
 // the same KV under '__ebay_token__', so GET /pricing/__ebay_token__ read the
@@ -1205,8 +1244,9 @@ async function trackFigure(figId, meta, env) {
   const now = Date.now();
   const cur = await kv.getWithMetadata('trk:i:' + figId).catch(() => null);
   const m = cur && cur.metadata;
-  if (m && now - (m.seen || 0) < 86400000 && (!meta.line || m.line === meta.line)) return;
-  await kv.put('trk:i:' + figId, '1', { metadata: { line: meta.line || (m && m.line) || null, seen: now } });
+  const n = meta.n || (m && m.n) || undefined;   // v6.117: the hourly run searches by it
+  if (m && now - (m.seen || 0) < 86400000 && (!meta.line || m.line === meta.line) && m.n === n) return;
+  await kv.put('trk:i:' + figId, '1', { metadata: { line: meta.line || (m && m.line) || null, seen: now, ...(n ? { n } : {}) } });
 }
 
 async function _listAll(kv, prefix) {
@@ -1236,7 +1276,7 @@ async function loadWatchList(kv) {
   for (const k of await _listAll(kv, 'trk:')) if (!k.name.startsWith('trk:i:') && k.metadata) recMeta.set(k.name.slice(4), k.metadata);
   let list = idxKeys.map(k => {
     const id = k.name.slice(6), m = k.metadata || {}, r = recMeta.get(id) || {};
-    return { id, line: m.line || null, seen: m.seen || 0, snap: r.snap ?? m.snap0 ?? 0, due: r.due ?? m.due0 ?? 0 };
+    return { id, line: m.line || null, n: cleanName(m.n), seen: m.seen || 0, snap: r.snap ?? m.snap0 ?? 0, due: r.due ?? m.due0 ?? 0 };
   }).sort((a, b) => (b.seen || 0) - (a.seen || 0));
   // Keep the most recently looked-up figures; forget the rest.
   for (const e of list.slice(TRACK_MAX_FIGS)) await kv.delete('trk:i:' + e.id);
@@ -1313,7 +1353,7 @@ async function runTracker(env, nowMs = Date.now()) {
 // or loose, not a lot/custom/broken) are remembered.
 async function snapshotFigure(rec, e, env) {
   const token = await getEbayToken(env);
-  const meta = { line: e.line || undefined };
+  const meta = { line: e.line || undefined, n: e.n };
   const queryName = (await getQueryMapping(e.id, env)) || figIdToQuery(e.id, meta);
   const res = await fetch(BROWSE_SEARCH + '?' + new URLSearchParams({
     q: queryName, filter: 'buyingOptions:{AUCTION|FIXED_PRICE}', limit: '100',
