@@ -1011,6 +1011,95 @@
       "2 Arrows",
       "Spinning Saber Blades",
       "2 Combat Daggers"
+    ],
+    "he-man-jungle-attack-6559": [
+      "Dual Arrow Bow",
+      "2 Arrows",
+      "Spinning Saber Blades",
+      "2 Combat Daggers"
+    ],
+    "keldor-6677": [
+      "Double Blade Sword",
+      "Havoc Staff",
+      "Cape",
+      "Interchangeable Head",
+      "Vial of Acid"
+    ],
+    "king-hssss-snakemen-6693": [
+      "Snake Staff",
+      "Snake Missile",
+      "Shield"
+    ],
+    "man-at-arms-6547": [
+      "Arm Cannon",
+      "Mace",
+      "Missile"
+    ],
+    "man-e-faces-6666": [
+      "Gun/Blaster",
+      "Missile"
+    ],
+    "he-man-martial-arts-6659": [
+      "Battle Axe",
+      "Nunchucks",
+      "Sword of Power",
+      "Weapon Staff"
+    ],
+    "he-man-mecha-blade-6700": [
+      "Battle Staff",
+      "Missile",
+      "Dagger",
+      "Helmet",
+      "4 Claw Blades"
+    ],
+    "skeletor-mecha-blade-6707": [
+      "Battle Staff",
+      "Missile",
+      "Dagger",
+      "Helmet",
+      "4 Claw Blades"
+    ],
+    "he-man-mega-punch-6669": [
+      "Mega Punch Gloves",
+      "Sword"
+    ],
+    "mekaneck-6561": [
+      "Club"
+    ],
+    "mer-man-6550": [
+      "Sword",
+      "Trident",
+      "Armor"
+    ],
+    "moss-man-6672": [
+      "Club"
+    ],
+    "orko-6567": [
+      "Magic Cloud",
+      "Magic Orb",
+      "Wand"
+    ],
+    "prince-adam-6660": [
+      "Sword of Power",
+      "Scepter",
+      "Missile"
+    ],
+    "ram-man-6560": [
+      "Axe"
+    ],
+    "roboto-6667": [
+      "Chest Armor",
+      "Claw",
+      "Gun/Blaster",
+      "Missile"
+    ],
+    "he-man-samurai-6571": [
+      "Helmet",
+      "Chest Missile",
+      "Battle Rocket",
+      "Samurai Sword",
+      "Rocket Launcher",
+      "Samurai War Boots"
     ]
   },
   "customAccessories": [
@@ -1029,6 +1118,7 @@
     "3 Waists",
     "3-Piece Armor w/ Missile Launcher",
     "4 Arms",
+    "4 Claw Blades",
     "4 Grappling Hooks",
     "5 Y-connector Joints",
     "6 Legs",
@@ -1037,6 +1127,7 @@
     "Ammo Caps",
     "Antennae",
     "Arm Armor",
+    "Arm Cannon",
     "Arm Wings",
     "Attack Claw",
     "Backpack w/ Hook",
@@ -1045,6 +1136,8 @@
     "Bat Wing Propeller",
     "Battle Axe",
     "Battle Glove",
+    "Battle Rocket",
+    "Battle Staff",
     "Bedspread",
     "Blasterpak",
     "Breastplate",
@@ -1057,6 +1150,8 @@
     "Castle Flag",
     "Cat Mask",
     "Certificate of Authenticity",
+    "Chest Armor",
+    "Chest Missile",
     "Choker",
     "Claw",
     "Claw Arm",
@@ -1100,6 +1195,7 @@
     "Hypnotic Wheel",
     "Ice Blades",
     "Ice Spear",
+    "Interchangeable Head",
     "Jetpack",
     "Ladder",
     "Laser",
@@ -1109,8 +1205,11 @@
     "Laser Sword",
     "Launching Fists",
     "Leg Armor",
+    "Magic Cloud",
+    "Magic Orb",
     "Magic Staff",
     "Magic Trick Discs",
+    "Mega Punch Gloves",
     "Mirror Vanity",
     "Missile",
     "Moat Ray",
@@ -1137,6 +1236,8 @@
     "Rocket Launcher",
     "Saddle",
     "Saddle Armor",
+    "Samurai Sword",
+    "Samurai War Boots",
     "Scepter",
     "Scooter Backpack",
     "Scythe",
@@ -1171,8 +1272,10 @@
     "Two Swords",
     "Two-part Laser",
     "Vest",
+    "Vial of Acid",
     "Wand",
     "Warrior's Ring",
+    "Weapon Staff",
     "Weapons Rack",
     "Wings"
   ],
