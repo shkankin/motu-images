@@ -268,6 +268,66 @@ document.addEventListener('scroll', () => {
   if (_lpTimer) window.cancelLongPress();
 }, { capture: true, passive: true });
 
+// v8.65: pull down to update the catalog — back by request (removed in v7.89,
+// when it went off during ordinary scrolling). It starts only when the list has
+// been resting at the very top, needs a clearly downward drag, and does nothing
+// until the finger lets go past the mark. Passive listeners and one floating
+// disc: the list itself never moves and scrolling never waits for this.
+(function initPullToUpdate() {
+  const PULL = 110;   // finger travel that arms it, px
+  let p = null, disc = null, topSince = Date.now();
+  document.addEventListener('scroll', e => { if (e.target.id === 'contentArea' && e.target.scrollTop > 0) topSince = 0; else if (!topSince) topSince = Date.now(); }, { capture: true, passive: true });
+  const busy = () => S.sheet || S.photoViewer || S.editingOrder || isSelecting();
+  const place = (y, turn, live) => {
+    if (!disc) {
+      disc = document.createElement('div');
+      disc.className = 'pull-disc';
+      disc.setAttribute('aria-hidden', 'true');
+      disc.innerHTML = icon(ICO.sync, 20, 2.4);
+      document.body.appendChild(disc);
+    }
+    disc.style.top = (document.getElementById('topBar')?.offsetHeight || 0) + 'px';
+    disc.classList.toggle('live', live);
+    disc.style.transform = `translate(-50%, ${y}px)`;
+    disc.firstElementChild.style.transform = `rotate(${turn}deg)`;
+  };
+  const hide = () => { if (disc) { const d = disc; disc = null; d.classList.remove('live', 'armed', 'spin'); d.style.transform = 'translate(-50%, -48px)'; setTimeout(() => d.remove(), 250); } };
+  document.addEventListener('touchstart', e => {
+    if (p) { p = null; hide(); }
+    const ca = e.target.closest?.('#contentArea');
+    if (!ca || e.touches.length !== 1 || ca.scrollTop > 0 || S.barsHidden || busy() || !topSince || Date.now() - topSince < 250 || disc) return;
+    p = { ca, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, armed: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!p) return;
+    const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
+    if (!p.on) {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if (e.touches.length !== 1 || dy < 12 || Math.abs(dx) > dy * 0.6) { p = null; return; }
+      p.on = true;
+      window.cancelLongPress?.();
+    }
+    if (p.ca.scrollTop > 0 || busy()) { p = null; hide(); return; }
+    const k = Math.max(0, Math.min(1, dy / PULL)), armed = k >= 1;
+    place(-48 + 64 * k, k * 300, true);
+    disc.classList.toggle('armed', armed);
+    if (armed && !p.armed) haptic(12);
+    p.armed = armed;
+  }, { passive: true });
+  const end = go => {
+    const was = p; p = null;
+    if (!was?.on) return;
+    if (!go || !was.armed) { hide(); return; }
+    if (S.isOffline) { hide(); toast('✗ No connection — the catalog can update when you are back online'); return; }
+    place(16, 0, false);
+    disc.classList.add('spin');
+    const mine = disc, t0 = Date.now();
+    Promise.resolve(fetchFigs(true)).finally(() => setTimeout(() => { if (disc === mine) hide(); }, Math.max(0, 500 - (Date.now() - t0))));
+  };
+  document.addEventListener('touchend', () => end(true), { passive: true });
+  document.addEventListener('touchcancel', () => end(false), { passive: true });
+})();
+
 function initLongPress(el, figId) {
   // Passive touchstart — do NOT preventDefault here or it kills scrolling.
   // We suppress the Android copy/paste callout via contextmenu instead.

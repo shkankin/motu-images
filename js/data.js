@@ -2254,6 +2254,7 @@ window.addAccessory = (figId, copyId, name) => {
   // Picker is open — re-render it so the checkmark appears. If we're not
   // in the picker (e.g. custom-add flow), fall back to detail re-render.
   if (S.sheet === 'accessoryPicker') renderSheetBody();
+  else if (S.sheet === 'missingAcc') { window.refreshSheetBody?.(); patchFigRow(figId); }   // v8.65
   else patchDetailStatus();
 };
 
@@ -2281,6 +2282,7 @@ window.removeAccessory = (figId, copyId, idx) => {
   // did this, which meant tapping to REMOVE appeared to do nothing until a
   // subsequent tap on another item triggered the refresh.
   if (S.sheet === 'accessoryPicker') renderSheetBody();
+  else if (S.sheet === 'missingAcc') { window.refreshSheetBody?.(); patchFigRow(figId); }   // v8.65
   else patchDetailStatus();
 };
 

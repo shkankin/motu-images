@@ -416,6 +416,10 @@ registerAll({
   // Figure list controls
   'enter-select': () => window.enterSelectMode?.(),
   'print-checklist': () => window.printChecklist?.(),
+  'print-figure': (e, el, d) => { window.closeDetailMore?.(); window.printFigure?.(d.figId); },   // v8.65
+  'show-missing-acc': (e, el, d) => window.showMissingAcc?.(d.figId),
+  'toggle-missing-acc': (e, el, d) => window.toggleMissingAcc?.(d.copyId, d.accName),
+  'detail-to-photo': () => document.querySelector('.detail-scroll')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
   'exit-select':  () => window.exitSelectMode?.(),
   'set-view': (e, el, d) => window.setViewMode?.(d.view),
 

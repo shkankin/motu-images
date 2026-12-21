@@ -694,7 +694,7 @@ window.openSheet = name => {
   if (S._sheetTop) S._sheetTop[name] = 0;   // opened fresh: starts at the top
   S.sheet = name;
   if (cur !== name) pushNav(under ? { under } : null);
-  render();
+  window.showSheet();   // v8.65: over the screen as it is
   requestAnimationFrame(() => {
     const el = document.getElementById('sheetOverlay');
     if (el) el.classList.add('visible');

@@ -25,7 +25,7 @@ const undoStatus = (...a) => window.undoStatus?.(...a);
 
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, ACCESSORIES,
-  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES,
+  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES, FILTERS,
   SERIES_MAP, COND_MAP, GROUP_MAP, DEFAULT_TITLE,
   // v7.51: KIDS_CORE_KEY was used twice in renderKidsCoreAdminSheet but
   // never imported — the sheet threw a ReferenceError the moment it
@@ -653,10 +653,9 @@ function renderMain() {
   // switches), the contentArea is showing different items even though the DOM
   // element is the same — restoring the previous scrollTop dumps the user
   // somewhere unrelated. We only preserve scroll when the scope key matches.
-  const _listKey = S.screen + '|' + (S.tab || '') + '|' + (S.activeLine || '') + '|' + (S.activeSubline || '');
+  const _listKey = _scopeKey();
   const _prevListKey = S._lastListKey || '';
   const _scopeMatches = _listKey === _prevListKey;
-  S._lastListKey = _listKey;
   // v6.97: per-scope scroll memory. The scope-match check resets scroll to top
   // whenever the scope key changes — right when drilling INTO a new scope (a
   // subline should open at the top), but wrong when popping BACK out (lines →
@@ -672,8 +671,13 @@ function renderMain() {
   }
   const _returningToKnownScope = !_scopeMatches &&
     Object.prototype.hasOwnProperty.call(S._scrollMemory, _listKey);
-  const _preservedScroll = (!S.sheet && _prevCa && !_returningFromDetail)
-    ? (_scopeMatches ? _prevCa.scrollTop
+  // v8.65 FIX: opening or closing any sheet (Menu, Sort…) sent the list back to
+  // the top — a redraw with a sheet open always started there, in case a filter
+  // had changed the list. Now it starts at the top only when the search, sort or
+  // filters did change.
+  const _sameView = S._lastViewKey === undefined || S._lastViewKey === _viewKey();
+  const _preservedScroll = (_prevCa && !_returningFromDetail)
+    ? (_scopeMatches ? (_sameView ? _prevCa.scrollTop : 0)
                      : (_returningToKnownScope ? S._scrollMemory[_listKey] : 0))
     : 0;
 
@@ -730,17 +734,19 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span> · <span class="text-gold" style="text-transform:none">v8.64</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.65</span></div>
         </div>
       </div>
       <div class="header-actions">
         ${S.isOffline ? `<button class="icon-btn ${syncCls}" title="${syncTitle}" aria-label="Offline" data-action="${syncClick}">${icon(ICO.sync,16)}</button>` : ''}
         ${/* v8.29 (UI review #11, option A): refreshing the catalog moved to Menu →
              "Update figure catalog"; the header keeps only the offline indicator. */ ''}
+        ${/* v8.65: Print sits here on every screen (was a button inside a line only) */
+          S.selectMode || S.editingOrder ? '' : `<button class="icon-btn" title="Print this screen" aria-label="Print this screen" data-action="print-checklist">${icon(ICO.printer,18)}</button>`}
         <button class="icon-btn" title="Menu" aria-label="${backupDue() ? 'Menu (backup due)' : 'Menu'}" data-action="open-sheet" data-sheet="menu">${icon(ICO.menu,20)}${backupDue() ? '<span class="menu-dot" aria-hidden="true"></span>' : ''}</button>
       </div>
     </div>
-    <div class="search-bar-wrap${S.searchBarHidden?' hidden':''}" id="searchBar">
+    <div class="search-bar-wrap" id="searchBar">
     <div class="search-row">
       <div class="search-wrap">
         <span class="search-icon">${icon(ICO.search,16)}</span>
@@ -821,19 +827,22 @@ function renderMain() {
     // reset to false in popstate but the CSS class persisted across the render.
     if (tb) tb.classList.remove('immersive-hide');
     if (bn) bn.classList.remove('immersive-hide');
-    const sb2 = document.getElementById('searchBar');
-    if (sb2 && !S.searchBarHidden) sb2.classList.remove('hidden');
   }
 
   // Restore scroll — savedScroll from fig nav takes priority; else preserve across renders
   if (ca) {
-    const maxScroll = Math.max(0, ca.scrollHeight - ca.clientHeight);
+    // v8.65 FIX: only the first 80 figures are in the page at this point, so a
+    // place further down was cut to the end of those. Draw the rest first.
+    const restoreTo = top => {
+      if (top > ca.scrollHeight - ca.clientHeight) _fillList?.();
+      ca.scrollTop = top;
+    };
     if ((S.savedScroll || S._lastDetailFigId) && S.screen === 'main') {
       // v7.85: the highlight used to live behind `S.savedScroll &&`, but
       // ui-sheets.js only records savedScroll when scrollTop > 0 — so
       // returning to a list that was already at the top gave no highlight
       // at all. _lastDetailFigId alone is enough to want one.
-      if (S.savedScroll) ca.scrollTop = Math.min(S.savedScroll, maxScroll);
+      if (S.savedScroll) restoreTo(S.savedScroll);
       S.savedScroll = 0;
       // v6.40: after swiping through figures, scroll the list to the last
       // viewed figure and briefly highlight it so the user knows where they are.
@@ -859,17 +868,21 @@ function renderMain() {
           setTimeout(() => figEl.classList.remove('fig-return-highlight'), 1600);
         });
       }
-    } else if (_preservedScroll > 0 && !S.sheet && (!S._justNavigated || _returningToKnownScope)) {
+    } else if (_preservedScroll > 0 && (!S._justNavigated || _returningToKnownScope)) {
       // v6.97: normally suppressed during a navigation (_justNavigated) so a
       // forward drill-down starts at the top — but when we're returning to a
       // scope we have a remembered position for, apply it even though the
       // back-nav set _justNavigated. _preservedScroll is already scope-correct.
-      ca.scrollTop = Math.min(_preservedScroll, maxScroll);
+      restoreTo(_preservedScroll);
     }
     S._justNavigated = false;
   }
 
-  // Immersive scroll: hide/show bars via transform only — no layout changes
+  // Immersive scroll: hide/show bars via transform only — no layout changes.
+  // v8.65 FIX: the search row also used to fold its height away here. The spacer
+  // above the list follows the bar's height, so the whole list was laid out again
+  // on every frame of the fold, while it was scrolling — the jerk. The bar slides
+  // off whole now, search row included.
   if (ca) {
     let lastScrollTop = ca.scrollTop;
     let _suppressed = true; // suppress initial scroll events from restore
@@ -880,7 +893,6 @@ function renderMain() {
       if (_suppressed || S.editingOrder) return;
       const tb = document.getElementById('topBar');
       const bn = document.getElementById('bottomNav');
-      const sb = document.getElementById('searchBar');
       if (!tb || !bn) return;
       const st = ca.scrollTop;
       const delta = st - lastScrollTop;
@@ -890,21 +902,19 @@ function renderMain() {
         if (S.barsHidden) {
           tb.classList.remove('immersive-hide');
           bn.classList.remove('immersive-hide');
-          if (sb) { sb.classList.remove('hidden'); S.searchBarHidden = false; }
           S.barsHidden = false;
           _lastToggleTs = Date.now();
         }
         return;
       }
       const now = Date.now();
-      // v6.33: lock raised from 200ms to 380ms to match the topBar's CSS
-      // transition duration. Previously the unlock fired before the
+      // v6.33: the lock matches the topBar's CSS transition (v8.65: 200ms). Previously the unlock fired before the
       // transform finished, and any tiny upward inertia bounce
       // (delta < -8) re-showed the bar mid-hide. Result was a visible
       // oscillation when the user started scrolling on All / Collection.
       // The down-threshold is also raised from 1px to 6px so the hide
       // requires a deliberate downward gesture, not finger-jitter.
-      if (now - _lastToggleTs < 380) {
+      if (now - _lastToggleTs < 220) {
         _scheduleIdleShow();
         return;
       }
@@ -914,7 +924,6 @@ function renderMain() {
       if (delta > 6 && st > 60 && !S.barsHidden) {
         tb.classList.add('immersive-hide');
         bn.classList.add('immersive-hide');
-        if (sb) { sb.classList.add('hidden'); S.searchBarHidden = true; }
         S.barsHidden = true;
         _lastToggleTs = now;
       // Scroll up: require 12px to filter held-finger micro-jitter and
@@ -922,7 +931,6 @@ function renderMain() {
       } else if ((delta < -12 || st < 20) && S.barsHidden) {
         tb.classList.remove('immersive-hide');
         bn.classList.remove('immersive-hide');
-        if (sb) { sb.classList.remove('hidden'); S.searchBarHidden = false; }
         S.barsHidden = false;
         _lastToggleTs = now;
       }
@@ -938,11 +946,9 @@ function renderMain() {
         if (!S.barsHidden) return;
         const tb2 = document.getElementById('topBar');
         const bn2 = document.getElementById('bottomNav');
-        const sb2 = document.getElementById('searchBar');
         if (!tb2 || !bn2) return;
         tb2.classList.remove('immersive-hide');
         bn2.classList.remove('immersive-hide');
-        if (sb2) { sb2.classList.remove('hidden'); S.searchBarHidden = false; }
         S.barsHidden = false;
         _lastToggleTs = Date.now();
       }, 10000);
@@ -973,12 +979,8 @@ function renderMain() {
   }
 }
 
-// v7.89: pull-to-refresh REMOVED (owner request). It had been opt-in since
-// v5.00, and the header sync button is the refresh path. Removing only the
-// settings toggle would have been a trap: anyone who had ALREADY switched it
-// on would keep it forever with no way to turn it off. Listeners were
-// re-bound on every render and never survive a reload, so dropping the
-// binding removes it for everyone.
+// v8.65: pull down to update is back (owner) — see initPullToUpdate in
+// handlers.js. (v7.89 had removed it.)
 
 function renderSelectActionbar() {
   const n = S.selected.size;
@@ -1148,7 +1150,13 @@ function renderKidsCoreAdminSheet() {
   return h;
 }
 
+const _viewKey = () => JSON.stringify([S.sortBy, S.search, S.searchScope, ...Object.keys(FILTERS).map(k => S[k])]);
+const _scopeKey = () => S.screen + '|' + (S.tab || '') + '|' + (S.activeLine || '') + '|' + (S.activeSubline || '');
 function renderContent() {
+  // v8.65: what the list on screen was drawn for (see renderMain). Set here, as
+  // typing a search and tapping a filter redraw only the list.
+  S._lastViewKey = _viewKey();
+  S._lastListKey = _scopeKey();
   if (S.tab === 'lines' && !S.activeLine) return renderLinesGrid();
   if (!S.search && S.activeLine && !S.activeSubline && getOrderedSublines(S.activeLine).length) return renderSublines();
   return renderFigList();
@@ -1410,6 +1418,13 @@ const BATCH_SIZE = 80;
 // For multi-copy figures we report the WORST copy's deficit so collectors
 // looking to complete a loose still see the indicator even when their MIB
 // satisfies the loadout. Per user instruction.
+// v8.65: the missing count opens a list of what's missing. While selecting
+// figures it stays a plain label, so a tap still selects the row.
+function missBtn(f, cls, n, text) {
+  const t = `${n} missing accessor${n === 1 ? 'y' : 'ies'}`;
+  return S.selectMode ? `<span class="${cls}" title="${t}">${text}</span>`
+    : `<button class="${cls} miss-btn" data-action="show-missing-acc" data-fig-id="${esc(f.id)}" title="${t}" aria-label="${t}: show the list">${text}</button>`;
+}
 function rowLoadoutTick(f, c) {
   if (c.status !== 'owned' || !isMigrated(c) || !c.copies || !c.copies.length) return '';
   if (!getLoadout(f.id)) return '';
@@ -1427,7 +1442,7 @@ function rowLoadoutTick(f, c) {
   }
   if (worst > 0) {
     const label = worst > 9 ? '9+' : String(worst);
-    return `<span class="fig-loadout-tick incomplete" title="${worst} missing accessor${worst===1?'y':'ies'}">${label}!</span>`;
+    return missBtn(f, 'fig-loadout-tick incomplete', worst, label + '!');
   }
   return '';
 }
@@ -1445,7 +1460,7 @@ function cardMissingAcc(f, c) {
     if (miss > worst) worst = miss;
   }
   if (allComplete || worst === 0) return '';
-  return `<span class="card-missing-acc" title="${worst} missing accessor${worst===1?'y':'ies'}">-${worst > 9 ? '9+' : worst}</span>`;
+  return missBtn(f, 'card-missing-acc', worst, '-' + (worst > 9 ? '9+' : worst));
 }
 
 // ── Name badges (v8.36: one builder per view, shared by render + patchFigRow)
@@ -1675,6 +1690,7 @@ function listHeader(text) {
 }
 
 // `prev`: the figure just above, when this is the second part of a list.
+const ROWS_PER_BLOCK = 24;
 function renderFigsWithHeaders(figs, renderFn, prev) {
   const byOrigin = S.sortBy === 'origin';   // v8.64: country headings
   const showHeaders = !S.search && (byOrigin || S.sortBy === 'year' || S.sortBy === 'year-desc') && S.viewMode === 'list';
@@ -1688,14 +1704,23 @@ function renderFigsWithHeaders(figs, renderFn, prev) {
   const yearKey = (y) => (y === '' || y == null) ? '' : String(y).trim();
   const keyOf = f => !showHeaders ? null : byOrigin ? originHeading(f) : yearKey(f.year);
   let lastKey = prev ? keyOf(prev) : null;   // v8.64 FIX: the heading was repeated where the two parts meet
-  figs.forEach(f => {
-    const key = keyOf(f);
-    if (key !== lastKey) {
-      lastKey = key;
-      html += listHeader(key);
-    }
-    html += renderFn(f);
-  });
+  // v8.65: rows go in blocks of 24, and a whole block is skipped while it is
+  // off screen (.fig-block). Skipping row by row meant that anything making the
+  // browser measure the full list laid out 1,300+ rows one at a time.
+  for (let i = 0; i < figs.length; i += ROWS_PER_BLOCK) {
+    const part = figs.slice(i, i + ROWS_PER_BLOCK);
+    let rows = '', heads = 0;
+    part.forEach(f => {
+      const key = keyOf(f);
+      if (key !== lastKey) {
+        lastKey = key;
+        rows += listHeader(key);
+        heads++;
+      }
+      rows += renderFn(f);
+    });
+    html += `<div class="fig-block" style="--rows:${part.length};--heads:${heads}">${rows}</div>`;
+  }
   return html;
 }
 
@@ -1704,8 +1729,10 @@ function renderFigsWithHeaders(figs, renderFn, prev) {
 // (typing a search, a filter tap, a sync) used to let the OLD loop keep
 // appending its cards into the NEW list, leaving duplicate or wrong cards.
 let _figListGen = 0;
+let _fillList = null;   // v8.65: draws the rest of the current list at once (see restoreTo)
 function renderFigList() {
   const gen = ++_figListGen;
+  _fillList = null;
   const figs = getSortedFigs();
   const hf = hasFilters();
   const isGrid = S.viewMode === 'grid';
@@ -1743,7 +1770,6 @@ function renderFigList() {
   html += `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-left:4px;gap:8px">
     <div class="fig-count" style="margin-bottom:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${figs.length} figure${figs.length!==1?'s':''}${S.search?' across all lines':hf?' (filtered)':''}${spentInfo}</div>
     ${S.tab === 'wishlist' && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="open-sheet" data-sheet="share" title="Share your want list">${icon(ICO.share || ICO.external,13)} Share</button>` : ''}
-    ${S.activeLine && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="print-checklist" title="Print a checklist of this list" aria-label="Print a checklist of this list">${icon(ICO.printer,13)} Print</button>` : ''}
     <button class="select-btn${S.selectMode ? ' active' : ''}" data-action="${S.selectMode ? 'exit-select' : 'enter-select'}" title="Select mode">
       ${S.selectMode ? 'Done' : 'Select'}
     </button>
@@ -1880,28 +1906,40 @@ function renderFigList() {
         // interleaved list path below stays single-pass (headers span the set).
         const REST_CHUNK = 80;
         let i = 0;
-        const step = () => {
+        const step = (count = REST_CHUNK) => {
           const container = document.getElementById('figListRest');
-          if (!container || gen !== _figListGen) return;  // navigated away or re-rendered mid-render — abort
-          container.insertAdjacentHTML('beforeend', rest.slice(i, i + REST_CHUNK).map(f => renderFigCard(f)).join(''));
+          if (!container || gen !== _figListGen || i >= rest.length) return;  // navigated away, re-rendered mid-render, or already filled
+          container.insertAdjacentHTML('beforeend', rest.slice(i, i + count).map(f => renderFigCard(f)).join(''));
           bindLongPress(container);
-          i += REST_CHUNK;
-          if (i < rest.length) requestAnimationFrame(step);
+          i += count;
+          if (i < rest.length) requestAnimationFrame(() => step());
         };
-        requestAnimationFrame(step);
+        requestAnimationFrame(() => step());
+        _fillList = () => step(rest.length);
       } else {
-        requestAnimationFrame(() => {
+        _fillList = () => {
           const container = document.getElementById('figListRest');
-          if (!container || gen !== _figListGen) return;   // v8.25 (#14)
+          if (!container || gen !== _figListGen || container.firstChild) return;   // v8.25 (#14)
           container.innerHTML = renderFigsWithHeaders(rest, renderFigItem, first[first.length - 1]);
           bindLongPress(container);
-        });
+        };
+        requestAnimationFrame(_fillList);
       }
     }
   }
   html += '<div class="bottom-spacer"></div></div>';
   return html;
 }
+
+// v8.65: a sheet opens over the screen as it is. Drawing the whole screen again
+// for it took a visible moment on a long list. Closing still redraws, since what
+// was done in the sheet can change anything behind it.
+window.showSheet = () => {
+  if (S.screen !== 'main' || !S.loaded || !document.getElementById('contentArea')) return render();
+  window.cancelLongPress?.();
+  document.getElementById('sheetOverlay')?.remove();
+  app().insertAdjacentHTML('beforeend', renderSheet());
+};
 
 // § RENDER-DETAIL ── renderDetail, renderDetailStatusBlock, renderCopyCard, patchDetailStatus, renderPhotoViewer ──
 
@@ -2265,6 +2303,7 @@ function renderDetailActionBar(f, c) {
       items.push(item('open-af411', 'View on AF411 ↗', ICO.external));
       items.push(item('add-variant', 'Add a variant', ICO.plus));
     }
+    items.push(item('print-figure', 'Print this figure', ICO.printer));   // v8.65
     if (f.source === 'custom-local' && !f.variantOf) items.push(item('delete-custom-fig', 'Delete this figure', ICO.trash, ' danger'));
     // v8.33 (owner): a figure you don't own yet gets a real main button too —
     // "More" on its own looked unfinished. An order becomes "Mark as
@@ -2373,6 +2412,9 @@ function renderDetail() {
   userPhotos.forEach(p => slides.push({...p, stock: false}));
   if (stockImg) slides.push({n: -1, url: stockImg, label: 'Catalog photo', stock: true});
 
+  // v8.65: once the photo has scrolled away, a small one sits at the right of the title.
+  const dockSrc = (slides.find(s => s.n === defaultN) || slides[0])?.url || '';
+
   // v6.91: detail redesign — the photo area is now a full-bleed 400px "hero"
   // (matches the finalized showcase mock). Multi-photo figures keep the
   // swipeable carousel; single-photo figures show one cover image. Floating
@@ -2413,9 +2455,10 @@ function renderDetail() {
     </div>
 
     <div class="detail-body">
-    <div class="sticky-title-bar">
+    <div class="sticky-title-bar${dockSrc ? ' has-dock' : ''}">
       <div class="detail-title">${esc(f.name)}</div>
       ${subLines.length ? `<div class="detail-subtitle">${subLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+      ${dockSrc ? `<button class="photo-dock" data-action="detail-to-photo" title="Back to the photo" aria-label="Back to the photo"><img id="photoDock" src="${esc(dockSrc)}" alt="" data-error-action="img-hide"></button>` : ''}
     </div>
     ${userPhotos.length > 0 ? `<details class="more-details photo-labels-details">
       <summary>Photo labels (${userPhotos.length})</summary>
@@ -2525,6 +2568,14 @@ function renderDetail() {
     if (newDs) newDs.scrollTop = _dsScroll;
   }
 
+  // v8.65: the small photo follows the scroll in CSS (vault.css .photo-dock);
+  // browsers without scroll-driven animations get it switched on past the photo.
+  const hero = document.querySelector('.hero-image');
+  if (hero && document.getElementById('photoDock') && !CSS.supports('animation-timeline: scroll()') && 'IntersectionObserver' in window) {
+    new IntersectionObserver(es => hero.nextElementSibling?.classList.toggle('docked', !es[es.length - 1].isIntersecting),
+      { root: hero.parentElement, rootMargin: '-90px 0px 0px 0px' }).observe(hero);
+  }
+
   // Init pinch-to-zoom on photo viewer if open
   initPhotoViewerZoom();
 
@@ -2542,6 +2593,8 @@ function renderDetail() {
       const updateDots = () => {
         const idx = Math.round(carousel.scrollLeft / carousel.clientWidth);
         dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        const dock = document.getElementById('photoDock'), src = carousel.children[idx]?.querySelector('img')?.src;   // v8.65: the photo you were looking at
+        if (dock && src && dock.src !== src) dock.src = src;
       };
       updateDots();
       carousel.addEventListener('scroll', updateDots, {passive: true});
@@ -2591,47 +2644,111 @@ function renderPhotoViewer() {
 window.appConfirm = appConfirm;
 
 // § PRINT-CHECKLIST ── v8.21: printable checklist of the current list ──
-// Prints exactly what the list shows (line, subline, filters, sort), so
+// Prints exactly what the screen shows (line, subline, filters, sort), so
 // "Missing" + Print makes a shopping list. "All Figures" on a line with
 // sublines is grouped by subline in the app's order. Works through the
 // browser's print dialog (Save as PDF on Android): the checklist is added
 // as #printArea and print CSS hides everything else (vault.css), so no
 // popup, blob page or download is needed, and it works in the installed app.
+// v8.65: works on every screen, from the printer button in the header. Lists
+// that cross lines (All, Collection, Wishlist, a search) are grouped by line,
+// and the Lines screen prints progress per line.
 function printChecklist() {
+  if (S.tab === 'lines' && !S.activeLine && !S.search) { printLines(); return; }
   const figs = getSortedFigs();
-  if (!S.activeLine || !figs.length) return;
-  const lineName = ln(S.activeLine);
-  const subs = getOrderedSublines(S.activeLine).filter(sl => !isSublineHidden(S.activeLine, sl.key));
-  const subLabel = S.activeSubline && S.activeSubline !== '__all__'
-    ? (subs.find(s => s.key === S.activeSubline)?.label || '') : (subs.length ? 'All Figures' : '');
+  if (!figs.length) { toast('Nothing on this screen to print'); return; }
   const groups = [];
-  if ((!S.activeSubline || S.activeSubline === '__all__') && subs.length > 1) {
-    const used = new Set();
-    for (const sl of subs) {
-      const g = figs.filter(f => !used.has(f.id) && sl.groups.includes(f.group));
-      g.forEach(f => used.add(f.id));
-      if (g.length) groups.push({ label: sl.label, figs: g });
+  const lineScope = S.activeLine && !S.search;
+  let title;
+  if (lineScope) {
+    const subs = getOrderedSublines(S.activeLine).filter(sl => !isSublineHidden(S.activeLine, sl.key));
+    const all = !S.activeSubline || S.activeSubline === '__all__';
+    const subLabel = !all ? (subs.find(s => s.key === S.activeSubline)?.label || '') : (subs.length ? 'All Figures' : '');
+    title = ln(S.activeLine) + (subLabel ? ' — ' + subLabel : '');
+    if (all && subs.length > 1) {
+      const used = new Set();
+      for (const sl of subs) {
+        const g = figs.filter(f => !used.has(f.id) && sl.groups.includes(f.group));
+        g.forEach(f => used.add(f.id));
+        if (g.length) groups.push({ label: sl.label, figs: g });
+      }
+      const rest = figs.filter(f => !used.has(f.id));
+      if (rest.length) groups.push({ label: 'Other', figs: rest });
+    } else {
+      groups.push({ label: '', figs });
     }
-    const rest = figs.filter(f => !used.has(f.id));
-    if (rest.length) groups.push({ label: 'Other', figs: rest });
   } else {
-    groups.push({ label: '', figs });
+    title = S.search ? `Search: “${S.search.trim()}”` : S.tab === 'collection' ? 'My Collection' : S.tab === 'wishlist' ? 'Wishlist' : 'All Figures';
+    const byLine = new Map();
+    for (const f of figs) (byLine.get(f.line) || byLine.set(f.line, []).get(f.line)).push(f);
+    for (const id of _printLineOrder()) if (byLine.has(id)) { groups.push({ label: ln(id), figs: byLine.get(id) }); byLine.delete(id); }
+    for (const [id, g] of byLine) groups.push({ label: ln(id), figs: g });
   }
   const STATUS = { owned: '', ordered: 'Ordered', wishlist: 'Want', 'for-sale': 'For sale' };
   const owned = figs.filter(f => S.coll[f.id]?.status === 'owned' || S.coll[f.id]?.status === 'for-sale').length;
   const row = f => {
-    const st = S.coll[f.id]?.status || '';
+    const c = S.coll[f.id], st = c?.status || '';
     const have = st === 'owned' || st === 'for-sale';
-    const meta = [f.wave ? 'W' + f.wave : '', f.year || ''].filter(Boolean).join(' · ');
+    const n = have ? entryCopyCount(c) : 0;
+    const meta = [n > 1 ? '×' + n : '', f.wave ? 'W' + f.wave : '', f.year || ''].filter(Boolean).join(' · ');
     return `<div class="pc-row${have ? ' pc-have' : ''}"><span class="pc-box" aria-hidden="true">${have ? '✓' : ''}</span><span class="pc-name">${esc(f.name)}${STATUS[st] ? ` <em>${STATUS[st]}</em>` : ''}</span><span class="pc-meta">${esc(String(meta))}</span></div>`;
   };
-  const filtered = hasFilters() ? ' · filtered' : '';
-  const today = new Date().toLocaleDateString();
-  const html = `<div class="pc-head">
-      <div class="pc-title">${esc(lineName)}${subLabel ? ' — ' + esc(subLabel) : ''}</div>
-      <div class="pc-sub">${owned} of ${figs.length} owned${filtered} · ${esc(today)} · MOTU Collector</div>
-    </div>
-    ${groups.map(g => `<section class="pc-group">${g.label ? `<h2>${esc(g.label)} <span>(${g.figs.length})</span></h2>` : ''}<div class="pc-list">${g.figs.map(row).join('')}</div></section>`).join('')}`;
+  const filtered = filtersSet() ? ' · filtered' : '';
+  const count = !lineScope && (S.tab === 'collection' || S.tab === 'wishlist') && !S.search
+    ? `${figs.length} figure${figs.length === 1 ? '' : 's'}` : `${owned} of ${figs.length} owned`;
+  _printHtml(`${_printHead(title, count + filtered)}
+    ${groups.map(g => `<section class="pc-group">${g.label ? `<h2>${esc(g.label)} <span>(${g.figs.length})</span></h2>` : ''}<div class="pc-list">${g.figs.map(row).join('')}</div></section>`).join('')}`);
+}
+function _printLineOrder() {
+  const ids = LINES.map(l => l.id);
+  return [...S.lineOrder.filter(id => ids.includes(id)), ...ids.filter(id => !S.lineOrder.includes(id))];
+}
+function _printHead(title, sub) {
+  return `<div class="pc-head"><div class="pc-title">${esc(title)}</div>
+      <div class="pc-sub">${esc(sub)} · ${esc(new Date().toLocaleDateString())} · MOTU Collector</div></div>`;
+}
+function printLines() {
+  const stats = getLineStats(), rows = [];
+  let have = 0, total = 0;
+  for (const id of _printLineOrder()) {
+    const l = stats.find(x => x.id === id);
+    if (!l || !l.total || isLineFullyHidden(id)) continue;
+    have += l.owned; total += l.total;
+    rows.push(`<tr class="pc-line"><td>${esc(l.name)}</td><td>${esc(l.yr || '')}</td><td>${l.owned} of ${l.total}</td><td>${l.pct}%</td></tr>`);
+    const subs = getOrderedSublines(id).filter(sl => !isSublineHidden(id, sl.key));
+    if (subs.length < 2) continue;
+    for (const sl of subs) {
+      const g = S.figs.filter(f => f.line === id && sl.groups.includes(f.group) && !figIsHidden(f));
+      if (!g.length) continue;
+      const n = g.filter(f => S.coll[f.id]?.status === 'owned').length;
+      rows.push(`<tr><td class="pc-sl">${esc(sl.label)}</td><td></td><td>${n} of ${g.length}</td><td>${ownedPct(n, g.length)}%</td></tr>`);
+    }
+  }
+  _printHtml(`${_printHead('My Lines', `${have} of ${total} owned`)}<table class="pc-table"><thead><tr><th>Line</th><th>Years</th><th>Owned</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`);
+}
+// One figure: photo, catalog details, and each copy you have.
+function printFigure(figId) {
+  const f = figById(figId);
+  if (!f) return;
+  const c = S.coll[f.id] || {};
+  const img = photoStore.get(f.id) || (f.image && !S.imgErrors[f.image] ? f.image : '');
+  const dl = pairs => `<dl class="pc-dl">${pairs.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>`;
+  const money = v => Number(v) > 0 ? '$' + Number(v).toFixed(2) : '';
+  const copies = (c.status === 'owned' || c.status === 'for-sale') && isMigrated(c) ? c.copies : [];
+  const copyHtml = copies.map((cp, i) => {
+    const comp = getCopyCompleteness(f.id, cp);
+    return `<section class="pc-copy"><h2>${copies.length > 1 ? `Copy ${i + 1}` : 'My copy'}</h2>${dl([
+      ['Condition', cp.condition], ['Paid', money(cp.paid)], ['Acquired', cp.acquired], ['Bought from', getVendorOf(cp)],
+      ['Location', cp.location], ['Made in', cp.origin], ['Accessories', (cp.accessories || []).join(', ')],
+      ['Missing', comp ? comp.missingRequired.join(', ') : ''], ['Notes', cp.notes]])}</section>`;
+  }).join('');
+  _printHtml(`${_printHead(f.name, STATUS_LABEL[c.status] || 'Not in my collection')}
+    <div class="pc-fig">${img ? `<img class="pc-photo" src="${esc(img)}" alt="">` : ''}
+    ${dl([['Line', ln(f.line)], ['Subline', f.group], ['Faction', f.faction], ['Year', f.year], ['Wave', f.wave], ['Retail', money(f.retail)], ['UPC', f.upc],
+      ['Comes with', (getLoadout(f.id) || []).join(', ')], ['Notes', c.entryNotes]])}</div>${copyHtml}`);
+}
+window.printFigure = printFigure;
+async function _printHtml(html) {
   document.getElementById('printArea')?.remove();
   const area = document.createElement('div');
   area.id = 'printArea';
@@ -2640,6 +2757,9 @@ function printChecklist() {
   document.documentElement.classList.add('printing-checklist');
   const done = () => { document.documentElement.classList.remove('printing-checklist'); area.remove(); };
   window.addEventListener('afterprint', done, { once: true });
+  // The photo has to be decoded first, or the page prints without it.
+  const img = area.querySelector('img');
+  if (img) await Promise.race([img.decode().catch(() => img.remove()), new Promise(res => setTimeout(res, 2500))]);
   try { window.print(); } catch { done(); toast('Printing is not available on this device'); }
 }
 window.printChecklist = printChecklist;

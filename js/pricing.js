@@ -269,6 +269,8 @@ export async function fetchPricing(figId, opts = {}) {
       // v8.53: the figure's catalog variants, so their listings aren't counted (worker v6.114+).
       const vx = _variantParam(figId);
       if (vx) urlObj.searchParams.set('x', vx);
+      const sub = ebaySubline((S.figs || []).find(x => x.id === figId));   // v8.65: worker v6.116+
+      if (sub) urlObj.searchParams.set('g', sub);
       // v6.59: force=true also bypasses the WORKER's KV cache, not just the
       // client cache. Without this the refresh button just re-reads the same
       // cached eBay result the worker stored 24h ago.
@@ -324,14 +326,14 @@ export async function fetchPricing(figId, opts = {}) {
 // per figure — up to 150 GETs a tap — and every keyed GET also put the figure
 // on the worker's hourly watched-sales list: ~2 KV writes a figure, ~300 a
 // tap, against the free plan's 1,000 a day (the "50% of KV" emails). The
-// worker's POST /pricing/bulk (BULK_LIVE_MAX = 20 live lookups a request)
+// worker's POST /pricing/bulk (BULK_LIVE_MAX = 14 live lookups a request)
 // answers the same shape without the watch-list write, so figures go up in
-// chunks of 20, one chunk per line (the worker keys its cache by line).
+// chunks of 14 (v8.65; was 20), one chunk per line (the worker keys its cache by line).
 // v8.48: returns { got, failed } — got = figures that came back with a real
 // price (placeholders and empty answers don't count), failed = figures whose
 // chunk got no answer (timeout, network, HTTP error). Going offline mid-run
 // throws, with err.got set to the count so far. onProgress(done).
-const BULK_CHUNK = 20;
+const BULK_CHUNK = 14;
 const BULK_TIMEOUT = 30000;
 export async function fetchPricingBulk(figs, onProgress) {
   const backend = _loadBackend();
@@ -358,7 +360,8 @@ export async function fetchPricingBulk(figs, onProgress) {
       const res = await fetch(backend.url + '/pricing/bulk', {
         method: 'POST', headers, signal: ctl.signal,
         body: JSON.stringify({ figIds: ch.figs.map(f => f.id), meta: { line: ch.line || undefined },
-          x: Object.fromEntries(ch.figs.map(f => [f.id, _variantParam(f.id)]).filter(([, v]) => v)) }),   // v8.53
+          x: Object.fromEntries(ch.figs.map(f => [f.id, _variantParam(f.id)]).filter(([, v]) => v)),   // v8.53
+          g: Object.fromEntries(ch.figs.map(f => [f.id, ebaySubline(f)]).filter(([, v]) => v)) }),   // v8.65
       });
       if (res.status === 401 && !_keyWarned) {
         _keyWarned = true;
@@ -529,8 +532,8 @@ export function renderMarketLine(f) {
     // them; until then the link opens the same eBay search the server ran.
     if (askB && !onSold) parts.push(_askListings(d).length
       ? `<button class="mk-link" data-action="open-ebay-listings" data-fig-id="${esc(f.id)}">See ${pl(cnt(askB), 'listing')} ›</button>`
-      : `<a class="mk-link" href="${esc(_ebaySearchUrl(_askQuery(d, f)))}" target="_blank" rel="noopener noreferrer">${pl(cnt(askB), 'listing')} on eBay ↗</a>`);
-    if (!cols.length) parts.push('<span class="mk-cap">No eBay listings found</span>');
+      : _ebayLink(f, '', `${pl(cnt(askB), 'listing')} on eBay`, 'mk-link'));
+    if (!cols.length) parts.push('<span class="mk-cap">No eBay listings found. Search:</span>', _ebayLink(f, 'sealed', 'On card', 'mk-link'), _ebayLink(f, 'loose', 'Loose', 'mk-link'));   // v8.65
     if (!soldB && d.sold?.watching) parts.push(`<span class="mk-cap">watching ${d.sold.watching} for sales</span>`);
     // v8.56: an older price can stay on screen when the server has nothing newer, so it's dated.
     const days = Math.floor((cached?.age || 0) / 86400000);
@@ -556,18 +559,36 @@ function _askListings(d) {
   return L.filter(l => l && typeof l.t === 'string' && Number.isFinite(Number(l.p)))
     .map(l => ({ t: l.t, p: Number(l.p), b: l.b === 'sealed' || l.b === 'loose' ? l.b : '', u: /^https:\/\/www\.ebay\.com\/itm\/\d{6,20}$/.test(l.u || '') ? l.u : '' }));
 }
-// The eBay search the price server ran: sent as asking.q (v6.113+), else read
-// from its note ('… for "netossa Masters of the Universe vintage" …').
-function _askQuery(d, f) {
-  if (typeof d?.asking?.q === 'string' && d.asking.q.trim()) return d.asking.q.trim();
-  const m = /for "([^"]+)"/.exec(String(d?.note || ''));
-  if (m) return m[1];
-  return `${f?.name || ''} Masters of the Universe${VINTAGE_LINES.has(f?.line) ? ' vintage' : ''}`.trim();
+// v8.65 (owner): eBay searches are "motu <line> <subline> <figure>", with one
+// link for carded figures and one for loose. eBay treats "motu" and "Masters of
+// the Universe" as the same words (both gave 252 results for 200X Stratos).
+// They open in eBay's own order: cheapest first was mostly comics, stickers and
+// other figures (10 of the first 60 for Origins Skeletor named Skeletor, against
+// about 50 of 60 in eBay's order).
+const EBAY_LINE = { original: 'vintage', 'new-adventures': 'new adventures', '200x': '200x', classics: 'classics', origins: 'origins',
+  masterverse: 'masterverse', 'kids-core': 'kids core', super7: 'super7', mondo: 'mondo', 'eternia-minis': 'eternia minis',
+  chronicles: 'chronicles', 'mighty-masters': 'mighty masters', 'motu-giants': 'giants' };
+// Sublines sellers write differently, or never write (''): left out, they'd only hide listings.
+const EBAY_SUBLINE = { 'action figures': '', 'vehicles & playsets': '', 'vehicles and playsets': '', creatures: '', packs: '', exclusives: '',
+  crossovers: '', 'vintage card back': '', none: '', 'designer & artist collaborations': '', 'fashion & collector dolls': '',
+  'heroic warriors': '', 'evil warriors': '', 'evil horde': '', 'great rebellion': '', 'snake men': '', 'evil mutants': '', 'galactic protectors': '',
+  'she-ra / princess of power': 'princess of power', 'motu x thundercats': 'thundercats', 'sketchbook series': 'sketchbook',
+  'commemorative series': 'commemorative', 'hot wheels & die-cast': 'hot wheels', 'cgi cartoon': 'cgi', ultimate: 'ultimates', stactions: 'staction' };
+const _ebayWords = t => String(t || '').replace(/\(([^)]*)\)/g, ' $1 ').replace(/[^\p{L}\p{N}'.-]+/gu, ' ').replace(/(^|\s)[-'.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+export function ebaySubline(f) {
+  const g = String(f?.group || '').trim().toLowerCase();
+  const t = Object.hasOwn(EBAY_SUBLINE, g) ? EBAY_SUBLINE[g] : _ebayWords(g.replace(/\([^)]*\)/g, ' ')).toLowerCase();
+  const said = ' ' + _ebayWords(`${EBAY_LINE[f?.line] || ''} ${f?.name || ''}`).toLowerCase() + ' ';
+  return t && !said.includes(' ' + t + ' ') ? t : '';
 }
-// Buy It Now, lowest price first — the listings the Asking price looks at.
-function _ebaySearchUrl(q) {
-  return 'https://www.ebay.com/sch/i.html?' + new URLSearchParams({ _nkw: q, LH_BIN: '1', _sop: '15' });
+export function ebayQuery(f) {
+  return ['motu', EBAY_LINE[f?.line] || '', ebaySubline(f), _ebayWords(f?.name)].filter(Boolean).join(' ');
 }
+const EBAY_KIND = { sealed: ' (moc,carded,sealed,mib)', loose: ' loose' };
+function _ebaySearchUrl(f, kind) {
+  return 'https://www.ebay.com/sch/i.html?' + new URLSearchParams({ _nkw: ebayQuery(f) + (EBAY_KIND[kind] || ''), LH_BIN: '1' });
+}
+const _ebayLink = (f, kind, label, cls) => `<a class="${cls}" href="${esc(_ebaySearchUrl(f, kind))}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
 window.openEbayListings = (figId) => { S._listingsFig = figId; window.openSheet?.('ebayListings'); };
 export function renderEbayListingsSheet() {
   const id = S._listingsFig;
@@ -577,7 +598,6 @@ export function renderEbayListingsSheet() {
   const askB = d ? _askingOf(d) : null;
   if (!f || !askB) return `<div style="padding:24px 8px;text-align:center;color:var(--t3);font-size:13px">No eBay listings saved for this figure.</div>`;
   const L = _askListings(d);
-  const q = _askQuery(d, f);
   const pick = b => Number.isFinite(b.median) ? b.median : b.avg;
   const cells = [['Sealed', askB.sealed], ['Loose', askB.loose]].filter(([, x]) => x)
     .map(([k, x]) => `<span>${k} <b>${fmt(pick(x))}</b> <i>(${x.n} listing${x.n === 1 ? '' : 's'})</i></span>`).join('');
@@ -595,7 +615,7 @@ export function renderEbayListingsSheet() {
       <div class="es-note">Asking is the middle price of these Buy It Now listings, sealed and loose separately. Cheapest first${total > L.length ? ` — the ${L.length} cheapest of ${total}` : ''}. Prices before shipping, checked ${esc(age)}. Listings that don't say sealed or loose, or that name another line, aren't counted.</div>
     </div>
     <div class="es-list">${rows}</div>
-    <div class="es-note" style="text-align:center;margin-top:14px"><a class="es-search" href="${esc(_ebaySearchUrl(q))}" target="_blank" rel="noopener noreferrer">Search eBay for “${esc(q)}” ↗</a></div>`;
+    <div class="es-note es-find">Search eBay for “${esc(ebayQuery(f))}”<div>${_ebayLink(f, 'sealed', 'On card', 'btn btn-sm')}${_ebayLink(f, 'loose', 'Loose', 'btn btn-sm')}</div></div>`;
 }
 
 // v8.18: the sales behind the Sold price, newest first (AF411-style list).

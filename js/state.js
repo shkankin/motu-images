@@ -243,6 +243,7 @@ const SUBLINES = {
     {key:'action',label:'Action Figures',groups:['Action Figures']},
     {key:'creatures',label:'Creatures',groups:['Creatures']},
     {key:'vehicles',label:'Vehicles & Playsets',groups:['Vehicles & Playsets']},
+    {key:'stactions',label:'Stactions',groups:['Stactions']},   // v8.65
   ],
   // v7.83: ReAction added. Super7's 3.75" retro-Kenner MOTU line (waves 1-6,
   // 2015-2019, plus blind boxes, con exclusives and regional cards). It is a

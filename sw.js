@@ -3,6 +3,17 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.65 changelog:
+//   • CACHE bumped to v8.65. No service-worker logic change.
+//   • FIX: opening or closing the Menu, Sort or any sheet, a background catalog refresh, and Back from a figure all lost your place in a long list. It now stays exactly where it was.
+//   • FIX: scrolling jerk. The search row no longer folds while you scroll, sheets open over the list instead of redrawing it, and rows are skipped in blocks of 24 (one layout pass did 1,375 separate layouts, now 63).
+//   • Print is in the header on every list screen, and "Print this figure" is in a figure's More menu.
+//   • Tap the missing-accessories badge for the list, and tick pieces off there.
+//   • Pull down at the top of a list to update the figures.
+//   • eBay searches are "motu <line> <subline> <figure>", with On card and Loose links.
+//   • The figure's photo shrinks into the title corner as you scroll down.
+//   • 200X: Stactions subline. Wing Kong row shows its address.
+//
 // v8.64 changelog:
 //   • CACHE bumped to v8.64. No service-worker logic change.
 //   • Stats: Country of Origin replaces Waves in progress. Copies per country and how many are
@@ -2882,7 +2893,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.64';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.65';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

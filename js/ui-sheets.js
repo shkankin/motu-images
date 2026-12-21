@@ -14,7 +14,7 @@ const refreshEditSheet = (...a) => window.refreshEditSheet?.(...a);
 
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, STATUSES,
-  STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, CONDITIONS,
+  STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, OPTIONAL_ACCESSORIES, CONDITIONS,
   SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS,
   ln, normalize, esc, jsArg, _clone, getThemeTitles,
 } from './state.js';
@@ -25,7 +25,7 @@ import {
 } from './photos.js';
 import {
   figById, figIsHidden, getStats, getSortedFigs, getLineStats,
-  hasFilters, filtersSet, HAS_FILTERS, originGroups, getOverrideField, getOverridesFor, getAccAvail,
+  hasFilters, filtersSet, HAS_FILTERS, originGroups, getOverrideField, getOverridesFor, getAccAvail, getCopyCompleteness,
   entryCopyCount, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, getAllLocations,
   renderExportSheet, renderSheetBody,
@@ -75,6 +75,7 @@ function buildSheetBody() {
   else if (S.sheet === 'wantListView') body = renderWantListViewSheet();
   else if (S.sheet === 'kidsCoreAdmin') body = renderKidsCoreAdminSheet();
   else if (S.sheet === 'accessoryPicker') body = renderAccessoryPickerSheet();
+  else if (S.sheet === 'missingAcc') body = renderMissingAccSheet();   // v8.65
   else if (S.sheet === 'pricing') body = renderPricingSheet();
   else if (S.sheet === 'wishlistHistory') body = renderWishlistHistorySheet();
   else if (S.sheet === 'about') body = renderAboutSheet();
@@ -111,7 +112,7 @@ window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
   const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
-    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings',
+    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings', missingAcc: 'Missing Accessories',
   };
   let body = buildSheetBody();
 
@@ -665,7 +666,7 @@ function renderAboutSheet() {
     <span style="color:var(--acc);font-size:16px">⇄</span>
     <div style="flex:1">
       <div style="font-weight:600">Wing Kong Toy Exchange</div>
-      <div style="font-size:11px;color:var(--t3);margin-top:2px">Buying &amp; selling vintage toys</div>
+      <div style="font-size:11px;color:var(--t3);margin-top:2px">wingkongtoyexchange.com</div>
     </div>
     <span style="color:var(--t3)">↗</span>
   </a>
@@ -767,6 +768,42 @@ function renderPriceWatchSheet() {
     </div>`;
   }
   return h;
+}
+
+// v8.65: what a figure is missing, opened from its count in the lists. Tap a
+// piece you have to tick it; tap again to undo. The list is fixed when it opens
+// (S._missAcc), so a ticked piece stays put instead of vanishing under the finger.
+window.showMissingAcc = figId => {
+  const c = S.coll[figId], items = {};
+  for (const cp of (Array.isArray(c?.copies) ? c.copies : [])) {
+    const comp = getCopyCompleteness(figId, cp);
+    if (comp && comp.missingRequired.length) items[cp.id] = comp.missing;
+  }
+  if (!Object.keys(items).length) return;
+  S._missAcc = { figId, items };
+  window.openSheet('missingAcc');
+};
+window.toggleMissingAcc = (copyId, name) => {
+  const figId = S._missAcc?.figId;
+  const cp = S.coll[figId]?.copies?.find(x => x.id === Number(copyId));
+  if (!cp) return;
+  const i = (cp.accessories || []).indexOf(name);
+  if (i >= 0) window.removeAccessory(figId, copyId, i); else window.addAccessory(figId, copyId, name);
+};
+function renderMissingAccSheet() {
+  const m = S._missAcc, f = m && figById(m.figId), c = m && S.coll[m.figId];
+  if (!f || !Array.isArray(c?.copies)) return '';
+  const many = c.copies.length > 1;
+  let h = `<div class="ma-fig">${esc(f.name)}</div><div class="ma-sub">${esc([ln(f.line), f.group].filter(Boolean).join(' · '))}</div>`;
+  c.copies.forEach((cp, i) => {
+    const names = m.items[cp.id];
+    if (!names) return;
+    const comp = getCopyCompleteness(f.id, cp), has = new Set(cp.accessories || []);
+    h += `<div class="ma-copy"><span>${many ? `Copy ${i + 1}${cp.condition ? ' · ' + esc(cp.condition) : ''}` : esc(cp.condition || 'Your copy')}</span><span class="ma-n">${comp?.complete ? '✓ Complete' : `Has ${comp?.have ?? 0} of ${comp?.total ?? 0}`}</span></div>`;
+    h += names.map(n => `<button class="ma-row" data-action="toggle-missing-acc" data-copy-id="${esc(String(cp.id))}" data-acc-name="${esc(n)}" aria-pressed="${has.has(n)}"><span class="ma-box" aria-hidden="true">${has.has(n) ? icon(ICO.check, 14, 3) : ''}</span><span class="ma-name">${esc(n)}</span>${OPTIONAL_ACCESSORIES.has(n) ? '<span class="ma-opt">optional</span>' : ''}</button>`).join('');
+  });
+  return h + `<div class="ma-hint">Tap a piece to mark that you have it.</div>
+    <button class="btn btn-block" data-action="open-fig" data-fig-id="${esc(f.id)}">Open figure</button>`;
 }
 
 function renderWishlistHistorySheet() {
@@ -934,7 +971,11 @@ window.patchFilter = (key, val) => {
   // v6.04: also patch the underlying contentArea so the figure list reflects
   // the active filter immediately. The sheet remains open on top.
   const contentArea = document.getElementById('contentArea');
-  if (contentArea) contentArea.innerHTML = renderContent();
+  // v8.65: a changed filter starts at the top; the spacer keeps the list below the bar.
+  if (contentArea) {
+    contentArea.innerHTML = `<div id="topSpacer" style="height:${document.getElementById('topBar')?.offsetHeight || 0}px"></div>` + renderContent();
+    contentArea.scrollTop = 0;
+  }
 };
 
 function renderSortSheet() {

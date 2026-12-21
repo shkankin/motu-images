@@ -200,12 +200,11 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   top: 0; left: 0; right: 0;
   z-index: 10;
   transform: translateY(0);
-  will-change: transform, opacity;
-  transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);   /* v8.65: a plain quick slide */
 }
 .top-bar.immersive-hide {
   transform: translateY(-100%);
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -213,6 +212,7 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;   /* v8.65: the browser's own pull-to-reload stays out of ours */
   -webkit-overflow-scrolling: touch;
   /* v6.15: clear the fixed .bottom-nav so the last row/card on screens
      without a manual .bottom-spacer (e.g. Lines) isn't covered. The
@@ -251,13 +251,12 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   bottom: 0; left: 0; right: 0;
   z-index: 10;
   transform: translateY(0);
-  will-change: transform, opacity;
-  transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);   /* v8.65: a plain quick slide */
 }
 .bottom-nav.immersive-hide,
 .bottom-nav.hidden {
   transform: translateY(100%);
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -305,7 +304,9 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;   /* v8.65: gives way to the header's buttons on a narrow phone */
 }
+.logo-group > div { min-width: 0; }
 .logo-icon {
   width: 36px; height: 36px;
   border-radius: 8px;
@@ -322,9 +323,15 @@ button:active { opacity: 0.7; transform: scale(0.97); }
      and nowrap keeps it to one line. */
   letter-spacing: 1.3px;
   white-space: nowrap;
+  display: flex;
+  gap: 0.5em;
 }
+#hdrStats { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.logo-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 385px) { .logo-subtitle { letter-spacing: 0.1px; } }
 
 .header-actions {
+  flex-shrink: 0;
   display: flex;
   gap: 4px;
 }
@@ -386,14 +393,6 @@ button:active { opacity: 0.7; transform: scale(0.97); }
 /* ── Search Bar ──────────────────────────────────────────────────── */
 .search-bar-wrap {
   overflow: hidden;
-  transition: max-height 0.25s ease, opacity 0.2s ease;
-  max-height: 80px;
-  opacity: 1;
-}
-.search-bar-wrap.hidden {
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 .search-row {
   padding: 5px 16px 12px;   /* v8.01: top padding so the focus ring isn't clipped by .search-bar-wrap (overflow:hidden) */
@@ -990,17 +989,19 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
 .fig-list { padding: 12px 12px 0; }
 .fig-count { font-size: 12px; color: var(--t3); margin-bottom: 8px; padding-left: 4px; }
 
-.fig-row {
-  /* v8.19 (audit E): rows that are off screen skip layout and paint. The All
-     tab builds 1,300+ rows at once; this is what made switching to it slow.
-     The size hint is a first guess only — `auto` remembers each row's real
-     height once it has been drawn, so the scrollbar and scroll-restore hold.
-     v8.49: the hint is the CONTENT height — padding is added on top. It was
-     93px, so an undrawn row held 113px while a drawn one is 76px; each row
-     above the screen shrank 37px as it came into view, and scrolling back up
-     jumped the list (owner's screen recording). 56px + 20px padding = 76px. */
+/* v8.19 (audit E): rows that are off screen skip layout and paint. The All
+   tab builds 1,300+ rows at once; this is what made switching to it slow.
+   v8.65: skipped a block of 24 rows at a time, not row by row. The size hint is
+   a first guess only — `auto` remembers a block's real height once it has been
+   drawn. It has to match the real heights (v8.49: when it didn't, scrolling
+   back up jumped the list): a row is 76px + 1px divider, a heading 39px. */
+.fig-block {
   content-visibility: auto;
-  contain-intrinsic-size: auto 56px;
+  contain-intrinsic-size: auto calc(var(--rows) * 77px + var(--heads) * 39px);
+}
+
+.fig-row, .fig-card { scroll-margin: 140px 0 90px; }   /* v8.65: brought into view clear of the two bars */
+.fig-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1178,6 +1179,7 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   /* v8.36: only the name truncates; the badges after it always show. */
   display: flex; align-items: center; min-width: 0;
 }
+.fig-name:has(> .miss-btn) { overflow: visible; }   /* v8.65: or it cuts off the badge's touch area */
 .fig-name > .fig-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fig-name > span:not(.fig-name-text) { flex-shrink: 0; }
 /* Grid cards: badges ride on the year line. */
@@ -1412,13 +1414,39 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: var(--bg);   /* v8.65: was a blur over the moving page */
   padding: 16px 0;
   margin-bottom: 20px;
   border-bottom: 1px solid transparent;
 }
+/* v8.65 (owner): the photo shrinks into the title's right corner as it scrolls
+   away. Driven by the scroll itself, so it needs no script; browsers without
+   scroll-driven animations fade it in instead (.docked, render.js). */
+.sticky-title-bar.has-dock { padding-right: 72px; min-height: 88px; }
+.photo-dock {
+  position: absolute; top: 14px; right: 0;
+  width: 60px; height: 60px; padding: 0;
+  border-radius: 10px; border: 1px solid var(--bd); background: var(--bg3);
+  overflow: hidden; transform-origin: 100% 100%;
+  opacity: 0; visibility: hidden;
+  transition: opacity .2s, transform .2s, visibility .2s;
+}
+.photo-dock img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-dock:active { transform: none; }
+.docked .photo-dock { opacity: 1; visibility: visible; }
+@supports (animation-timeline: scroll()) {
+  .detail-scroll { scroll-timeline: --detail block; }
+  .photo-dock { transition: none; animation: photoDock linear both; animation-timeline: --detail; animation-range: 200px 400px; }
+}
+@keyframes photoDock {
+  from { opacity: 0; visibility: hidden; transform: scale(3.6); }
+  45%  { opacity: 1; }
+  to   { opacity: 1; visibility: visible; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-dock { animation-name: photoDockFade; }
+}
+@keyframes photoDockFade { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 .detail-title {
   /* v6.89: dropped Cinzel here (only place) — it read heavy/hard at title
      size. The rest of the app keeps Cinzel; this screen uses the UI sans. */
@@ -2139,8 +2167,7 @@ details.more-details[open] { padding-bottom: 12px; }
 .sheet-overlay.visible { opacity: 1; pointer-events: auto; }
 .sheet-backdrop {
   position: absolute; inset: 0;
-  background: rgba(0,0,0,.5);
-  backdrop-filter: blur(4px);
+  background: rgba(0,0,0,.62);   /* v8.65: was a blur, redrawn over the whole screen on every frame of a scroll */
 }
 .sheet-panel {
   position: absolute; bottom: 0; left: 0; right: 0;
@@ -2186,6 +2213,7 @@ details.more-details[open] { padding-bottom: 12px; }
 .menu-badge.quiet { background: var(--bg3); border: 1px solid var(--bd); color: var(--t2); font-weight: 600; letter-spacing: 0; }
 .sheet-body {
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   flex: 1;
   padding: 0 20px 20px;
@@ -2336,19 +2364,40 @@ details.more-details[open] { padding-bottom: 12px; }
   font-size: 14px; font-weight: 600;
 }
 
-/* ── Pull to Refresh ─────────────────────────────────────────────── */
-.ptr-indicator {
-  text-align: center; padding: 12px 0;
-  font-size: 11px; color: var(--t3);
-  letter-spacing: 1px;
-  transition: opacity 0.2s;
+/* ── Pull down to update (v8.65, handlers.js initPullToUpdate) ─────
+   Slides out from under the top bar (z 10); the list doesn't move. */
+.pull-disc {
+  position: fixed; left: 50%; z-index: 9;
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg3); border: 1px solid var(--bd); color: var(--t3);
+  box-shadow: 0 3px 10px rgba(0,0,0,.35);
+  transform: translate(-50%, -48px); transition: transform .2s ease-out;
+  pointer-events: none;
 }
-.ptr-indicator .ptr-spinner {
-  display: inline-block; width: 18px; height: 18px;
-  border: 2px solid var(--bd); border-top-color: var(--gold);
-  border-radius: 50%; animation: spin 0.8s linear infinite;
-  vertical-align: middle; margin-right: 6px;
-}
+.pull-disc.live { transition: none; }
+.pull-disc.armed, .pull-disc.spin { color: var(--acc); border-color: var(--acc); }
+.pull-disc.spin svg { animation: spin .8s linear infinite; }
+
+/* v8.65: the missing count is a button — bigger to tap than it looks */
+.miss-btn { position: relative; flex-shrink: 0; font-family: inherit; line-height: 1.3; cursor: pointer; }
+.miss-btn::after { content: ''; position: absolute; inset: -14px -12px; }
+.ma-fig { font-size: 16px; font-weight: 700; color: var(--t1); }
+.ma-sub { font-size: 12px; color: var(--t3); margin-top: 2px; }
+.ma-copy { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--t2); }
+.ma-n { color: var(--t3); }
+.ma-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--bd) 45%, transparent); }
+.ma-box { width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 2px solid var(--or);
+  display: flex; align-items: center; justify-content: center; color: var(--bg); }
+.ma-row[aria-pressed="true"] .ma-box { background: var(--gn); border-color: var(--gn); }
+.ma-name { flex: 1; min-width: 0; font-size: 15px; color: var(--t1); }
+.ma-row[aria-pressed="true"] .ma-name { color: var(--t3); }
+.ma-opt { font-size: 12px; color: var(--t3); }
+.ma-hint { font-size: 12px; color: var(--t3); margin: 12px 0 14px; }
+.es-find { text-align: center; margin-top: 16px; }
+.es-find div { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.es-find .btn { text-decoration: none; }
 
 /* ── Select Mode ─────────────────────────────────────────────────── */
 .select-btn {
@@ -3112,6 +3161,7 @@ summary {
    (the Filter sheet's buttons) was listed here too, which undid the 44px
    they're given above — they came out 37–39px tall. */
 .copy-count-inline,
+.miss-btn,   /* v8.65: its ::after makes the touch area bigger */
 .new-badge,
 .new-count-badge {
   min-height: 0;
@@ -4127,7 +4177,6 @@ select.ghost-input.vendor-select {
 /* v8.52: eBay Listings sheet — each row opens the listing on eBay */
 a.es-row { text-decoration: none; color: inherit; }
 a.es-row .es-meta { color: var(--acc); }
-.es-search { color: var(--acc); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .es-gray .es-price { text-decoration: line-through; }
 
 /* v8.21: Origins ↔ vintage link strip (render.js renderDetail) */
@@ -4169,6 +4218,19 @@ a.es-row .es-meta { color: var(--acc); }
   #printArea .pc-name { flex: 1; min-width: 0; }
   #printArea .pc-name em { font-style: normal; font-size: 8.5pt; color: #444; border: 1px solid #888; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
   #printArea .pc-meta { flex: 0 0 auto; font-size: 9pt; color: #333; }
+  /* v8.65: the Lines screen and a single figure */
+  #printArea .pc-table { width: 100%; border-collapse: collapse; }
+  #printArea .pc-table th { text-align: left; font-size: 9pt; color: #333; border-bottom: 1px solid #000; }
+  #printArea .pc-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid #ddd; }
+  #printArea .pc-table tr { break-inside: avoid; }
+  #printArea .pc-line td { font-weight: 700; padding-top: 8px; }
+  #printArea .pc-table .pc-sl { padding-left: 14px; }
+  #printArea .pc-fig { display: flex; gap: 8mm; align-items: flex-start; }
+  #printArea .pc-photo { width: 70mm; max-height: 95mm; object-fit: contain; }
+  #printArea .pc-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+  #printArea .pc-dl dt { font-weight: 700; }
+  #printArea .pc-dl dd { margin: 0; white-space: pre-wrap; }
+  #printArea .pc-copy { break-inside: avoid; }
 }
 
 /* v8.27 (review #82): "(1 listing)" note on a price from a single eBay listing */
