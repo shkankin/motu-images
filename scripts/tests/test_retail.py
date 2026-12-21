@@ -351,6 +351,21 @@ class Manners(unittest.TestCase):
         # What wasn't read isn't marked as done, so it comes back next time.
         self.assertEqual(sum(k.startswith("creations:") for k in seen["listings"]), stats["creations"]["handled"])
 
+    def test_refused_second_page_keeps_the_first(self):
+        # robots.txt, page 1, page 2 (refused), then silence.
+        products = FIX["creations"]["list"]["products"]
+        c = FakeStore("creations", refuse_after=2)
+        known = next(li for li in R.pick([li for p in products for li in R.parse_product("creations", p)])[0])
+        b = book(seen={"barcodes": {}})
+        b.barcodes[f"creations:{known['lid']}"] = "194735777777"
+        with mock.patch.object(R, "PAGE_SIZE", len(products)):
+            stats, refused = go(b, [c])
+        self.assertEqual((refused, len(c.asked)), ({"creations": "HTTP 429"}, 3))
+        s = stats["creations"]
+        self.assertGreater(s["listings"], 1)
+        self.assertEqual(s["handled"], 1)                       # its barcode was read before
+        self.assertEqual(s["waiting"], s["listings"] - 1)       # the rest come back next time
+
     def test_a_web_page_instead_of_data_is_a_refusal(self):
         s = FakeStore("creations")
         s._get = lambda path, accept: "User-agent: *" if path == "/robots.txt" else "<html>Checking your browser</html>"
@@ -424,6 +439,24 @@ class Af411Claim(unittest.TestCase):
         figs, pend, _, _ = self.sync(root, self.SCRAPED)
         self.assertEqual((len(figs), pend), (2, []))
         self.check(next(f for f in figs if f["source"] == "retail"))
+
+    def test_barcode_that_appears_later(self):
+        # Queued on a day its page had no barcode; found on a later one.
+        root = self.with_files([self.OTHER], [self.RETAIL])
+        figs, pend, _, _ = self.sync(root, self.SCRAPED, self.PAGE.replace("194735999999", ""))
+        self.assertEqual(len(pend), 2)
+        figs, pend, fetched, _ = self.sync(root, self.SCRAPED)
+        self.assertEqual((len(figs), len(pend), len(fetched)), (1, 1, 1))
+        self.check(pend[0])
+
+    def test_queued_barcode_is_saved_and_not_read_again(self):
+        root = self.with_files([self.OTHER], [self.RETAIL])
+        page = self.PAGE.replace("194735999999", "194735888888")
+        self.sync(root, self.SCRAPED, self.PAGE.replace("194735999999", ""))
+        _, pend, fetched, _ = self.sync(root, self.SCRAPED, page)
+        self.assertEqual((len(pend), len(fetched)), (2, 1))
+        _, pend, fetched, _ = self.sync(root, self.SCRAPED, page)
+        self.assertEqual((len(pend), fetched), (2, []))
 
     def test_other_barcode_is_a_new_figure(self):
         root = self.with_files([self.OTHER], [self.RETAIL])

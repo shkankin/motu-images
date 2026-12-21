@@ -11,6 +11,11 @@ Usage:
   python sync_af411.py --audit            # compare only, detailed report
 
 CHANGELOG
+  v1.12.1 (2026-12-21) — the barcode is looked for again
+    • A figure whose AF411 page had no barcode the day it was queued was never
+      compared again, so it could be approved beside the entry the retail
+      watcher had made for it. Queued figures are now checked on every run.
+
   v1.12.0 (2026-12-18) — merge by barcode
     - sync_retail.py queues a figure as soon as a store lists it, often before
       AF411 does. When AF411 then lists a figure whose UPC is on such an entry
@@ -256,7 +261,7 @@ from pathlib import Path
 
 # AUDIT FIX v1.7: bumped for visual confirmation in CI logs (printed in the
 # startup banner below) and to ship atomic JSON writes — see atomic_write_text.
-SCRIPT_VERSION = "v1.12.0"
+SCRIPT_VERSION = "v1.12.1"
 
 BASE = "https://www.actionfigure411.com"
 MOTU = "/masters-of-the-universe"
@@ -825,7 +830,9 @@ def claim_by_upc(scraped_by_id, fids, entries, delay, limit=40, fetch=None):
 
     Only entries with a barcode and no AF411 link yet can be claimed, and only by
     one AF411 figure each. The checklist has no barcodes, so each new figure's
-    page is read once — a handful on an ordinary day. Returns [(fid, entry id)]."""
+    page is read once — a handful on an ordinary day. A figure whose page had no
+    barcode is asked about again while it waits in the review queue. `fids` are
+    taken in the order given. Returns [(fid, entry id)]."""
     open_ = {}
     for f in entries:
         k = upc_key(f.get("upc"))
@@ -835,7 +842,7 @@ def claim_by_upc(scraped_by_id, fids, entries, delay, limit=40, fetch=None):
         return []
     fetch = fetch or fetch_upc
     claims, fetched = [], 0
-    for fid in sorted(fids):
+    for fid in fids:
         s = scraped_by_id[fid]
         num = re.search(r"(\d+)$", fid)
         if not num:
@@ -1001,9 +1008,15 @@ def main():
     # Figures AF411 merely renamed aren't new; their pages aren't read again.
     _known_nums = {_af411_num(f.get("id")) for f in existing + pending if not str(f.get("id", "")).startswith("manual-")}
     _claimed_nums = {f.get("af411") for f in existing + pending}
+    # A queued AF411 figure is checked too, after the new ones: its barcode may
+    # not have been on its page the day it was queued. One it has saved is used as is.
+    _queued = sorted(fid for fid in pending_refresh if not fid.startswith("manual-") and _af411_num(fid) not in _claimed_nums)
+    for f in pending:
+        if f.get("id") in _queued and f.get("upc") and not scraped_by_id[f["id"]].get("upc"):
+            scraped_by_id[f["id"]]["upc"] = f["upc"]
     upc_claims = claim_by_upc(
         scraped_by_id,
-        {fid for fid in new_candidates if _af411_num(fid) not in _known_nums and _af411_num(fid) not in _claimed_nums},
+        sorted(fid for fid in new_candidates if _af411_num(fid) not in _known_nums and _af411_num(fid) not in _claimed_nums) + _queued,
         existing + pending, args.delay)
     for fid, target_id in upc_claims:
         print(f"  ⇄ same barcode: '{fid}' is '{target_id}'")

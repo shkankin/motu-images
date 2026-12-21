@@ -139,10 +139,16 @@ class Store:
 def fetch_listings(store):
     """Every wanted listing of the store's MOTU collection. Pages already read
     count even if a later one is refused (nothing is ever removed because a
-    listing is absent). Returns (listings, left_out_titles)."""
-    out = []
+    listing is absent). Returns (listings, left_out_titles, refusal or "")."""
+    out, refusal = [], ""
     for page in range(1, MAX_PAGES + 1):
-        data = store.json(f"{COLLECTION}?limit={PAGE_SIZE}&page={page}")
+        try:
+            data = store.json(f"{COLLECTION}?limit={PAGE_SIZE}&page={page}")
+        except Refused as e:
+            if page == 1:
+                raise
+            refusal = str(e)
+            break
         products = data.get("products") if isinstance(data, dict) else None
         if not isinstance(products, list):
             if page == 1:
@@ -152,7 +158,7 @@ def fetch_listings(store):
             out += parse_product(store.key, p)
         if len(products) < PAGE_SIZE:
             break
-    return pick(out)
+    return *pick(out), refusal
 
 
 # ── Parsing ─────────────────────────────────────────────────────────────
@@ -680,7 +686,7 @@ def run(book, stores, max_details, refused):
     for store in stores:
         s = stats[store.key] = {"name": store.name, "listings": 0, "left_out": [], "done_before": 0, "handled": 0, "unclear": 0, "waiting": 0}
         try:
-            listings, left = fetch_listings(store)
+            listings, left, refusal = fetch_listings(store)
         except Refused as e:
             refused[store.key] = str(e)
             print(f"  ✗ {store.name}: {e}. Leaving it alone this run.")
@@ -690,7 +696,10 @@ def run(book, stores, max_details, refused):
         s["done_before"] = len(listings) - len(fresh)
         fresh.sort(key=lambda li: li["published"], reverse=True)      # newest first
         budget, pages = max_details, {}
-        for i, li in enumerate(fresh):
+        if refusal:      # no further requests; what was read is still dealt with
+            refused[store.key], budget = refusal, 0
+            print(f"  ✗ {store.name}: {refusal} on a later page of the list. Going on with the {len(listings)} listings already read.")
+        for li in fresh:
             twin = book.same_product(li)
             if twin and twin.get("upc"):
                 li["upc"] = twin["upc"]      # same toy number: no need to ask again
@@ -700,17 +709,17 @@ def run(book, stores, max_details, refused):
                 li["upc"] = parse_detail(pages[li["handle"]], li["sku"])
             else:
                 if budget <= 0:
-                    s["waiting"] = len(fresh) - i
-                    break
+                    s["waiting"] += 1      # the ones whose barcode is known don't have to wait
+                    continue
                 budget -= 1
                 try:
                     pages[li["handle"]] = store.json(f"/products/{li['handle']}.js")
                     li["upc"] = parse_detail(pages[li["handle"]], li["sku"])
                 except Refused as e:
-                    refused[store.key] = str(e)
-                    s["waiting"] = len(fresh) - i
-                    print(f"  ✗ {store.name}: {e} after {s['handled']} listings. The rest wait for the next run.")
-                    break
+                    refused[store.key], budget = str(e), 0
+                    s["waiting"] += 1
+                    print(f"  ✗ {store.name}: {e} after {s['handled']} listings. Listings without a known barcode wait for the next run.")
+                    continue
             rec = handle(book, li)
             s["handled"] += 1
             s["unclear"] += rec["as"] == "unclear"
