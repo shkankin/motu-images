@@ -1254,6 +1254,34 @@
     "source": "manual"
   },
   {
+    "id": "manual-fall-guys-x-4-pack-hpg39",
+    "name": "Fall Guys x 4-Pack",
+    "sourceName": "Fall Guys x 4-Pack",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 50,
+    "slug": "fall-guys-x-4-pack-hpg39",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797871541,
+    "_sourceTitle": "Fall Guys x Masters of the Universe 4-Pack",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/fall-guys-x-masters-of-the-universe-4-pack-hpg39",
+        "price": 50,
+        "upc": "194735158195",
+        "sku": "HPG39",
+        "seen": "2026-12-21"
+      }
+    ],
+    "upc": "194735158195"
+  },
+  {
     "id": "manual-he-man-be-rbrick-100-and-400-hrn37",
     "name": "He-Man BE@RBRICK 100% & 400%",
     "sourceName": "He-Man BE@RBRICK 100% & 400%",
@@ -1280,5 +1308,117 @@
       }
     ],
     "upc": "194735181773"
+  },
+  {
+    "id": "manual-skeletor-be-rbrick-100-and-400-hrn38",
+    "name": "Skeletor BE@RBRICK 100% & 400%",
+    "sourceName": "Skeletor BE@RBRICK 100% & 400%",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 200,
+    "slug": "skeletor-be-rbrick-100-and-400-hrn38",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797871520,
+    "_sourceTitle": "Masters of the Universe Skeletor BE@RBRICK 100% & 400%",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-skeletor-bearbrick-set-of-2-hrn38",
+        "price": 200,
+        "upc": "194735181780",
+        "sku": "HRN38",
+        "seen": "2026-12-21"
+      }
+    ],
+    "upc": "194735181780"
+  },
+  {
+    "id": "manual-virgil-abloh-x-battle-cat-hnv14",
+    "name": "Virgil Abloh x Battle Cat",
+    "sourceName": "Virgil Abloh x Battle Cat",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 80,
+    "slug": "virgil-abloh-x-battle-cat-hnv14",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797871547,
+    "_sourceTitle": "Virgil Abloh x MOTU Battle Cat Collector Figure",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/virgil-abloh-motu-battle-cat-hnv14",
+        "price": 80,
+        "upc": "194735149872",
+        "sku": "HNV14",
+        "seen": "2026-12-21"
+      }
+    ],
+    "upc": "194735149872"
+  },
+  {
+    "id": "manual-virgil-abloh-x-skele-god-hnv15",
+    "name": "Virgil Abloh x Skele-God",
+    "sourceName": "Virgil Abloh x Skele-God",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 60,
+    "slug": "virgil-abloh-x-skele-god-hnv15",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797871545,
+    "_sourceTitle": "Virgil Abloh x MOTU Skele-God Collector Figure",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/virgil-abloh-motu-virgil-abloh-motu-skele-god-deluxe-hnv15",
+        "price": 60,
+        "upc": "194735149889",
+        "sku": "HNV15",
+        "seen": "2026-12-21"
+      }
+    ],
+    "upc": "194735149889"
+  },
+  {
+    "id": "manual-virgil-abloh-x-skeletor-hnv13",
+    "name": "Virgil Abloh x Skeletor",
+    "sourceName": "Virgil Abloh x Skeletor",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 50,
+    "slug": "virgil-abloh-x-skeletor-hnv13",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797871543,
+    "_sourceTitle": "Virgil Abloh x MOTU Skeletor Collector Figure",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/virgil-abloh-motu-skeletor-hnv13",
+        "price": 50,
+        "upc": "194735149865",
+        "sku": "HNV13",
+        "seen": "2026-12-21"
+      }
+    ],
+    "upc": "194735149865"
   }
 ]

@@ -2562,6 +2562,286 @@
    "to": "buzz-off-6228",
    "as": "known",
    "on": "2026-12-20"
+  },
+  "creations:7186379735245": {
+   "sku": "HLB48",
+   "upc": "194735111374",
+   "to": "grizzlor-6227",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7186379669709": {
+   "sku": "HLB47",
+   "upc": "194735111381",
+   "to": "classic-mer-man-6225",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7186379833549": {
+   "sku": "HKM73",
+   "upc": "194735104161",
+   "to": "snake-teela-5840",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7186379604173": {
+   "sku": "HKM72",
+   "upc": "194735104215",
+   "to": "young-king-randor-200x-5838",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168697467085": {
+   "sku": "HKM71",
+   "upc": "194735104154",
+   "to": "hypno-5565",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168696189133": {
+   "sku": "HKM70",
+   "upc": "194735104291",
+   "to": "tung-lashor-5563",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168696254669": {
+   "sku": "HKM69",
+   "upc": "194735104079",
+   "to": "roboto-mini-comic-5564",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168696287437": {
+   "sku": "HKM68",
+   "upc": "194735104185",
+   "to": "snake-armor-skeletor-5290",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168696221901": {
+   "sku": "HKM67",
+   "upc": "194735104062",
+   "to": "rattlor-4939",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168695992525": {
+   "sku": "HKM66",
+   "upc": "194735104192",
+   "to": "bolt-man-4936",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168695894221": {
+   "sku": "HKM65",
+   "upc": "194735104284",
+   "to": "kobra-khan-4938",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7168695828685": {
+   "sku": "HKM64",
+   "upc": "194735104222",
+   "to": "snake-armor-he-man-4937",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7167166546125": {
+   "sku": "HLB62",
+   "upc": "194735111589",
+   "to": "dark-lyn-deluxe-5834",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7078978617549": {
+   "sku": "HRN38",
+   "upc": "194735181780",
+   "to": "manual-skeletor-be-rbrick-100-and-400-hrn38",
+   "as": "new",
+   "on": "2026-12-21"
+  },
+  "creations:7129117753549": {
+   "sku": "HDR42",
+   "upc": "194735030286",
+   "to": "skeletor-cgi-4310",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129117229261": {
+   "sku": "HDR47",
+   "upc": "194735030392",
+   "to": "sun-man-rulers-of-the-sun-4223",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129117425869": {
+   "sku": "HJH58",
+   "upc": "194735086412",
+   "to": "he-man-40th-anniversary-4220",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129117622477": {
+   "sku": "HGW41",
+   "upc": "194735059089",
+   "to": "beast-man-new-eternia-4222",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129117327565": {
+   "sku": "HDR39",
+   "upc": "194735030224",
+   "to": "zodac-4221",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129114280141": {
+   "sku": "HDR41",
+   "upc": "194735030330",
+   "to": "he-man-cgi-4309",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7129114509517": {
+   "sku": "HDT03",
+   "upc": "194735030798",
+   "to": "trap-jaw-mini-comic-4944",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7124900413645": {
+   "sku": "HDR97",
+   "upc": "194735030767",
+   "to": "skeletor-200x-4216",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:6940915368141": {
+   "sku": "HDY24",
+   "upc": "194735035106",
+   "to": "wun-dar-4325",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7113170583757": {
+   "sku": "HPG39",
+   "upc": "194735158195",
+   "to": "manual-fall-guys-x-4-pack-hpg39",
+   "as": "new",
+   "on": "2026-12-21"
+  },
+  "creations:7106199978189": {
+   "sku": "HNV13",
+   "upc": "194735149865",
+   "to": "manual-virgil-abloh-x-skeletor-hnv13",
+   "as": "new",
+   "on": "2026-12-21"
+  },
+  "creations:7106199617741": {
+   "sku": "HNV15",
+   "upc": "194735149889",
+   "to": "manual-virgil-abloh-x-skele-god-hnv15",
+   "as": "new",
+   "on": "2026-12-21"
+  },
+  "creations:7106199552205": {
+   "sku": "HNV14",
+   "upc": "194735149872",
+   "to": "manual-virgil-abloh-x-battle-cat-hnv14",
+   "as": "new",
+   "on": "2026-12-21"
+  },
+  "creations:7098130661581": {
+   "sku": "HDT23",
+   "upc": "194735030880",
+   "to": "terror-claw-skeletor-deluxe-3343",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098128859341": {
+   "sku": "HDR38",
+   "upc": "194735030187",
+   "to": "barbarian-skeletor-4070",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098126500045": {
+   "sku": "GYY36",
+   "upc": "887961982930",
+   "to": "trap-jaw-deluxe-3344",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098131710157": {
+   "sku": "HDT02",
+   "upc": "194735030736",
+   "to": "clawful-3710",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098126237901": {
+   "sku": "GNN95",
+   "upc": "887961875362",
+   "to": null,
+   "as": "unclear",
+   "on": "2026-12-21"
+  },
+  "creations:7098131284173": {
+   "sku": "HDR89",
+   "upc": "194735030774",
+   "to": "jitsu-3340",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098132660429": {
+   "sku": "HDR88",
+   "upc": "194735030705",
+   "to": "buzz-off-3339",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098130399437": {
+   "sku": "HDR90",
+   "upc": "194735030781",
+   "to": "sun-man-3713",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098128531661": {
+   "sku": "HDR43",
+   "upc": "194735030309",
+   "to": "mer-man-4071",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098132299981": {
+   "sku": "HDR91",
+   "upc": "194735030743",
+   "to": "sorceress-3338",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7098131087565": {
+   "sku": "HDR61",
+   "upc": "194735030231",
+   "to": "she-ra-deluxe-4226",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7092330430669": {
+   "sku": "HGW42",
+   "upc": "194735059058",
+   "to": "eternia-playset-5229",
+   "as": "known",
+   "on": "2026-12-21"
+  },
+  "creations:7089418272973": {
+   "sku": "HDR96",
+   "upc": "194735030699",
+   "to": "he-man-200x-4215",
+   "as": "known",
+   "on": "2026-12-21"
   }
  },
  "refused": {}
