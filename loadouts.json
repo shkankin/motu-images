@@ -1215,6 +1215,22 @@
       "Missile Launcher",
       "Missile",
       "Helmet"
+    ],
+    "stratos-snakemen-sky-strike-6687": [
+      "Leg Boosters",
+      "Missile"
+    ],
+    "tri-klops-snakemen-6692": [
+      "Sword",
+      "Doomseeker",
+      "Stand"
+    ],
+    "two-bad-snakemen-6691": [
+      "Shield",
+      "Double-headed Mace"
+    ],
+    "whiplash-snakemen-6690": [
+      "Trident Sword"
     ]
   },
   "customAccessories": [
