@@ -940,12 +940,86 @@
       "Saddle",
       "Mask",
       "Bridle & Reins"
+    ],
+    "he-man-battle-armor-6678": [
+      "3-Piece Armor w/ Missile Launcher",
+      "Missile"
+    ],
+    "skeletor-battle-armor-6679": [
+      "3-Piece Armor w/ Missile Launcher",
+      "Missile"
+    ],
+    "battle-fist-snakemen-6683": [
+      "Snake Grabber Clamp"
+    ],
+    "man-at-arms-battle-glove-6662": [
+      "Axe",
+      "Missile",
+      "Battle Glove"
+    ],
+    "he-man-battle-sound-6544": [
+      "Battle Axe",
+      "Sword of Power",
+      "Shield",
+      "Removable Shoulder Guard"
+    ],
+    "skeletor-battle-sound-6545": [
+      "Double Blade Sword",
+      "Havoc Staff"
+    ],
+    "beast-man-6549": [
+      "Whip"
+    ],
+    "buzz-off-6670": [
+      "Axe",
+      "Missile",
+      "Helmet"
+    ],
+    "stratos-claw-attack-6699": [
+      "Attack Claw",
+      "Helmet",
+      "Missile"
+    ],
+    "evil-lyn-6674": [
+      "Magic Staff",
+      "Dagger"
+    ],
+    "faker-6663": [
+      "Sword of Power"
+    ],
+    "skeletor-fire-armor-6673": [
+      "2 Flaming Swords",
+      "Havoc Staff"
+    ],
+    "the-general-snakemen-6695": [
+      "Snake Staff",
+      "Snake Missile",
+      "Tail"
+    ],
+    "he-man-6546": [
+      "Sword of Power",
+      "Battle Axe",
+      "Shield"
+    ],
+    "he-man-ice-armor-6665": [
+      "Ice Spear",
+      "Ice Blades",
+      "Shield"
+    ],
+    "skeletor-ice-armor-6706": [
+      "Dual Arrow Bow",
+      "2 Arrows",
+      "Spinning Saber Blades",
+      "2 Combat Daggers"
     ]
   },
   "customAccessories": [
+    "2 Arrows",
     "2 Cannons",
     "2 Chains",
     "2 Chairs",
+    "2 Combat Daggers",
+    "2 Flaming Swords",
     "2 Goblets",
     "2 Halberds",
     "2 Heads",
@@ -953,6 +1027,7 @@
     "2 Torsos",
     "3 Missiles",
     "3 Waists",
+    "3-Piece Armor w/ Missile Launcher",
     "4 Arms",
     "4 Grappling Hooks",
     "5 Y-connector Joints",
@@ -963,11 +1038,13 @@
     "Antennae",
     "Arm Armor",
     "Arm Wings",
+    "Attack Claw",
     "Backpack w/ Hook",
     "Backpack w/ Wings",
     "Bat Shield",
     "Bat Wing Propeller",
     "Battle Axe",
+    "Battle Glove",
     "Bedspread",
     "Blasterpak",
     "Breastplate",
@@ -995,8 +1072,10 @@
     "Cuffs",
     "Dagger",
     "Dart Launcher",
+    "Double Blade Sword",
     "Dragonfly Weapon",
     "Dress",
+    "Dual Arrow Bow",
     "Effect - Muzzle Blast",
     "Feather Backpack",
     "Fireplace",
@@ -1019,6 +1098,8 @@
     "Hook Arm",
     "Horn-mounted Laser Weapon",
     "Hypnotic Wheel",
+    "Ice Blades",
+    "Ice Spear",
     "Jetpack",
     "Ladder",
     "Laser",
@@ -1028,8 +1109,10 @@
     "Laser Sword",
     "Launching Fists",
     "Leg Armor",
+    "Magic Staff",
     "Magic Trick Discs",
     "Mirror Vanity",
+    "Missile",
     "Moat Ray",
     "Morningstar",
     "Mouser",
@@ -1046,6 +1129,7 @@
     "Quiver of Arrows",
     "Radar Dish",
     "Red Clip",
+    "Removable Shoulder Guard",
     "Reversible Wings",
     "Rifle",
     "Rifle Arm",
@@ -1062,11 +1146,14 @@
     "Skirt",
     "Skirt w/ Collar",
     "Snake Armor",
+    "Snake Grabber Clamp",
+    "Snake Missile",
     "Snake Staff",
     "Snowflake Wand",
     "Spell Book",
     "Spiked Ball & Chain",
     "Spinning Blades",
+    "Spinning Saber Blades",
     "Star Launcher",
     "Sword of Power",
     "Sword Rifle",
