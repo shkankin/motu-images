@@ -1007,10 +1007,9 @@
       "Shield"
     ],
     "skeletor-ice-armor-6706": [
-      "Dual Arrow Bow",
-      "2 Arrows",
-      "Spinning Saber Blades",
-      "2 Combat Daggers"
+      "Missile",
+      "Staff",
+      "Two Swords"
     ],
     "he-man-jungle-attack-6559": [
       "Dual Arrow Bow",
@@ -1100,6 +1099,76 @@
       "Samurai Sword",
       "Rocket Launcher",
       "Samurai War Boots"
+    ],
+    "man-at-arms-samurai-6572": [
+      "Chest Missile",
+      "Battle Rocket",
+      "Samurai Sword",
+      "Rocket Launcher",
+      "Samurai War Boots"
+    ],
+    "skeletor-samurai-6573": [
+      "Helmet",
+      "Chest Missile",
+      "Samurai Sword",
+      "Battle Missile",
+      "Rocket Launcher",
+      "Samurai War Boots"
+    ],
+    "man-at-arms-serpent-claw-6684": [
+      "Thrasher Whip",
+      "Arm Cannon",
+      "Serpent Claw Missile"
+    ],
+    "mekaneck-serpent-track-6685": [
+      "Snake Claw",
+      "Missile",
+      "Missile Launcher"
+    ],
+    "she-ra-6702": [
+      "Sword of Protection",
+      "Shield",
+      "Comb",
+      "Cape",
+      "Helmet"
+    ],
+    "he-man-shield-strike-6671": [
+      "Sword",
+      "Blade Missile",
+      "Shield Missile Launcher"
+    ],
+    "skeletor-6551": [
+      "Havoc Staff",
+      "Double Blade Sword"
+    ],
+    "stratos-sky-strike-6668": [
+      "Leg Boosters",
+      "Missile"
+    ],
+    "he-man-smash-blade-6565": [
+      "Sword of Power",
+      "Smash Blade",
+      "Shield"
+    ],
+    "he-man-snake-armor-6703": [
+      "Sword of Power",
+      "Missile"
+    ],
+    "he-man-snake-hunter-6686": [
+      "Launcher",
+      "Net",
+      "Sword",
+      "Battle Axe",
+      "VHS Tape"
+    ],
+    "snake-teela-snakemen-6694": [
+      "Shield",
+      "Sword",
+      "Staff"
+    ],
+    "skeletor-spin-blade-6568": [
+      "Spin Blade",
+      "Double Blade Sword"
     ]
   },
   "customAccessories": [
@@ -1136,9 +1205,11 @@
     "Bat Wing Propeller",
     "Battle Axe",
     "Battle Glove",
+    "Battle Missile",
     "Battle Rocket",
     "Battle Staff",
     "Bedspread",
+    "Blade Missile",
     "Blasterpak",
     "Breastplate",
     "Bridle & Reins",
@@ -1203,8 +1274,10 @@
     "Laser Pistol",
     "Laser Rifle",
     "Laser Sword",
+    "Launcher",
     "Launching Fists",
     "Leg Armor",
+    "Leg Boosters",
     "Magic Cloud",
     "Magic Orb",
     "Magic Staff",
@@ -1212,6 +1285,7 @@
     "Mega Punch Gloves",
     "Mirror Vanity",
     "Missile",
+    "Missile Launcher",
     "Moat Ray",
     "Morningstar",
     "Mouser",
@@ -1241,26 +1315,33 @@
     "Scepter",
     "Scooter Backpack",
     "Scythe",
+    "Serpent Claw Missile",
     "Shell Backpack",
     "Shell Cushion",
+    "Shield Missile Launcher",
     "Shower Squirter",
     "Skirt",
     "Skirt w/ Collar",
+    "Smash Blade",
     "Snake Armor",
+    "Snake Claw",
     "Snake Grabber Clamp",
     "Snake Missile",
     "Snake Staff",
     "Snowflake Wand",
     "Spell Book",
     "Spiked Ball & Chain",
+    "Spin Blade",
     "Spinning Blades",
     "Spinning Saber Blades",
     "Star Launcher",
     "Sword of Power",
+    "Sword of Protection",
     "Sword Rifle",
     "Table",
     "Tail",
     "Tech Axe",
+    "Thrasher Whip",
     "Three Flag Spears & Flags",
     "Thunder Ball Mace",
     "Tiara",
@@ -1272,6 +1353,7 @@
     "Two Swords",
     "Two-part Laser",
     "Vest",
+    "VHS Tape",
     "Vial of Acid",
     "Wand",
     "Warrior's Ring",
@@ -1323,6 +1405,7 @@
     "manual-orbear-mqq0xmwx": "none",
     "manual-rhinorb-mqq1m6yn": "none",
     "manual-tuskor-mqq1negl": "none",
-    "manual-ty-grrr-mqq1o9nl": "none"
+    "manual-ty-grrr-mqq1o9nl": "none",
+    "skeletor-snake-crush-6689": "none"
   }
 }
