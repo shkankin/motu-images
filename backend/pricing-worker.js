@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.115
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.116
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,17 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.116 — SIMPLER SEARCHES (owner). "motu <line> <subline> <figure>" instead
+// of "<figure> Masters of the Universe <line>" (eBay treats the two brand names
+// as one: both gave 252 results for 200X Stratos). Each lookup now asks three
+// ways — plain, on card "(moc,carded,sealed,mib)" and "loose" — and merges the
+// answers. On eBay's site, of the first 60 results for Origins Skeletor, the old
+// search gave 13 usable on-card and 2 loose listings; the on-card one gives 49
+// and the loose one 13. The app sends the subline as ?g= (bulk: body.g); if the
+// subline leaves few results the search is repeated without it. A listing must
+// name the figure on every line now (was vintage only). A bulk request makes at
+// most 14 live lookups (was 20): three searches each, Free plan 50 subrequests.
 //
 // v6.115 — ACCESSORIES ALONE DON'T COUNT. A listing whose title names an
 // accessory (shield, comb, armor, whip, staff, sword, helmet, cape, belt,
@@ -155,7 +166,7 @@ const MIN_SAMPLES_DEFAULT = 1;          // v6.56: keep low-sample data, flag con
 const DEFAULT_CHAIN = 'community,ebay-active';
 const BULK_MAX = 50;
 const LISTINGS_MAX = 12;                // v6.113: asking listings sent back per figure (cheapest first)
-const BULK_LIVE_MAX = 20;               // v6.112 (#22): live provider lookups per bulk request (Free plan: 50 subrequests)
+const BULK_LIVE_MAX = 14;               // v6.112 (#22): live provider lookups per bulk request (Free plan: 50 subrequests; v6.116: 3 searches each)
 const NEG_TTL_SECONDS = 60 * 60;        // v6.112 (#6): "no data" answers
 const ERR_TTL_SECONDS = 5 * 60;         // v6.112 (#6): provider errors
 const MISS_RATE_LIMIT = 60;             // v6.112 (#6): live lookups per IP per window, when APP_KEY is not set
@@ -208,9 +219,11 @@ export default {
       const meta = { line: cleanLine(rawMeta.line), wave: rawMeta.wave, year: rawMeta.year };
       // v6.114: per-figure variants — body.x = { figId: "scratchin sound|storm" }.
       const xs = (body.x && typeof body.x === 'object' && !Array.isArray(body.x)) ? body.x : {};
+      const gs = (body.g && typeof body.g === 'object' && !Array.isArray(body.g)) ? body.g : {};
       const metaFor = id => {
         const x = Object.prototype.hasOwnProperty.call(xs, id) ? parseVariants(xs[id]) : undefined;
-        return x ? { ...meta, x } : meta;
+        const g = Object.prototype.hasOwnProperty.call(gs, id) ? cleanSub(gs[id]) : undefined;   // v6.116
+        return x || g ? { ...meta, ...(x ? { x } : {}), ...(g ? { g } : {}) } : meta;
       };
       const fresh = body.fresh === true;
       const keyed = await hasAppKey(request, env);
@@ -227,7 +240,7 @@ export default {
       const results = await Promise.all(
         // v6.105: bulk never starts paid sold runs (noStart) — it only reads
         // sold results that single-figure lookups already paid for.
-        ids.map(id => getPricing(id, env, ctx, metaFor(id), { fresh, noStart: true, live, request, keyed })
+        ids.map(id => getPricing(id, env, ctx, metaFor(id), { fresh, noStart: true, live, request, keyed, bulk: true })
           .then(d => addMarketDetail(id, d, env, ctx, metaFor(id), { bulk: true }))   // v6.110
           .catch(e => {
           // v6.111: log the upstream text, don't hand it to the caller.
@@ -249,6 +262,7 @@ export default {
         wave: url.searchParams.get('wave') || undefined,
         year: url.searchParams.get('year') || undefined,
         x: parseVariants(url.searchParams.get('x')),   // v6.114
+        g: cleanSub(url.searchParams.get('g')),   // v6.116
       };
       // v6.59: ?fresh=1 bypasses the worker KV cache so the in-app refresh
       // button can re-query eBay through the new filters without manual KV deletes.
@@ -588,28 +602,38 @@ function shapeSoldItems(items, figId, meta, queryName) {
 }
 
 // ── eBay Active (Browse API) — ASKING prices, flagged honestly ──
-async function ebayActiveProvider(figId, env, meta = {}) {
+async function ebayActiveProvider(figId, env, meta = {}, opts = {}) {
   const token = await getEbayToken(env);
-  const queryName = (await getQueryMapping(figId, env)) || figIdToQuery(figId, meta);
+  const mapped = await getQueryMapping(figId, env);
+  const queryName = mapped || figIdToQuery(figId, meta);
   // v6.58: fetch the full 100-item page so trimmed mean / median have more
   // to chew on. eBay caps Browse at 200; 100 is plenty without a second call.
-  const url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + new URLSearchParams({
-    q: queryName,
-    filter: 'buyingOptions:{FIXED_PRICE},price:[5..]',  // price floor: kill $0.99 shipping bait
-    limit: '100',
-  });
-  const res = await fetch(url, {
-    headers: {
-      'Authorization': 'Bearer ' + token,
-      'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US',
-      'X-EBAY-C-ENDUSERCTX': 'contextualLocation=country%3DUS',
-    },
-  });
-  const rawBody = await res.text();
-  // v6.109: upstream bodies go to the worker log, not to the caller.
-  if (!res.ok) { console.log('eBay Browse failed', res.status, rawBody.slice(0, 500)); throw new Error('eBay unavailable (' + res.status + ')'); }
-  const data = JSON.parse(rawBody);
-  const items = data.itemSummaries || [];
+  const search = async q => {
+    const res = await fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?' + new URLSearchParams({
+      q: q.slice(0, 100),   // eBay's limit
+      filter: 'buyingOptions:{FIXED_PRICE},price:[5..]',  // price floor: kill $0.99 shipping bait
+      limit: '100',
+    }), {
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US',
+        'X-EBAY-C-ENDUSERCTX': 'contextualLocation=country%3DUS',
+      },
+    });
+    const rawBody = await res.text();
+    // v6.109: upstream bodies go to the worker log, not to the caller.
+    if (!res.ok) { console.log('eBay Browse failed', res.status, rawBody.slice(0, 500)); throw new Error('eBay unavailable (' + res.status + ')'); }
+    return JSON.parse(rawBody).itemSummaries || [];
+  };
+  // v6.116: the same words three ways, merged. One failing search doesn't lose the others.
+  const items = [], seenIds = new Set();
+  const add = list => { for (const it of list) { const k = String(it?.legacyItemId || it?.itemId || ''); if (k && seenIds.has(k)) continue; seenIds.add(k); items.push(it); } };
+  const tries = await Promise.allSettled((mapped ? [mapped] : [queryName, queryName + EBAY_ON_CARD, queryName + ' loose']).map(search));
+  if (tries.every(t => t.status === 'rejected')) throw tries[0].reason;
+  for (const t of tries) if (t.status === 'fulfilled') add(t.value);
+  if (!mapped && meta.g && items.length < 12 && !opts.bulk) {
+    try { add(await search(figIdToQuery(figId, { ...meta, g: undefined }))); } catch { /* the subline search already answered */ }
+  }
 
   // v6.114: vintage — eBay's used conditions count as loose when the title
   // doesn't say (never "new" as sealed: reissues and merchandise are "new").
@@ -618,7 +642,7 @@ async function ebayActiveProvider(figId, env, meta = {}) {
   const rows = items.map(it => ({ title: it?.title || '', price: parseFloat(it?.price?.value), id: String(it?.legacyItemId || String(it?.itemId || '').split('|')[1] || ''),
     ...(vintage && used(it) ? { condition: 'Used' } : {}) }));
   const debug = !!meta._debug;
-  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta, { tagRows: true, requireName: vintage });
+  const { sealed, loose, rejJunk, rejLine, rejAmbig, dbg, keptSealed, keptLoose } = classifyListings(rows, figId, meta, { tagRows: true, requireName: true });
   // v6.113: the listings behind the price, cheapest first, so the app can
   // show which ones they were ("See listings").
   const listings = rows.filter(r => r._bucket && Number.isFinite(r.price))
@@ -925,26 +949,25 @@ async function getQueryMapping(figId, env) {
 
 // ── Search query construction ───────────────────────────────────────
 
+// v6.116: the short line name sellers use, after "motu". Keep in step with
+// EBAY_LINE in js/pricing.js (the app's own eBay links).
 const LINE_SEARCH_TERMS = {
-  'original':       'Masters of the Universe vintage',
-  'new-adventures': 'He-Man New Adventures',
-  '200x':           'Masters of the Universe 200x',
-  'classics':       'Masters of the Universe Classics',
-  'origins':        'Masters of the Universe Origins',
-  'masterverse':    'Masterverse Masters of the Universe',
-  'kids-core':      'Masters of the Universe Kids Core',
-  'super7':         'Super7 Masters of the Universe',
-  'mondo':          'Mondo Masters of the Universe',
-  'eternia-minis':  'Masters of the Universe Minis',
-  // v6.103: lines added in app v6.99–v6.103 now covered by the pricing worker.
-  // Chronicles is the 2026 movie tie-in line; cross-brand covers collabs/die-cast/etc.;
-  // mighty-masters is a new flat line (no sublines yet).
-  'chronicles':     'Masters of the Universe Chronicles',
-  'cross-brand':    'Masters of the Universe',      // too broad for a meaningful query term; falls back to fig name + MoTU
-  'mighty-masters': 'Mighty Masters',
-  // v7.00
-  'motu-giants':    'Masters of the Universe Giants',
+  'original':       'vintage',
+  'new-adventures': 'new adventures',
+  '200x':           '200x',
+  'classics':       'classics',
+  'origins':        'origins',
+  'masterverse':    'masterverse',
+  'kids-core':      'kids core',
+  'super7':         'super7',
+  'mondo':          'mondo',
+  'eternia-minis':  'eternia minis',
+  'chronicles':     'chronicles',
+  'cross-brand':    '',   // collabs share no line name; the subline (Loyal Subjects…) does the work
+  'mighty-masters': 'mighty masters',
+  'motu-giants':    'giants',
 };
+const EBAY_ON_CARD = ' (moc,carded,sealed,mib)';
 
 // v6.58: per-line negative title regex — applied to eBay results to reject
 // cross-line contamination. Origins is the worst offender because the
@@ -1009,8 +1032,13 @@ const LINE_REQUIRED_TERMS = {
 
 function figIdToQuery(figId, meta = {}) {
   const name = figId.replace(/-\d{2,6}$/, '').replace(/-/g, ' ').trim();
-  const lineTerm = (meta.line && LINE_SEARCH_TERMS[meta.line]) || 'Masters of the Universe';
-  return name + ' ' + lineTerm;
+  const g = meta.g && !` ${name} `.includes(` ${meta.g} `) ? meta.g : '';
+  return ['motu', (meta.line && LINE_SEARCH_TERMS[meta.line]) || '', g, name].filter(Boolean).join(' ');
+}
+// v6.116: the subline words the app sends ("cartoon collection") — a few plain
+// lowercase words, or nothing.
+function cleanSub(v) {
+  return typeof v === 'string' && /^[a-z0-9][a-z0-9 .'-]{1,38}$/.test(v) ? v : undefined;
 }
 // v6.109: must start with a letter or digit. Internal keys used to live in
 // the same KV under '__ebay_token__', so GET /pricing/__ebay_token__ read the
@@ -1461,7 +1489,9 @@ async function addMarketDetail(figId, out, env, ctx, meta = {}, opts = {}) {
       if (out.sealed || out.loose) res.asking = { sealed: out.sealed, loose: out.loose, asof: out.asof, ...(out.listings ? { listings: out.listings } : {}), ...(out.q ? { q: out.q } : {}) };
     } else {
       let ask = await env.PRICING_CACHE.get('ask:' + figId, { type: 'json' });
-      if (!ask && !opts.bulk && env.EBAY_APP_ID && !meta._debug && !(opts.request && await checkMissRateLimit(opts.request, env, ctx))) {
+      // v6.116: not when the price lookup just asked eBay and found nothing.
+      const asked = out.source === 'unavailable' && getChain(env).includes('ebay-active');
+      if (!ask && !asked && !opts.bulk && env.EBAY_APP_ID && !meta._debug && !(opts.request && await checkMissRateLimit(opts.request, env, ctx))) {
         const raw = await ebayActiveProvider(figId, env, meta);
         const shaped = shapeResult(figId, raw, 'ebay-active', env);
         ask = { sealed: shaped.sealed, loose: shaped.loose, asof: shaped.asof, ...(shaped.listings ? { listings: shaped.listings } : {}), ...(shaped.q ? { q: shaped.q } : {}) };
