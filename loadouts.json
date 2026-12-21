@@ -866,6 +866,80 @@
       "Pair of hands",
       "Havoc Staff",
       "Goblet"
+    ],
+    "scratchin-sound-catra-5465": [
+      "Comb",
+      "Cat Mask",
+      "Shield",
+      "Skirt",
+      "Minicomic"
+    ],
+    "she-ra-5454": [
+      "Helmet",
+      "Shield",
+      "Sword",
+      "Comb",
+      "Cape",
+      "Skirt",
+      "Minicomic"
+    ],
+    "shower-power-catra-5483": [
+      "Comb",
+      "Sword",
+      "Shower Squirter",
+      "Shield",
+      "Cat Mask",
+      "Skirt",
+      "Cape",
+      "Minicomic"
+    ],
+    "silver-storm-5485": [
+      "Wings",
+      "Saddle",
+      "Saddle Armor",
+      "Mask",
+      "Brush",
+      "Comb"
+    ],
+    "spinnerella-5470": [
+      "Scooter Backpack",
+      "Shield",
+      "Comb",
+      "Skirt",
+      "Cuffs",
+      "Headpiece",
+      "Minicomic"
+    ],
+    "starburst-she-ra-5464": [
+      "Helmet",
+      "Shield",
+      "Sword",
+      "Comb",
+      "Cape",
+      "Skirt",
+      "Minicomic"
+    ],
+    "storm-5475": [
+      "Brush",
+      "Comb",
+      "Wings",
+      "Saddle"
+    ],
+    "sweet-bee-5463": [
+      "Antennae",
+      "Reversible Wings",
+      "Shield",
+      "Comb",
+      "Skirt w/ Collar",
+      "Minicomic"
+    ],
+    "swift-wind-5474": [
+      "Brush",
+      "Comb",
+      "Wings",
+      "Saddle",
+      "Mask",
+      "Bridle & Reins"
     ]
   },
   "customAccessories": [
@@ -878,7 +952,6 @@
     "2 Horns",
     "2 Torsos",
     "3 Missiles",
-    "3 Missles",
     "3 Waists",
     "4 Arms",
     "4 Grappling Hooks",
@@ -887,6 +960,7 @@
     "8 Disks",
     "8 Missiles",
     "Ammo Caps",
+    "Antennae",
     "Arm Armor",
     "Arm Wings",
     "Backpack w/ Hook",
@@ -895,7 +969,6 @@
     "Bat Wing Propeller",
     "Battle Axe",
     "Bedspread",
-    "Birdie & Reins",
     "Blasterpak",
     "Breastplate",
     "Bridle & Reins",
@@ -919,6 +992,7 @@
     "Cosmic Key",
     "Crown",
     "Crystal Ball",
+    "Cuffs",
     "Dagger",
     "Dart Launcher",
     "Dragonfly Weapon",
@@ -940,6 +1014,7 @@
     "Havoc Staff",
     "Headband",
     "Headdress",
+    "Headpiece",
     "Hood",
     "Hook Arm",
     "Horn-mounted Laser Weapon",
@@ -971,16 +1046,21 @@
     "Quiver of Arrows",
     "Radar Dish",
     "Red Clip",
+    "Reversible Wings",
     "Rifle",
     "Rifle Arm",
     "Ripcord",
     "Rocket Launcher",
     "Saddle",
+    "Saddle Armor",
     "Scepter",
+    "Scooter Backpack",
     "Scythe",
     "Shell Backpack",
     "Shell Cushion",
+    "Shower Squirter",
     "Skirt",
+    "Skirt w/ Collar",
     "Snake Armor",
     "Snake Staff",
     "Snowflake Wand",
