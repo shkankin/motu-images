@@ -41,7 +41,7 @@ import {
 import {
   figById, figVariants, figIsHidden, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, entryCopyCount,
-  getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, filtersSet, originHeading, progressRing,
+  getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, filtersSet, figHasNote, originHeading, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
   getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
@@ -734,7 +734,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.65</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.66</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1466,10 +1466,6 @@ function cardMissingAcc(f, c) {
 // ── Name badges (v8.36: one builder per view, shared by render + patchFigRow)
 // After the name: ×N copies, ⧉N variants, the loadout state, and a note icon.
 const NOTE_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 2h12v8l-4 4H2z" fill="currentColor"/><path d="M14 10h-4v4" fill="none" stroke="var(--bg)" stroke-width="1.3" stroke-linejoin="round" opacity=".55"/><path d="M4.5 5.5h7M4.5 8h5" stroke="var(--bg)" stroke-width="1.1" stroke-linecap="round" opacity=".45"/></svg>';
-function figHasNote(c) {
-  if (String(c?.entryNotes || '').trim()) return true;
-  return Array.isArray(c?.copies) && c.copies.some(cp => String(cp?.notes || '').trim());
-}
 function noteBadge(c) {
   return figHasNote(c) ? ` <span class="note-inline" title="Has a note" role="img" aria-label="Has a note">${NOTE_SVG}</span>` : '';
 }
@@ -2748,19 +2744,25 @@ function printFigure(figId) {
       ['Comes with', (getLoadout(f.id) || []).join(', ')], ['Notes', c.entryNotes]])}</div>${copyHtml}`);
 }
 window.printFigure = printFigure;
+let _printing = '';   // v8.66 FIX: a double tap opened the print dialog twice
 async function _printHtml(html) {
+  if (_printing === html) return;
+  _printing = html;
   document.getElementById('printArea')?.remove();
   const area = document.createElement('div');
   area.id = 'printArea';
   area.innerHTML = html;
   document.body.appendChild(area);
   document.documentElement.classList.add('printing-checklist');
-  const done = () => { document.documentElement.classList.remove('printing-checklist'); area.remove(); };
+  const free = () => { if (_printing === html) _printing = ''; };
+  const done = () => { document.documentElement.classList.remove('printing-checklist'); area.remove(); free(); };
   window.addEventListener('afterprint', done, { once: true });
   // The photo has to be decoded first, or the page prints without it.
   const img = area.querySelector('img');
   if (img) await Promise.race([img.decode().catch(() => img.remove()), new Promise(res => setTimeout(res, 2500))]);
+  if (!area.isConnected) return;   // another page was asked for meanwhile
   try { window.print(); } catch { done(); toast('Printing is not available on this device'); }
+  setTimeout(free, 1000);
 }
 window.printChecklist = printChecklist;
 

@@ -275,8 +275,11 @@ document.addEventListener('scroll', () => {
 // disc: the list itself never moves and scrolling never waits for this.
 (function initPullToUpdate() {
   const PULL = 110;   // finger travel that arms it, px
-  let p = null, disc = null, topSince = Date.now();
-  document.addEventListener('scroll', e => { if (e.target.id === 'contentArea' && e.target.scrollTop > 0) topSince = 0; else if (!topSince) topSince = Date.now(); }, { capture: true, passive: true });
+  // v8.66 FIX: only the list's own scrolling counts. It waited for the list to
+  // scroll back to the top, which a newly drawn list never does, so after a tab
+  // switch the pull did nothing.
+  let p = null, disc = null, moved = 0;
+  document.addEventListener('scroll', e => { if (e.target.id === 'contentArea') moved = Date.now(); }, { capture: true, passive: true });
   const busy = () => S.sheet || S.photoViewer || S.editingOrder || isSelecting();
   const place = (y, turn, live) => {
     if (!disc) {
@@ -295,7 +298,7 @@ document.addEventListener('scroll', () => {
   document.addEventListener('touchstart', e => {
     if (p) { p = null; hide(); }
     const ca = e.target.closest?.('#contentArea');
-    if (!ca || e.touches.length !== 1 || ca.scrollTop > 0 || S.barsHidden || busy() || !topSince || Date.now() - topSince < 250 || disc) return;
+    if (!ca || e.touches.length !== 1 || ca.scrollTop > 0 || S.barsHidden || busy() || Date.now() - moved < 250 || disc) return;
     p = { ca, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, armed: false };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -1053,7 +1056,7 @@ window.addEventListener('popstate', e => {
 
     // If on figure detail, go back to list
     if (S.screen === 'figure') {
-      S._lastDetailFigId = S.activeFig?.id || null;
+      const seen = S.activeFig?.id || null;
       S._returningFromDetail = true;
       S.screen = 'main';
       S.activeFig = null;
@@ -1062,6 +1065,9 @@ window.addEventListener('popstate', e => {
       // list)? Back returns to it instead of the list behind it.
       const from = left?.screen === 'figure' ? left.fromSheet : null;
       if (from && e.state?.sheet === from && e.state.screen === 'main') S.sheet = from;
+      // v8.66 FIX: the list goes to the figure you looked at only when the figure
+      // was opened from it. Back to a sheet, the list behind keeps its place.
+      S._lastDetailFigId = S.sheet ? null : seen;
       render();
       if (S.sheet) _resumeSheet();
       return;
@@ -1073,6 +1079,7 @@ window.addEventListener('popstate', e => {
     if (lf && e.state?.sheet === lf.sheet) {
       restoreNav(e.state);
       Object.assign(S, lf.filters);
+      S.savedScroll = lf.top || 0;   // v8.66 FIX: and the list behind it where it was
       S._justNavigated = true;
       render();
       _resumeSheet();

@@ -472,7 +472,7 @@ window.setViewMode = mode => { S.viewMode = mode; store.set('motu-view', mode); 
 window.listFrom = () => {
   if (!S.sheet || S.screen !== 'main' || history.state?.sheet !== S.sheet) return null;
   _keepSheetTop();
-  return { listFrom: { sheet: S.sheet, filters: Object.fromEntries(Object.keys(FILTERS).map(k => [k, S[k]])) } };
+  return { listFrom: { sheet: S.sheet, top: document.getElementById('contentArea')?.scrollTop || 0, filters: Object.fromEntries(Object.keys(FILTERS).map(k => [k, S[k]])) } };
 };
 window.goToFiltered = (status, origin) => {
   const from = window.listFrom();

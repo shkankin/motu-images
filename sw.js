@@ -3,6 +3,15 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.66 changelog:
+//   • CACHE bumped to v8.66. No service-worker logic change.
+//   • FIX: pull down to update did nothing after switching tabs from a scrolled list.
+//   • FIX: Back to Stats (or any sheet) from a figure or a filtered list moved the list behind it. Opening the lines in Filter sent it to the top. It keeps its place now.
+//   • FIX: Has: Notes finds notes on Wishlist and Ordered figures too.
+//   • FIX: a double tap on Print opened the print dialog twice.
+//   • FIX: importing a CSV fills in blank asking prices, expected dates and target prices, as it does the other fields.
+//   • FIX: prices. Listings that say "He-Man" or "She-Ra" were left out for 11 figures (Battle Cat, Swift Wind…). The price server gets the figure's name instead of guessing it from the id (needs worker v6.117).
+//
 // v8.65 changelog:
 //   • CACHE bumped to v8.65. No service-worker logic change.
 //   • FIX: opening or closing the Menu, Sort or any sheet, a background catalog refresh, and Back from a figure all lost your place in a long list. It now stays exactly where it was.
@@ -2893,7 +2902,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.65';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.66';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

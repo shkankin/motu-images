@@ -961,8 +961,9 @@ window.patchFilter = (key, val) => {
     S.searchScope = val;
     store.set('motu-search-scope', val);
   }
-  S.savedScroll = 0;
-  _derived.invalidate();
+  // v8.66 FIX: opening the list of lines filters nothing, so the list stays put.
+  const listToo = key !== 'toggleLineExpand';
+  if (listToo) { S.savedScroll = 0; _derived.invalidate(); }
   // Re-render only the sheet body — pills update without flicker.
   const body = document.querySelector('.sheet-body');
   if (body) _redraw(body, renderFilterSheet());
@@ -972,7 +973,7 @@ window.patchFilter = (key, val) => {
   // the active filter immediately. The sheet remains open on top.
   const contentArea = document.getElementById('contentArea');
   // v8.65: a changed filter starts at the top; the spacer keeps the list below the bar.
-  if (contentArea) {
+  if (contentArea && listToo) {
     contentArea.innerHTML = `<div id="topSpacer" style="height:${document.getElementById('topBar')?.offsetHeight || 0}px"></div>` + renderContent();
     contentArea.scrollTop = 0;
   }

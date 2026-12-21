@@ -217,8 +217,10 @@ function _saveAnswer(figId, clean) {
 // this one: Catra → "storm|scratchin sound|scratchin sound clawdeen|shower power".
 // Measured on real eBay results: Scratchin' Sound Catras were counted as
 // Catra, Battle Armor Skeletors as Skeletor. Generic words never count.
+// v8.66 FIX: nor do the brand's words or the figure's own line and subline.
+// "Battle Cat and He-Man" left out every Battle Cat with "He-Man" in the title.
 const _VAR_STOP = new Set(['and', 'with', 'the', 'for', 'original', 'vintage', 'variant', 'version', 'loose', 'figure', 'action',
-  'mattel', 'motu', 'masters', 'universe', 'toy', 'edition', 'new', 'reissue', 'repaint']);
+  'mattel', 'motu', 'masters', 'universe', 'toy', 'edition', 'new', 'reissue', 'repaint', 'man', 'she', 'princess', 'power', 'heman', 'shera']);
 let _varFigs = null, _varMemo = new Map();
 function _variantParam(figId) {
   const figs = Array.isArray(S.figs) ? S.figs : [];
@@ -227,13 +229,14 @@ function _variantParam(figId) {
   const norm = t => ' ' + String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
   const f = figs.find(x => x.id === figId);
   const me = f ? norm(f.name) : ' ';
+  const own = new Set(f ? norm(`${EBAY_LINE[f.line] || ''} ${f.group || ''} ${ebaySubline(f)}`).split(' ') : []);
   const groups = new Set();
   if (me.trim()) {
     for (const g of figs) {
       if (g === f || g.line !== f.line || !g.name) continue;
       const n = norm(g.name);
       if (!n.includes(me)) continue;
-      const ws = n.replace(me, ' ').trim().split(' ').filter(w => w.length >= 3 && w.length <= 24 && !_VAR_STOP.has(w)).slice(0, 6);
+      const ws = n.replace(me, ' ').trim().split(' ').filter(w => w.length >= 3 && w.length <= 24 && !_VAR_STOP.has(w) && !own.has(w)).slice(0, 6);
       if (ws.length) groups.add(ws.join(' '));
     }
   }
@@ -269,8 +272,11 @@ export async function fetchPricing(figId, opts = {}) {
       // v8.53: the figure's catalog variants, so their listings aren't counted (worker v6.114+).
       const vx = _variantParam(figId);
       if (vx) urlObj.searchParams.set('x', vx);
-      const sub = ebaySubline((S.figs || []).find(x => x.id === figId));   // v8.65: worker v6.116+
+      const fig = (S.figs || []).find(x => x.id === figId);
+      const sub = ebaySubline(fig);   // v8.65: worker v6.116+
       if (sub) urlObj.searchParams.set('g', sub);
+      const nm = _ebayName(fig);   // v8.66: worker v6.117+
+      if (nm) urlObj.searchParams.set('n', nm);
       // v6.59: force=true also bypasses the WORKER's KV cache, not just the
       // client cache. Without this the refresh button just re-reads the same
       // cached eBay result the worker stored 24h ago.
@@ -361,7 +367,8 @@ export async function fetchPricingBulk(figs, onProgress) {
         method: 'POST', headers, signal: ctl.signal,
         body: JSON.stringify({ figIds: ch.figs.map(f => f.id), meta: { line: ch.line || undefined },
           x: Object.fromEntries(ch.figs.map(f => [f.id, _variantParam(f.id)]).filter(([, v]) => v)),   // v8.53
-          g: Object.fromEntries(ch.figs.map(f => [f.id, ebaySubline(f)]).filter(([, v]) => v)) }),   // v8.65
+          g: Object.fromEntries(ch.figs.map(f => [f.id, ebaySubline(f)]).filter(([, v]) => v)),   // v8.65
+          n: Object.fromEntries(ch.figs.map(f => [f.id, _ebayName(f)]).filter(([, v]) => v)) }),   // v8.66
       });
       if (res.status === 401 && !_keyWarned) {
         _keyWarned = true;
@@ -575,6 +582,15 @@ const EBAY_SUBLINE = { 'action figures': '', 'vehicles & playsets': '', 'vehicle
   'she-ra / princess of power': 'princess of power', 'motu x thundercats': 'thundercats', 'sketchbook series': 'sketchbook',
   'commemorative series': 'commemorative', 'hot wheels & die-cast': 'hot wheels', 'cgi cartoon': 'cgi', ultimate: 'ultimates', stactions: 'staction' };
 const _ebayWords = t => String(t || '').replace(/\(([^)]*)\)/g, ' $1 ').replace(/[^\p{L}\p{N}'.-]+/gu, ' ').replace(/(^|\s)[-'.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+// v8.66 FIX: the figure's name for the price server, in plain lowercase letters.
+// It used to go by the id, and those of figures added by hand end in a random
+// code that no listing says ("man at arms mw1iy0kt").
+// 89 figures share their name with one of another subline (Origins He-Man and
+// the Sketchbook one); theirs comes with the subline, so a listing must say it.
+function _ebayName(f) {
+  const sub = ebaySubline(f), twin = sub && S.figs.some(g => g.line === f.line && g.name === f.name && ebaySubline(g) !== sub);
+  return _ebayWords(`${twin ? sub : ''} ${f?.name || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toLowerCase().replace(/[^a-z0-9 .'-]/g, '').slice(0, 80).trim();
+}
 export function ebaySubline(f) {
   const g = String(f?.group || '').trim().toLowerCase();
   const t = Object.hasOwn(EBAY_SUBLINE, g) ? EBAY_SUBLINE[g] : _ebayWords(g.replace(/\([^)]*\)/g, ' ')).toLowerCase();

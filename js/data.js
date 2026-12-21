@@ -2700,9 +2700,15 @@ function _heldCopies(f) {
   if (c?.status !== 'owned' && c?.status !== 'for-sale') return [];
   return isMigrated(c) && c.copies.length ? c.copies : [c];
 }
+// v8.66: moved from render.js, so the note icon and the Has: Notes filter agree.
+// The filter used to miss the notes of Wishlist and Ordered figures.
+function figHasNote(c) {
+  if (String(c?.entryNotes || '').trim()) return true;
+  return Array.isArray(c?.copies) && c.copies.some(cp => String(cp?.notes || '').trim());
+}
 // v8.64 (owner): the "Has" filters. Adding one here adds its chip.
 const HAS_FILTERS = [
-  { key: 'notes', label: 'Notes', test: f => _heldCopies(f).some(cp => /\S/.test(cp.notes || '')) },
+  { key: 'notes', label: 'Notes', test: f => figHasNote(S.coll[f.id]) },
   { key: 'photo', label: 'Custom photo', test: f => !!S.customPhotos[f.id]?.length },
   { key: 'copies', label: '2+ copies', test: f => _heldCopies(f).length > 1 },
   // The build-a-figure itself, or a figure that comes with a piece of one.
@@ -4070,7 +4076,15 @@ function doImportVault(csvText, overwrite) {
     // only ID + the fields being filled, with no Status. If the figure is
     // already in the collection, inherit its current status so the row patches
     // the existing copy instead of being dropped by the `if (status)` gate.
-    const rowHasFieldData = cond || paid || variant || notes || accRaw || location || where || origin || acquired;
+    const rowHasFieldData = cond || paid || variant || notes || accRaw || location || where || origin || acquired || asking || due || target;
+    // v8.66 FIX: the v8.58 columns fill blanks too. The target price and the
+    // expected date belong to the figure, not to a copy.
+    const fillEntry = (e, more = {}) => {
+      const add = { targetPrice: Number(target) > 0 ? target : '', orderedDate: e.status === 'ordered' && /^\d{4}-(0[1-9]|1[0-2])$/.test(due) ? due : '', ...more };
+      const ks = Object.keys(add).filter(k => add[k] && !String(e[k] || '').trim());
+      for (const k of ks) e[k] = add[k];
+      return ks.length > 0;
+    };
     // v8.23 (review #36): only known statuses ("For Sale" / "for-sale" both work).
     let status = (c[iStatus]?.trim() || '').toLowerCase().replace(/\s+/g, '-');
     if (status && !VALID_STATUS.has(status)) status = '';
@@ -4086,10 +4100,10 @@ function doImportVault(csvText, overwrite) {
     if (!overwrite && Number.isInteger(copyNum) && copyNum >= 1 && ex && rowHasFieldData) {
       const entry = isMigrated(ex) ? { ...ex, copies: [...ex.copies] } : migrateEntry(ex);
       const ti = (entry.copies || []).findIndex(cp => Number(cp.id) === copyNum);
-      const target = ti >= 0 ? entry.copies[ti] : null;
-      if (target) {
+      const cur = ti >= 0 ? entry.copies[ti] : null;
+      if (cur) {
         const patch = {};
-        const blank = k => target[k] == null || target[k] === '' || (Array.isArray(target[k]) && !target[k].length);
+        const blank = k => cur[k] == null || cur[k] === '' || (Array.isArray(cur[k]) && !cur[k].length);
         if (cond && blank('condition')) patch.condition = cond;
         if (paid && blank('paid')) patch.paid = paid;
         if (variant && blank('variant')) patch.variant = variant;
@@ -4099,7 +4113,19 @@ function doImportVault(csvText, overwrite) {
         if (origin && blank('origin')) patch.origin = origin;
         if (accRaw && blank('accessories')) patch.accessories = accRaw.split(/\s*;\s*/).filter(Boolean);
         if (acquired && blank('acquired') && /^(0[1-9]|1[0-2])\/\d{4}$/.test(acquired)) patch.acquired = acquired;
-        entry.copies[ti] = { ...target, ...patch };
+        if (asking && blank('asking')) patch.asking = asking;
+        fillEntry(entry);
+        entry.copies[ti] = { ...cur, ...patch };
+        S.coll[fig.id] = entry;
+        matchedIds.add(fig.id);
+        return;
+      }
+    }
+    // A Wishlist or Ordered figure's row has no copy number.
+    if (!overwrite && !(copyNum >= 1) && !matchedIds.has(fig.id) && (ex?.status === 'wishlist' || ex?.status === 'ordered') && (!status || status === ex.status)
+        && !cond && !variant && !accRaw && !location && !acquired && !origin) {
+      const entry = { ...ex }, ordered = ex.status === 'ordered';
+      if (fillEntry(entry, { entryNotes: ex.copies?.length ? '' : notes, orderedPaid: ordered ? paid : '', orderedFrom: ordered ? where : '' })) {
         S.coll[fig.id] = entry;
         matchedIds.add(fig.id);
         return;
@@ -4356,7 +4382,7 @@ function bafPieceName(f) {
 }
 
 export {
-  HAS_FILTERS, filtersSet, copyOrigins, originGroups, originHeading,
+  HAS_FILTERS, filtersSet, figHasNote, copyOrigins, originGroups, originHeading,
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
   parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, getCompletenessStats, getGapFigures, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
