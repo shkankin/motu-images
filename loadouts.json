@@ -1231,6 +1231,18 @@
     ],
     "whiplash-snakemen-6690": [
       "Trident Sword"
+    ],
+    "manual-battle-armor-he-man-mrfpdfy3": [
+      "Battle Axe"
+    ],
+    "manual-battle-armor-skeletor-mrfpeabx": [
+      "Sword"
+    ],
+    "manual-fisto-mrfpby88": [
+      "Sword"
+    ],
+    "manual-man-e-faces-mwlu2qis": [
+      "Gun/Blaster"
     ]
   },
   "customAccessories": [
@@ -1247,6 +1259,7 @@
     "2 Shields",
     "2 Torsos",
     "3 Missiles",
+    "3 Missles",
     "3 Waists",
     "3-Piece Armor w/ Missile Launcher",
     "4 Arms",
@@ -1273,6 +1286,7 @@
     "Battle Rocket",
     "Battle Staff",
     "Bedspread",
+    "Birdie & Reins",
     "Blade Missile",
     "Blade Ring",
     "Blaster Attachment",
@@ -1477,6 +1491,7 @@
     "manual-gore-illa-mqq0webn": "none",
     "manual-orbear-mqq0xmwx": "none",
     "manual-rhinorb-mqq1m6yn": "none",
+    "manual-trap-jaw-mrfpcsiu": "none",
     "manual-tuskor-mqq1negl": "none",
     "manual-ty-grrr-mqq1o9nl": "none",
     "skeletor-snake-crush-6689": "none"
