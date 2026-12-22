@@ -789,29 +789,6 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   border-left: 3px solid var(--acc);
 }
 
-.reorder-toggle {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 16px 8px;
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--bg);
-  padding-top: 8px;
-}
-.reorder-toggle button {
-  display: flex; align-items: center; gap: 5px;
-  padding: 5px 12px; border-radius: 8px;
-  border: 1px solid var(--bd);
-  color: var(--t3); font-size: 11px;
-  transition: all 0.15s;
-}
-.reorder-toggle button.active {
-  border-color: var(--acc);
-  background: color-mix(in srgb, var(--acc) 12%, transparent);
-  color: var(--acc);
-}
-
 /* ── Responsive (v4.89) ──────────────────────────────────────────
    The app was designed mobile-first with a single-column layout.
    On wider viewports we:
@@ -876,13 +853,67 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   }
 }
 
-/* ── Reorder List ────────────────────────────────────────────────── */
+/* ── Rearranging a list (v8.73) ───────────────────────────────────
+   body.unlocked is the whole switch: handles slide in on the left of each row
+   and an eye takes the arrow's place on the right. The rows themselves stay. */
+.lock-btn {
+  width: 44px; height: 44px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--bd);
+  background: var(--bg3);
+  color: var(--t2);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.breadcrumb .lock-btn { margin: -6px 0 -6px auto; padding: 0; color: var(--t2); }
+.lock-btn[hidden] { display: none; }
+.lock-btn svg + svg, .unlocked .lock-btn svg:first-child { display: none; }
+.unlocked .lock-btn svg + svg { display: block; }
+.unlocked .lock-btn, .unlocked .breadcrumb .lock-btn { background: var(--acc-fill, var(--acc)); border-color: transparent; color: var(--btn-t); }
+body:not(.unlocked) .when-unlocked, .unlocked .when-locked, .ro.is-hidden { display: none; }
+.unlocked .ro.is-hidden { display: block; }
+.ro { position: relative; }
+.ro > .line-row, .ro > .subline-card { transition: padding 0.22s cubic-bezier(.2,0,0,1), border-color 0.15s, transform 0.15s, box-shadow 0.15s, background-color 0.15s; }
+.unlocked .ro { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.unlocked .ro > .line-row { padding-left: 50px; padding-right: 52px; }
+.unlocked .ro > .subline-card { padding-left: 54px; padding-right: 58px; }
+@media (max-width: 360px) { .unlocked .ro > .subline-card { gap: 10px; padding-left: 46px; padding-right: 48px; } }   /* names keep to one line */
+.ro.is-hidden > .line-row, .ro.is-hidden > .subline-card { opacity: 0.4; }
+.reorder-handle, .ro-hide {
+  position: absolute; top: 0; bottom: 0; z-index: 3;
+  width: 48px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--t2);
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.16s, transform 0.22s cubic-bezier(.2,0,0,1), visibility 0s 0.22s;
+}
+.reorder-handle { left: 2px; transform: translateX(-16px); cursor: grab; touch-action: none; }   /* the handle moves the row, not the page */
+.ro-hide { right: 4px; transform: translateX(10px); }
+.unlocked .reorder-handle, .unlocked .ro-hide { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.unlocked [data-stagger] .reorder-handle, .unlocked [data-stagger] .ro-hide { animation: roIn 0.25s 0.2s both; }
+@keyframes roIn { from { opacity: 0; } }
+.ro.is-hidden .ro-hide { color: var(--rd); }
+/* over a line's art */
+body:not(.no-line-art) .ro > .line-row.has-art ~ .ro-hide svg { box-sizing: content-box; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); filter: drop-shadow(0 0 3px var(--bg)) drop-shadow(0 0 6px var(--bg)); }
+.rearranging .ro { transition: transform 0.2s cubic-bezier(.2,0,0,1); }
+.rearranging .ro.dragging { z-index: 5; transition: none; will-change: transform; }
+.rearranging .ro.settling { transition: transform 0.2s cubic-bezier(.2,0,0,1); }
+.ro.dragging > .line-row, .ro.dragging > .subline-card { border-color: var(--acc); background-color: var(--bg3); box-shadow: 0 10px 26px rgba(0,0,0,0.38); }
+.ro.dragging .reorder-handle { color: var(--acc); cursor: grabbing; }
+.ro.settling > .line-row, .ro.settling > .subline-card { box-shadow: none; }
+.ro { scroll-margin: 200px 0 90px; }
+.ctx-menu-item[data-action="reorder-to"] { min-height: 48px; }
+@media (prefers-reduced-motion: reduce) {
+  .ro, .ro > *, .rearranging .ro, .rearranging .ro.settling { transition: none !important; animation: none !important; }
+}
+
+/* ── Community packs, below the unlocked Lines ───────────────────── */
 .reorder-list {
   padding: 0 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  user-select: none;   /* v7.12: avoid stray text selection while dragging */
 }
 .reorder-item {
   display: flex; align-items: center; gap: 10px;
@@ -891,38 +922,6 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   border: 1px solid var(--bd);
   border-radius: var(--radius);
 }
-.reorder-item.dragging {
-  background: var(--bg3);
-  border-color: var(--acc);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-  cursor: grabbing;
-  will-change: transform, box-shadow;   /* v7.14: keep this on its own GPU layer during touchmove */
-}
-/* v7.13: renamed from .drag-handle — that name was already in use (see
-   .databox-title-wrap .drag-handle below, an unrelated low-emphasis
-   detail-view control) and, since that rule comes later in the cascade,
-   its opacity:0.5 was silently winning here too, washing these out. */
-.reorder-handle {
-  width: 44px; height: 44px;   /* v7.14: was 32px — below this app's own 44px
-    touch-target precedent (WCAG 2.5.8 / Apple HIG / Material — see the
-    .tutorial-skip/-back/-next rule this borrows from). Room freed up by
-    dropping Hide from this row (below) made this fit without crowding. */
-  flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 9px;
-  border: 1px solid var(--bd);
-  background: var(--bg3);
-  color: var(--t2);
-  cursor: grab;
-  touch-action: none;   /* the handle owns vertical motion, not page scroll */
-}
-.reorder-item.dragging .reorder-handle { color: var(--acc); border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--bg3)); }
-
-/* v7.14: Hide/Show inside a reorder row — kept (line-hiding has no other
-   entry point in this app; removing it here would remove it entirely),
-   but resized well past the old 4px/10px-padding, 10px-font version and
-   given a firm margin-left so it sits clearly apart from the row's own
-   drag-drop zone, reducing accidental taps right as a drag ends. */
 .reorder-hide-btn {
   min-height: 40px;
   padding: 0 14px;
@@ -935,9 +934,6 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   font-weight: 600;
   flex-shrink: 0;
 }
-.reorder-item.is-hidden { opacity: 0.4; }
-.reorder-item.is-hidden .reorder-hide-btn { opacity: 1; border-color: var(--rd); color: var(--rd); background: color-mix(in srgb, var(--rd) 10%, transparent); }
-
 /* ── Subline Cards ───────────────────────────────────────────────── */
 .subline-list {
   padding: 16px;
@@ -945,6 +941,8 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   flex-direction: column;
   gap: 12px;
 }
+
+.subline-list + .subline-list { padding-top: 0; margin-top: -4px; }
 
 .subline-card {
   padding: 18px 20px;
@@ -2627,6 +2625,7 @@ details.more-details[open] { padding-bottom: 12px; }
   animation: toastIn 0.25s ease-out, toastOut 0.3s ease-in 1.7s forwards;
   pointer-events: auto;
 }
+.toast.through { pointer-events: none; }   /* v8.73: a hint over rows you can still use */
 .toast.has-undo {
   display: flex;
   align-items: center;
@@ -4090,17 +4089,6 @@ html {
   border-color: var(--t3);
   background: color-mix(in srgb, var(--bg) 60%, transparent);
 }
-/* Manage Lines: Move up / Move down (non-drag reorder). */
-.reorder-move { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.reorder-move button {
-  width: 40px; height: 28px; border-radius: 8px;
-  border: 1px solid var(--bd); background: var(--bg3); color: var(--t2);
-  font-size: 11px; line-height: 1; padding: 0;
-}
-.reorder-move button:active { background: color-mix(in srgb, var(--acc) 18%, var(--bg3)); }
-.reorder-list > .reorder-item:first-child .reorder-up,
-.reorder-list > .reorder-item:last-child .reorder-down { opacity: .25; pointer-events: none; }
-
 /* v8.00: tap-target growth without changing the look. */
 /* v8.67: 22px in the corner. At the 44px every button gets, it covered the photo, so a tap to open it unlinked it.
    And the two sit side by side: phones move a tap on a box to a button inside it. */

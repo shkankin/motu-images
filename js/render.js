@@ -115,7 +115,7 @@ function _fillToast(el, msg, kind, target = el) {
 function toast(msg, opts = {}) {
   const container = getToastContainer();
   const el = document.createElement('div');
-  el.className = 'toast' + (opts.large ? ' large' : '') + (opts.persist ? ' persist' : '');
+  el.className = 'toast' + (opts.large ? ' large' : '') + (opts.persist ? ' persist' : '') + (opts.through ? ' through' : '');
   const kind = _fillToast(el, msg, opts.kind);
   if ((kind === 'err' || kind === 'warn') && !opts.duration) {
     el.classList.add('persist');
@@ -124,6 +124,9 @@ function toast(msg, opts = {}) {
   // v6.27: tap to dismiss. Plain toasts had no early-out — three rapid status
   // changes left toasts on screen for 4s each even after the user moved on.
   el.addEventListener('click', () => { if (el.parentNode) el.remove(); });
+  // v8.73 FIX: gone means gone. It faded after 2 seconds but stayed there unseen
+  // for 2 more, and taps where it had been did nothing.
+  el.addEventListener('animationend', e => { if (e.animationName === 'toastOut') el.remove(); });
   container.appendChild(el);
   setTimeout(() => { if (el.parentNode) el.remove(); }, opts.duration || 4000);
 }
@@ -565,6 +568,7 @@ function render() {
   // cancelLongPress in handlers.js. Clearing here is always safe: any
   // legitimate long-press has no render between touchstart and fire.
   window.cancelLongPress?.();
+  if (window.holdRender?.()) return;   // v8.73: a row is being dragged; drawn when it lands
   try {
     // v5.04: stagger animation gate. Only fires when render is preceded by
     // navigation (tab change, line change, search clear, etc.) — NOT when
@@ -737,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.72</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.73</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -745,7 +749,7 @@ function renderMain() {
         ${/* v8.29 (UI review #11, option A): refreshing the catalog moved to Menu →
              "Update figure catalog"; the header keeps only the offline indicator. */ ''}
         ${/* v8.65: Print sits here on every screen (was a button inside a line only) */
-          S.selectMode || S.editingOrder ? '' : `<button class="icon-btn" title="Print this screen" aria-label="Print this screen" data-action="print-checklist">${icon(ICO.printer,18)}</button>`}
+          S.selectMode ? '' : `<button class="icon-btn" title="Print this screen" aria-label="Print this screen" data-action="print-checklist">${icon(ICO.printer,18)}</button>`}
         <button class="icon-btn" title="Menu" aria-label="${backupDue() ? 'Menu (backup due)' : 'Menu'}" data-action="open-sheet" data-sheet="menu">${icon(ICO.menu,20)}${backupDue() ? '<span class="menu-dot" aria-hidden="true"></span>' : ''}</button>
       </div>
     </div>
@@ -757,7 +761,7 @@ function renderMain() {
         ${S.search ? `<button class="search-clear" data-action="clear-search" aria-label="Clear search">${icon(ICO.x,14)}</button>` : ''}
         <button class="search-scan" data-action="open-barcode-scanner" title="Scan a barcode" aria-label="Scan barcode">${icon(ICO.qr,16)}</button>
       </div>
-      ${onLinesHome ? '' : `<button class="filter-btn ${filtersOnly?'active':''}" data-action="open-sheet" data-sheet="filter" aria-label="${filtersOnly ? 'Filters (active)' : 'Filters'}">
+      ${onLinesHome ? lockBtn('lines') : `<button class="filter-btn ${filtersOnly?'active':''}" data-action="open-sheet" data-sheet="filter" aria-label="${filtersOnly ? 'Filters (active)' : 'Filters'}">
         ${icon(ICO.filter,18)}${filtersOnly ? '<span class="filter-dot"></span>' : ''}
       </button>
       <button class="sort-btn" data-action="open-sheet" data-sheet="sort" aria-label="Sort: ${sortBase}, ${sortDesc ? 'descending' : 'ascending'}">
@@ -784,6 +788,7 @@ function renderMain() {
   if (isSelecting()) html += renderSelectActionbar();
   if (S.sheet) html += renderSheet();
   app().innerHTML = html;
+  syncUnlocked();
 
   // Re-apply visible class to sheet overlay (innerHTML wipes it)
   if (S.sheet) {
@@ -1065,16 +1070,12 @@ function renderBreadcrumb() {
     html += `<span class="current">${esc(slLabel)}</span>`;
   } else {
     html += `<span class="current">${esc(ln(S.activeLine))}</span>`;
+    if (populatedSublines().length > 1) html += lockBtn('sublines');   // v8.73
   }
   // v5.00: Removed inline Kids Core "Add Figure" button. Adding figures is
   // now done via the standalone kids-core-editor.html that round-trips
   // through localStorage / repo JSON. Editing existing figures from the
   // detail screen still works (Edit button → openSheet kidsCoreAdmin).
-  // v7.15: the subline-reorder trigger lived here briefly (v7.13) but was
-  // the wrong spot — a breadcrumb is for wayfinding, not actions. Entry
-  // point is now the hamburger menu's "Reorder Sublines" item (conditional,
-  // ui-sheets.js renderMenuSheet), matching how "Manage Collections"
-  // already handles this for lines. Nothing to render here anymore.
   html += '</div>';
   return html;
 }
@@ -1193,140 +1194,141 @@ function renderLinesGrid() {
       <button class="onboard-dismiss" data-action="dismiss-onboard" title="Dismiss" aria-label="Dismiss">×</button>
     </div>`;
   }
-  if (S.editingOrder) {
-    html += `<div class="reorder-toggle"><button class="active" data-action="toggle-reorder">✓ Done</button></div>
-      <div style="font-size:12px;color:var(--t3);line-height:1.5;padding:2px 4px 10px">Drag ⠿ to reorder your lines, <b>Hide</b> the ones you don't collect, and tap › to do the same for a line's sublines. Changes save as you go — press Back or Done when finished.</div>`;
-  }
-
-  if (S.editingOrder) {
-    html += '<div class="reorder-list" data-reorder-scope="lines">';
-    ordered.forEach(l => {
-      const hidden = isLineFullyHidden(l.id);
-      const hasSublines = getOrderedSublines(l.id).length > 1;
-      html += `<div class="reorder-item${hidden?' is-hidden':''}" data-reorder-item data-key="${esc(l.id)}">
-        <button class="reorder-handle" aria-label="Drag to reorder ${esc(l.name)}" title="Drag to reorder">${icon(ICO.grip,18,3)}</button>
-        <span class="reorder-move"><button class="reorder-up" data-action="reorder-move" data-dir="up" aria-label="Move ${esc(l.name)} up" title="Move up">▲</button><button class="reorder-down" data-action="reorder-move" data-dir="down" aria-label="Move ${esc(l.name)} down" title="Move down">▼</button></span>
-        <div style="flex:1;min-width:0">
-          <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(l.name)}</div>
-          <div class="text-sm text-dim" style="margin-top:2px">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)} · ${l.total} figures · ${l.owned} owned · ${l.pct}%</div>
-        </div>
-        ${hasSublines ? `<button class="reorder-handle" data-action="reorder-drill-line" data-line-id="${esc(l.id)}" aria-label="Manage ${esc(l.name)} sublines" title="Manage sublines">${icon(ICO.chevR,18,3)}</button>` : ''}
-        <button class="reorder-hide-btn" data-action="toggle-line-hidden" data-line-id="${esc(l.id)}" aria-label="${hidden?'Show':'Hide'} ${esc(l.name)}">
-          ${hidden?'Show':'Hide'}
-        </button>
-      </div>`;
-    });
-    html += '</div>';
-    // v7.79: Community Packs live here (Manage Collections — owner
-    // decision). Import goes through a hidden file input: this page's
-    // CSP has no unsafe-inline, so the button is data-action-driven and
-    // the input fires data-CHANGE-action (per-event-type registry — the
-    // v7.77 lesson; it is registered in the 'change' block).
-    const packs = getPacks();
-    const packIds = Object.keys(packs);
-    html += `<div class="font-display text-dim text-upper" style="font-size:12px;margin:20px 6px 8px;letter-spacing:.06em">Community Packs</div>`;
-    html += '<div class="reorder-list">';
-    packIds.forEach(pid => {
-      const pk = packs[pid];
-      html += `<div class="reorder-item" data-key="pack:${esc(pid)}">
-        <div style="flex:1;min-width:0">
-          <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(pk.name)}</div>
-          <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
-        </div>
-        <button class="reorder-hide-btn" data-action="pack-edit" data-pack-id="${esc(pid)}" aria-label="Edit ${esc(pk.name)} pack">Edit</button>
-        <button class="reorder-hide-btn" data-action="pack-export" data-pack-id="${esc(pid)}" aria-label="Export ${esc(pk.name)} pack">Share</button>
-        <button class="reorder-hide-btn" data-action="pack-remove" data-pack-id="${esc(pid)}" aria-label="Remove ${esc(pk.name)} pack">Remove</button>
-      </div>`;
-    });
-    html += `<div class="reorder-item">
-      <div style="flex:1;min-width:0">
-        <div class="font-display" style="font-size:14px;color:var(--t1)">Import a pack</div>
-        <div class="text-sm text-dim" style="margin-top:2px">${packIds.length ? 'Add another community line from a pack file or bundle' : 'Add community lines from a pack .json or bundle .zip (shared on Discord)'}</div>
-        <div class="text-sm text-dim" style="margin-top:4px">From Discord: download the pack, then tap Import — or Share the file to MOTU Collector.</div>
-      </div>
-      <button class="reorder-hide-btn" data-action="pack-import" aria-label="Import a line pack file">Import</button>
-      <input type="file" id="packFileInput" accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
+  // v8.73: every line is in the list, hidden ones too; vault.css shows those (and
+  // each row's handle and eye) while the list is unlocked. So unlocking, moving a
+  // row and locking again never redraw the page.
+  html += '<div class="lines-list" style="margin-top:10px" data-reorder-scope="lines">';
+  // v7.96: every line hidden used to render a blank screen (dead end).
+  if (ordered.every(l => isLineFullyHidden(l.id))) {
+    html += `<div class="empty-state when-locked">
+      <div class="emoji">🙈</div>
+      <div class="title">All lines are hidden</div>
+      <div class="text-sm" style="margin-bottom:16px">Show at least one line to browse your figures.</div>
+      <button data-action="toggle-reorder" class="btn btn-soft">Manage lines</button>
     </div>`;
-    html += '</div>';
-  } else {
-    // v5.01 added a list/grid choice here; v7.63 made list the only view.
-    // is separate from 'motu-view' (which controls figures-list view) so users
-    // can pick independently for each screen.
-    // v7.63: the Lines tab is list-only now (user request, with the hero
-    // art shipped in v7.62 doing the visual work the grid used to do).
-    // Removed: the v5.04 lines-header (count + list/grid toggle — the
-    // count was decoration, and the toggle's grid branch is deleted
-    // below) and the motu-lines-view pref, which no longer has choices
-    // to remember. Rows begin immediately under the search bar so the
-    // art gets the space.
-    const visibleOrdered = ordered.filter(l => !isLineFullyHidden(l.id));
-    {
-      html += '<div class="lines-list" style="margin-top:10px">';
-      // v7.96: every line hidden used to render a blank screen (dead end).
-      if (!visibleOrdered.length) {
-        html += `<div class="empty-state">
-          <div class="emoji">🙈</div>
-          <div class="title">All lines are hidden</div>
-          <div class="text-sm" style="margin-bottom:16px">Show at least one line to browse your figures.</div>
-          <button data-action="toggle-reorder" class="btn btn-soft">Manage lines</button>
-        </div>`;
-      }
-      visibleOrdered.forEach(l => {
-        const completeCls = l.pct === 100 ? 'complete' : '';
-        let newCount = 0;
-        if (S.newFigIds.size > 0) {
-          for (const f of S.figs) {
-            if (f.line === l.id && S.newFigIds.has(f.id)) newCount++;
-          }
-        }
-        const newPill = newCount > 0
-          ? `<span class="new-count-badge new-count-badge-subline" title="${newCount} new">${newCount} NEW</span>`
-          : '';
-        // v7.62: {id}-hero.webp row art, graduated from the art-preview
-        // sandbox. Gated by the Theme-sheet settings; the img simply 404s
-        // and hides (img-hide) for lines without art, so coverage can grow
-        // line by line.
-        // v7.68: the classic square thumbnail (removed in v7.63) — since
-        // v7.71 the new {id}.webp art, superseding the original {id}.jpg —
-        // returns to every row — user request: art-off rows were too bare.
-        // It is ALWAYS emitted but lazy-loaded: on art rows CSS hides its
-        // container (a display:none box never intersects, so loading=lazy
-        // never fetches) and the hero owns the row; with art off — has-art
-        // absent at render time, or body.no-line-art from the live Theme-
-        // sheet flip — the thumb displays and lazy-loads. So "art off = no
-        // <img> at all" (v7.62) is retired by design: art off now means
-        // the pre-v7.63 thumbnail look, not a bare row.
-        const artOn = store.get('motu-line-art') !== '0';
-        // v7.66: the scrim div is ALWAYS emitted on art rows; whether it
-        // shows is body.no-art-scrim's decision (see vault.css). That
-        // makes the Theme-sheet toggle a pure CSS flip — no re-render.
-        // The art pref still gates the <img> itself (art off = zero
-        // requests on natural renders; a live art-ON flip completes on
-        // the next render, e.g. closing the sheet).
-        html += `<button class="line-row${newCount>0?' has-new':''}${artOn?' has-art':''}" data-action="go-to-line" data-line-id="${esc(l.id)}">
-          ${artOn ? `<img class="line-hero" loading="lazy" src="${IMG}/${esc(l.id)}-hero.webp" alt="" data-error-action="img-hide">` : ''}
-          ${artOn ? '<div class="line-scrim"></div>' : ''}
-          <!-- v7.68: badge thumbnail restored (removed v7.63) — visible
-               only when the hero art is off; see vault.css visibility
-               rules and the comment above. -->
-          <div class="line-row-thumb"><img loading="lazy" src="${IMG}/${esc(l.id)}.webp" alt="" data-error-action="img-hide"></div>
-          <div class="line-row-info">
-            <div class="line-row-name font-display">${esc(l.name)}</div>
-            <div class="line-row-meta">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>   <!-- v8.31 (UI review #15): open-ended years read "2026–present" -->
-            ${l.total > 0 ? `<div class="line-row-progress"><div class="line-row-progress-fill ${completeCls}" style="width:${l.pct}%"></div></div>` : ''}
-          </div>
-          ${newPill}
-          <div class="line-row-arrow">${icon(ICO.chevR,16)}</div>
-        </button>`;
-      });
-      html += '</div>';
-    }
   }
+  html += ordered.map(lineRow).join('') + '</div>';
+  // v7.79: Community Packs live here (Manage Collections — owner
+  // decision). Import goes through a hidden file input: this page's
+  // CSP has no unsafe-inline, so the button is data-action-driven and
+  // the input fires data-CHANGE-action (per-event-type registry — the
+  // v7.77 lesson; it is registered in the 'change' block).
+  const packs = getPacks();
+  const packIds = Object.keys(packs);
+  html += '<div class="when-unlocked">';
+  html += `<div class="font-display text-dim text-upper" style="font-size:12px;margin:20px 20px 8px;letter-spacing:.06em">Community Packs</div>`;
+  html += '<div class="reorder-list">';
+  packIds.forEach(pid => {
+    const pk = packs[pid];
+    html += `<div class="reorder-item" data-key="pack:${esc(pid)}">
+      <div style="flex:1;min-width:0">
+        <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(pk.name)}</div>
+        <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
+      </div>
+      <button class="reorder-hide-btn" data-action="pack-edit" data-pack-id="${esc(pid)}" aria-label="Edit ${esc(pk.name)} pack">Edit</button>
+      <button class="reorder-hide-btn" data-action="pack-export" data-pack-id="${esc(pid)}" aria-label="Export ${esc(pk.name)} pack">Share</button>
+      <button class="reorder-hide-btn" data-action="pack-remove" data-pack-id="${esc(pid)}" aria-label="Remove ${esc(pk.name)} pack">Remove</button>
+    </div>`;
+  });
+  html += `<div class="reorder-item">
+    <div style="flex:1;min-width:0">
+      <div class="font-display" style="font-size:14px;color:var(--t1)">Import a pack</div>
+      <div class="text-sm text-dim" style="margin-top:2px">${packIds.length ? 'Add another community line from a pack file or bundle' : 'Add community lines from a pack .json or bundle .zip (shared on Discord)'}</div>
+      <div class="text-sm text-dim" style="margin-top:4px">From Discord: download the pack, then tap Import — or Share the file to MOTU Collector.</div>
+    </div>
+    <button class="reorder-hide-btn" data-action="pack-import" aria-label="Import a line pack file">Import</button>
+    <input type="file" id="packFileInput" accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
+  </div>`;
+  html += '</div>';
+  html += '</div>';
   return html;
 }
 
+// v8.73: a row of a list that can be rearranged (Lines, a line's sublines).
+// Hidden rows are marked rather than left out.
+function reorderRow(key, name, hidden, hideAttrs, inner) {
+  return `<div class="ro${hidden ? ' is-hidden' : ''}" data-reorder-item data-key="${esc(key)}" data-name="${esc(name)}">
+    <button class="reorder-handle" data-action="reorder-menu" aria-haspopup="menu" aria-label="Move ${esc(name)}" title="Drag to move, tap for more">${icon(ICO.grip, 22, 3)}</button>
+    ${inner}
+    <button class="ro-hide" ${hideAttrs} aria-label="${hidden ? 'Show' : 'Hide'} ${esc(name)}" title="${hidden ? 'Hidden. Tap to show' : 'Hide'}">${icon(hidden ? ICO.eyeOff : ICO.eye, 19)}</button>
+  </div>`;
+}
+const lockBtn = what => `<button class="lock-btn" data-action="toggle-reorder" aria-pressed="${!!S.editingOrder}" aria-label="Rearrange or hide ${what}" title="Rearrange or hide ${what}">${icon(ICO.lock, 18)}${icon(ICO.unlock, 18)}</button>`;
+// Unlocked or not is one class on the page: vault.css does the rest.
+function syncUnlocked() {
+  document.body.classList.toggle('unlocked', !!S.editingOrder);
+  document.querySelectorAll('.lock-btn').forEach(b => { b.setAttribute('aria-pressed', !!S.editingOrder); b.hidden = !document.querySelector('.ro'); });
+}
+window.syncUnlocked = syncUnlocked;
+// One row, and the totals above it, after hiding or showing it.
+window.redrawRow = row => {
+  const key = row.dataset.key;
+  row.outerHTML = row.parentElement.dataset.reorderScope === 'lines' ? lineRow(getLineStats().find(l => l.id === key)) : sublineRow(getOrderedSublines(S.activeLine).find(s => s.key === key));
+  const all = document.querySelector('.subline-card.all-card');
+  if (all) all.outerHTML = allSublinesCard();
+  updateNavBadge();
+};
+
+function lineRow(l) {
+  const completeCls = l.pct === 100 ? 'complete' : '';
+  let newCount = 0;
+  if (S.newFigIds.size > 0) {
+    for (const f of S.figs) {
+      if (f.line === l.id && S.newFigIds.has(f.id)) newCount++;
+    }
+  }
+  const newPill = newCount > 0
+    ? `<span class="new-count-badge new-count-badge-subline" title="${newCount} new">${newCount} NEW</span>`
+    : '';
+  // v7.62: {id}-hero.webp row art, graduated from the art-preview
+  // sandbox. Gated by the Theme-sheet settings; the img simply 404s
+  // and hides (img-hide) for lines without art, so coverage can grow
+  // line by line.
+  // v7.68: the classic square thumbnail (removed in v7.63) — since
+  // v7.71 the new {id}.webp art, superseding the original {id}.jpg —
+  // returns to every row — user request: art-off rows were too bare.
+  // It is ALWAYS emitted but lazy-loaded: on art rows CSS hides its
+  // container (a display:none box never intersects, so loading=lazy
+  // never fetches) and the hero owns the row; with art off — has-art
+  // absent at render time, or body.no-line-art from the live Theme-
+  // sheet flip — the thumb displays and lazy-loads. So "art off = no
+  // <img> at all" (v7.62) is retired by design: art off now means
+  // the pre-v7.63 thumbnail look, not a bare row.
+  const artOn = store.get('motu-line-art') !== '0';
+  // v7.66: the scrim div is ALWAYS emitted on art rows; whether it
+  // shows is body.no-art-scrim's decision (see vault.css). That
+  // makes the Theme-sheet toggle a pure CSS flip — no re-render.
+  // The art pref still gates the <img> itself (art off = zero
+  // requests on natural renders; a live art-ON flip completes on
+  // the next render, e.g. closing the sheet).
+  return reorderRow(l.id, l.name, isLineFullyHidden(l.id), `data-action="toggle-line-hidden" data-line-id="${esc(l.id)}"`, `<button class="line-row${newCount>0?' has-new':''}${artOn?' has-art':''}" data-action="go-to-line" data-line-id="${esc(l.id)}">
+    ${artOn ? `<img class="line-hero" loading="lazy" src="${IMG}/${esc(l.id)}-hero.webp" alt="" data-error-action="img-hide">` : ''}
+    ${artOn ? '<div class="line-scrim"></div>' : ''}
+    <!-- v7.68: badge thumbnail restored (removed v7.63) — visible
+         only when the hero art is off; see vault.css visibility
+         rules and the comment above. -->
+    <div class="line-row-thumb"><img loading="lazy" src="${IMG}/${esc(l.id)}.webp" alt="" data-error-action="img-hide"></div>
+    <div class="line-row-info">
+      <div class="line-row-name font-display">${esc(l.name)}</div>
+      <div class="line-row-meta">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>   <!-- v8.31 (UI review #15): open-ended years read "2026–present" -->
+      ${l.total > 0 ? `<div class="line-row-progress"><div class="line-row-progress-fill ${completeCls}" style="width:${l.pct}%"></div></div>` : ''}
+    </div>
+    ${newPill}
+    <div class="line-row-arrow${getOrderedSublines(l.id).length > 1 ? '' : ' when-locked'}">${icon(ICO.chevR,16)}</div>
+          </button>`);
+}
+
+// The sublines of the open line that have figures, in your order.
+const _subFigs = sl => S.figs.filter(f => f.line === S.activeLine && sl.groups.includes(f.group));
+const populatedSublines = () => getOrderedSublines(S.activeLine, true).filter(sl => _subFigs(sl).length);
+
 function renderSublines() {
-  const subs = getOrderedSublines(S.activeLine);
+  return '<div class="subline-list">' + allSublinesCard()
+    + '<div style="height:1px;background:var(--bd);margin:0 4px"></div></div>'
+    + `<div class="subline-list" data-reorder-scope="sublines" data-line-id="${esc(S.activeLine)}">${populatedSublines().map(sublineRow).join('')}</div>`;
+}
+
+function allSublinesCard() {
   const allFigs = S.figs.filter(f => f.line === S.activeLine && !figIsHidden(f));
   const allOwned = allFigs.filter(f => S.coll[f.id]?.status === 'owned').length;
   const allPct = ownedPct(allOwned, allFigs.length);
@@ -1334,38 +1336,7 @@ function renderSublines() {
   const newInLine = S.newFigIds.size
     ? allFigs.filter(f => S.newFigIds.has(f.id)).length
     : 0;
-
-  // v7.12: sublines with at least one figure — same set the normal view
-  // shows (empty sublines are skipped below too), computed once so both
-  // branches (reorder mode / normal mode) and the header count agree.
-  const populated = subs
-    .map(sl => ({ sl, slFigs: S.figs.filter(f => f.line === S.activeLine && sl.groups.includes(f.group)) }))
-    .filter(x => x.slFigs.length);
-
-  if (S.editingOrder) {
-    let html = `<div class="reorder-toggle"><button class="active" data-action="toggle-reorder">✓ Done</button></div>
-      <div style="font-size:12px;color:var(--t3);line-height:1.5;padding:2px 4px 10px">Drag to reorder this line's sublines, or Hide the ones you don't collect. Back returns to your lines.</div>`;
-    html += '<div class="reorder-list" data-reorder-scope="sublines" data-line-id="' + esc(S.activeLine) + '">';
-    populated.forEach(({ sl, slFigs }) => {
-      const hidden = isSublineHidden(S.activeLine, sl.key);
-      html += `<div class="reorder-item${hidden?' is-hidden':''}" data-reorder-item data-key="${esc(sl.key)}">
-        <button class="reorder-handle" aria-label="Drag to reorder ${esc(sl.label)}" title="Drag to reorder">${icon(ICO.grip,18,3)}</button>
-        <span class="reorder-move"><button class="reorder-up" data-action="reorder-move" data-dir="up" aria-label="Move ${esc(sl.label)} up" title="Move up">▲</button><button class="reorder-down" data-action="reorder-move" data-dir="down" aria-label="Move ${esc(sl.label)} down" title="Move down">▼</button></span>
-        <div style="flex:1;min-width:0">
-          <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(sl.label)}</div>
-          <div class="text-sm text-dim" style="margin-top:2px">${slFigs.length} figures</div>
-        </div>
-        <button class="reorder-hide-btn" data-action="toggle-subline-hidden" data-line-id="${esc(S.activeLine)}" data-subline="${esc(sl.key)}" aria-label="${hidden?'Show':'Hide'} ${esc(sl.label)}">
-          ${hidden?'Show':'Hide'}
-        </button>
-      </div>`;
-    });
-    html += '</div>';
-    return html;
-  }
-
-  let html = '<div class="subline-list">';
-  html += `<button class="subline-card all-card${newInLine > 0 ? ' has-new' : ''}" data-action="select-subline" data-subline="__all__">
+  return `<button class="subline-card all-card${newInLine > 0 ? ' has-new' : ''}" data-action="select-subline" data-subline="__all__">
     <div class="subline-ring">${progressRing(allPct, 48, 'var(--gold)')}</div>
     <div class="subline-info">
       <div class="subline-name">${esc(ln(S.activeLine))} — All Figures</div>
@@ -1375,42 +1346,26 @@ function renderSublines() {
     ${newInLine > 0 ? `<div class="new-count-badge new-count-badge-subline">${newInLine} NEW</div>` : ''}
     <div class="subline-arrow">${icon(ICO.chevR,18)}</div>
   </button>`;
-  html += '<div style="height:1px;background:var(--bd);margin:0 4px"></div>';
-  populated.forEach(({ sl, slFigs }) => {
-    const hidden = isSublineHidden(S.activeLine, sl.key);
-    // v7.65: hidden sublines no longer render here at all (user request,
-    // completing v7.64) — hiding/unhiding and the full subline list live
-    // in Manage Collections.
-    if (hidden) return;
-    const visibleFigs = hidden ? [] : slFigs;
-    const owned = visibleFigs.filter(f => S.coll[f.id]?.status === 'owned').length;
-    const pct = ownedPct(owned, visibleFigs.length);
-    // v4.91: count new figures in this specific subline
-    const newInSub = (!hidden && S.newFigIds.size)
-      ? slFigs.filter(f => S.newFigIds.has(f.id)).length
-      : 0;
-    // v6.29: Hide button uses its own data-action with stopPropagation in
-    // the handler. Previously the outer card had an inline closest('.hide-btn')
-    // guard; the delegation pattern handles this naturally because the inner
-    // button matches its own data-action selector first via closest().
-    html += `<div class="subline-card${newInSub > 0 ? ' has-new' : ''}" style="${hidden?'opacity:0.4':''}" data-action="select-subline" data-subline="${esc(sl.key)}">
+}
+
+function sublineRow(sl) {
+  const hidden = isSublineHidden(S.activeLine, sl.key), slFigs = _subFigs(sl);
+  const owned = slFigs.filter(f => S.coll[f.id]?.status === 'owned').length;
+  const pct = ownedPct(owned, slFigs.length);
+  // v4.91: count new figures in this specific subline
+  const newInSub = (!hidden && S.newFigIds.size)
+    ? slFigs.filter(f => S.newFigIds.has(f.id)).length
+    : 0;
+  return reorderRow(sl.key, sl.label, hidden, `data-action="toggle-subline-hidden" data-line-id="${esc(S.activeLine)}" data-subline="${esc(sl.key)}"`, `<div class="subline-card${newInSub > 0 ? ' has-new' : ''}" data-action="select-subline" data-subline="${esc(sl.key)}">
       <div class="subline-ring">${progressRing(pct)}</div>
       <div class="subline-info">
         <div class="subline-name">${esc(sl.label)}</div>
-        <div class="subline-stats">${hidden ? slFigs.length + ' figures (hidden)' : owned + ' owned of ' + slFigs.length}</div>
-        ${!hidden ? `<div class="subline-progress"><div class="subline-progress-fill ${pct===100?'complete':''}" style="width:${pct}%"></div></div>` : ''}
+        <div class="subline-stats">${owned} owned of ${slFigs.length}</div>
+        <div class="subline-progress"><div class="subline-progress-fill ${pct===100?'complete':''}" style="width:${pct}%"></div></div>
       </div>
       ${newInSub > 0 ? `<div class="new-count-badge new-count-badge-subline">${newInSub} NEW</div>` : ''}
-      <div class="subline-arrow">${icon(ICO.chevR,18)}</div>   <!-- v8.31 (UI review #16): every card that opens gets the chevron -->
-      <!-- v7.64: per-subline Hide button removed (user request) — hiding
-           now lives solely in Manage Collections (the reorder sheet keeps
-           its Show/Hide, and the same toggle-subline-hidden handler
-           serves it). Hidden sublines still render here with the
-           "(hidden)" label so they stay discoverable. -->
-    </div>`;
-  });
-  html += '</div>';
-  return html;
+      <div class="subline-arrow when-locked">${icon(ICO.chevR,18)}</div>   <!-- v8.31 (UI review #16): every card that opens gets the chevron -->
+    </div>`);
 }
 
 const BATCH_SIZE = 80;

@@ -11,7 +11,7 @@ import {
   esc, normalize, getThemeTitles, ln, SUBLINES, FILTERS,
 } from './state.js';
 import {
-  figById, figIsHidden, toggleHidden, clearOverrides, saveColl, rebuildFigIndex,
+  figById, figIsHidden, clearOverrides, saveColl, rebuildFigIndex,
   getSortedFigs,
 } from './data.js';
 import { toast, haptic, render, appConfirm } from './render.js';
@@ -435,6 +435,8 @@ window.openAF411 = figId => {
 // from a deep link or after certain sheet interactions). These set state
 // directly so the breadcrumb nav is always predictable.
 window.crumbToLines = () => {
+  if (S.editingOrder && S._manageDepth > 1) { history.back(); return; }   // v8.73: back to the unlocked Lines
+  window.leaveUnlocked(true);
   // v4.93: must also reset tab. goToLine sets S.tab='all' when entering a
   // line, so tab is still 'all' when we click the Lines breadcrumb. Without
   // setting tab back to 'lines', renderContent falls through to renderFigList()
@@ -453,17 +455,25 @@ window.crumbToLine = () => {
   pushNav(); render();
 };
 window.clearSubline = () => { history.back(); };
-window.selectSubline = key => { S.activeSubline = key; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
-// v7.91: leaving Manage Collections unwinds the history entries it created,
-// so Done and Back end in the same place with no dead Back presses after.
-// Changes already save as you go (store.set on every drop / hide).
+window.selectSubline = key => { window.leaveUnlocked(true); S.activeSubline = key; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
+// v8.73: the lock above Lines and above a line's sublines. Unlocking is a history
+// step, so Back locks again; the lock undoes it (v7.91: no dead Back presses).
+// Every drop and hide is saved at once.
 window.toggleReorder = () => {
-  if (S.editingOrder && S._manageDepth > 0) {
+  if (S.editingOrder) {
     S._exitManage = true;
-    history.go(-S._manageDepth);
+    history.go(-(S._manageDepth || 1));
     return;
   }
-  S.editingOrder = !S.editingOrder; render();
+  S.editingOrder = true; S._manageDepth = 1;
+  pushNav();
+  window.syncUnlocked();
+  window.unlockTip();
+};
+window.unlockTip = () => {
+  if (store.get('motu-unlock-tip')) return;
+  store.set('motu-unlock-tip', 1);
+  toast('Drag the dots to move a row. Tap the eye to hide it.', { duration: 5000, persist: true, through: true });
 };
 window.setViewMode = mode => { S.viewMode = mode; store.set('motu-view', mode); render(); };
 // v8.56: for a list opened from a sheet (Stats → Owned, a wave, a line): what
@@ -489,7 +499,6 @@ window.goToFiltered = (status, origin) => {
   pushNav(from);
   render();
 };
-window.toggleHidden = toggleHidden;
 
 window.openFig = id => {
   const ca = document.getElementById('contentArea');

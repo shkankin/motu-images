@@ -3,6 +3,22 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.73 changelog:
+//   • CACHE bumped to v8.73. No service-worker logic change.
+//   • Rearranging works on the list itself. The lock above Lines, or above a
+//     line's sublines, gives each row a handle: drag it and the row follows your
+//     finger, the others make room, and it settles where you let go. Hold it near
+//     the top or bottom and the list scrolls along. Lock again, or press Back.
+//   • The eye on an unlocked row hides it. Hidden rows stay in their place,
+//     dimmed, while the list is unlocked.
+//   • Tap a handle for Move to top, up, down or bottom.
+//   • Menu → Manage Collections opens the same unlocked list, with the community
+//     packs below it. The old screen and its Done button are gone.
+//   • FIX: dragging to the edge never scrolled the list, so a row could only go
+//     as far as the screen showed, and it jumped when let go.
+//   • FIX: a message that had faded kept its place for 2 more seconds, and taps
+//     there did nothing.
+//
 // v8.72 changelog:
 //   • CACHE bumped to v8.72. No service-worker logic change.
 //   • Menu → Missing Details: "Fill these in" asks for what's blank one question
@@ -2980,7 +2996,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.72';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.73';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

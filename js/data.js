@@ -1628,14 +1628,14 @@ function entryCopyCount(c) {
   return 0;
 }
 
-function toggleHidden(key) {
+function toggleHidden(key, quiet) {   // quiet: the caller redraws what changed
   const i = S.hiddenItems.indexOf(key);
   if (i >= 0) S.hiddenItems.splice(i, 1);
   else S.hiddenItems.push(key);
   S._hiddenKey = null;      // invalidate figIsHidden key cache
   _derived.invalidate();    // invalidate getStats/getSortedFigs cache
   store.set('motu-hidden', S.hiddenItems);
-  render();
+  if (!quiet) render();
 }
 function isLineFullyHidden(lineId) {
   // A line is fully hidden if the line itself is hidden
@@ -1647,7 +1647,8 @@ function isSublineHidden(lineId, subKey) {
 
 // v6.43: return sublines for a line in user-defined order, hidden ones last.
 // Falls back to SUBLINES declaration order for any keys not in the saved order.
-function getOrderedSublines(lineId) {
+// v8.73: inPlace keeps hidden ones where they are in the order (the unlocked list).
+function getOrderedSublines(lineId, inPlace) {
   const subs = SUBLINES[lineId] || [];
   if (!subs.length) return subs;
   // v7.12: a per-device order (set via drag-and-drop in-app) takes
@@ -1656,6 +1657,7 @@ function getOrderedSublines(lineId) {
   const localOrder = S._localSublineOrder[lineId];
   const savedOrder = (localOrder && localOrder.length) ? localOrder : S._sublineOrder[lineId];
   if (!savedOrder || !savedOrder.length) {
+    if (inPlace) return subs;
     // No saved order — still enforce hidden-last
     const vis = subs.filter(s => !isSublineHidden(lineId, s.key));
     const hid = subs.filter(s =>  isSublineHidden(lineId, s.key));
@@ -1666,6 +1668,7 @@ function getOrderedSublines(lineId) {
   const ordered = savedOrder.map(k => keyMap.get(k)).filter(Boolean);
   const remaining = subs.filter(s => !savedOrder.includes(s.key));
   const all = [...ordered, ...remaining];
+  if (inPlace) return all;
   // Hidden always at tail regardless of saved position
   const vis = all.filter(s => !isSublineHidden(lineId, s.key));
   const hid = all.filter(s =>  isSublineHidden(lineId, s.key));

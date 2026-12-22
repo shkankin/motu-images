@@ -24,7 +24,7 @@ import {
 import {
   figById, figIsHidden, setStatus, saveColl, flushAllPending,
   entryCopyCount, getPrimaryCopy, copyVariant,
-  rebuildFigIndex, applyOverrides, fetchFigs,
+  rebuildFigIndex, applyOverrides, fetchFigs, getOrderedSublines, toggleHidden,
   clearOverrides, _derived, getSortedFigs,
   isMigrated, migrateEntry, migrateOrderedToOwned, autofillCopyAccessories,
   recordSale, getSoldLog, nextCopyId, applyStatusChange, saveRecent, _isBareCopy,
@@ -432,153 +432,172 @@ function initLongPress(el, figId) {
   }, {capture: true});
 }
 
-// ── v7.12: drag-to-reorder ───────────────────────────────────────────
-// Press-drag-release reordering for the Lines tab's line list and a
-// line's subline list ("Manage Collections" / the in-line Reorder
-// button) — grab the handle, drag, drop, like reordering a queue.
-// Pointer Events (not the touchstart/touchmove pattern used elsewhere in
-// this file) since this is a self-contained gesture that benefits from
-// covering mouse + touch in one handler instead of two.
-//
-// One delegated listener on `document`, registered once at module load —
-// works after every re-render without rebinding, same reasoning as the
-// touchend/touchcancel listeners above (§166–184): the container's
-// innerHTML is rebuilt on every render(), but document itself never is.
-//
-// Algorithm: on move, compute how many item-heights the pointer has
-// travelled from the drag start and round to the nearest whole slot.
-// Every *other* item's displayed position is then derived fresh from that
-// slot number vs. its own original index — not accumulated frame to
-// frame — so there's no drift no matter how the pointer wanders. Only on
-// release do we touch real state: read the final DOM-key order, persist
-// it, and render() once.
-let _dragState = null;
+// ── v8.73: rearranging a list by dragging ───────────────────────────
+// (Replaces the v7.12 drag.) The lock above Lines, or above a line's sublines,
+// gives each row of that very list a handle. The row leaves with the finger, the
+// others slide aside to show where it would land, and it settles there when let
+// go. The page is never redrawn for it: the row itself moves in the list.
+// The old one worked out places from the row height without the gap, scrolled the
+// window (the list has its own scroller, so nothing moved), and redrew at the end.
+const DRAG_MS = 220, DRAG_EDGE = 72;
+const _calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const _rowsOf = list => [...list.querySelectorAll('[data-reorder-item]')];
+let _drag = null, _dragClick = 0;
 
-document.addEventListener('pointerdown', e => {
-  if (e.button != null && e.button !== 0) return;   // left-click / touch / pen only
-  const handle = e.target.closest('.reorder-handle');
-  if (!handle) return;
-  const item = handle.closest('[data-reorder-item]');
-  const container = item && item.closest('[data-reorder-scope]');
-  if (!item || !container) return;
-  e.preventDefault();
-
-  const all = [...container.querySelectorAll('[data-reorder-item]')];
-  const originalKeys = all.map(el => el.dataset.key);
-  const origIndex = all.indexOf(item);
-  const itemH = item.getBoundingClientRect().height;
-  if (!itemH) return;
-
-  all.forEach(el => { if (el !== item) el.style.transition = 'transform 0.15s ease'; });
-  item.style.zIndex = '5';
-  item.classList.add('dragging');
-  try { item.setPointerCapture(e.pointerId); } catch {}
-  haptic(10);
-
-  _dragState = {
-    pointerId: e.pointerId, container, all, originalKeys, origIndex, itemH,
-    item, startY: e.clientY, lastSlot: origIndex, scrollRAF: null, edgeDir: 0,
-  };
-}, { passive: false });
-
-function _applyDragTransforms(slot) {
-  const { all, item, origIndex } = _dragState;
-  all.forEach((el, i) => {
-    if (el === item) return;
-    let displayIndex = i;
-    if (i > origIndex && i <= slot) displayIndex = i - 1;
-    else if (i < origIndex && i >= slot) displayIndex = i + 1;
-    const offset = (displayIndex - i) * _dragState.itemH;
-    el.style.transform = offset ? `translateY(${offset}px)` : '';
-  });
-}
-
-function _dragAutoScroll() {
-  if (!_dragState) return;
-  if (_dragState.edgeDir) {
-    window.scrollBy(0, _dragState.edgeDir * 12);
-    _dragState.scrollRAF = requestAnimationFrame(_dragAutoScroll);
-  } else {
-    _dragState.scrollRAF = null;
-  }
-}
-
-document.addEventListener('pointermove', e => {
-  if (!_dragState || e.pointerId !== _dragState.pointerId) return;
-  const d = _dragState;
-  const dy = e.clientY - d.startY;
-  d.item.style.transform = `translateY(${dy}px)`;
-
-  const rawSlot = d.origIndex + Math.round(dy / d.itemH);
-  const slot = Math.min(Math.max(rawSlot, 0), d.all.length - 1);
-  if (slot !== d.lastSlot) {
-    haptic(6);
-    d.lastSlot = slot;
-    _applyDragTransforms(slot);
-  }
-
-  // Auto-scroll when dragging near the top/bottom of the viewport.
-  const EDGE = 70;
-  if (e.clientY < EDGE) d.edgeDir = -1;
-  else if (e.clientY > window.innerHeight - EDGE) d.edgeDir = 1;
-  else d.edgeDir = 0;
-  if (d.edgeDir && !d.scrollRAF) d.scrollRAF = requestAnimationFrame(_dragAutoScroll);
-}, { passive: true });
-
-// v7.100: Move up / Move down — same commit as a drag drop, no dragging needed.
-window.reorderMove = el => {
-  const item = el.closest('[data-reorder-item]');
-  const container = el.closest('.reorder-list');
-  if (!item || !container) return;
-  const keys = [...container.querySelectorAll('[data-reorder-item]')].map(i => i.dataset.key);
-  const i = keys.indexOf(item.dataset.key);
-  const j = i + (el.dataset.dir === 'up' ? -1 : 1);
-  if (i < 0 || j < 0 || j >= keys.length) return;
-  [keys[i], keys[j]] = [keys[j], keys[i]];
-  haptic(10);
-  const scope = container.dataset.reorderScope;
-  if (scope === 'lines') {
+function _saveOrder(list, keys) {
+  if (list.dataset.reorderScope === 'lines') {
     S.lineOrder = keys;
     store.set('motu-line-order', keys);
-  } else if (scope === 'sublines') {
-    const lineId = container.dataset.lineId;
-    S._localSublineOrder = { ...S._localSublineOrder, [lineId]: keys };
+  } else {
+    S._localSublineOrder = { ...S._localSublineOrder, [list.dataset.lineId]: keys };
     store.set('motu-subline-order', S._localSublineOrder);
   }
-  render();
-};
-
-function _dragEnd() {
-  if (!_dragState) return;
-  const { container, all, item, originalKeys, origIndex, lastSlot, scrollRAF } = _dragState;
-  if (scrollRAF) cancelAnimationFrame(scrollRAF);
-  all.forEach(el => { el.style.transition = ''; el.style.transform = ''; });
-  item.style.zIndex = '';
-  item.classList.remove('dragging');
-  _dragState = null;
-
-  if (lastSlot === origIndex) return;   // dropped back where it started — no-op
-  const finalKeys = originalKeys.filter((_, i) => i !== origIndex);
-  finalKeys.splice(lastSlot, 0, originalKeys[origIndex]);
-  haptic(15);
-
-  const scope = container.dataset.reorderScope;
-  if (scope === 'lines') {
-    S.lineOrder = finalKeys;
-    store.set('motu-line-order', finalKeys);
-  } else if (scope === 'sublines') {
-    const lineId = container.dataset.lineId;
-    S._localSublineOrder = { ...S._localSublineOrder, [lineId]: finalKeys };
-    store.set('motu-subline-order', S._localSublineOrder);
-  }
-  render();
 }
-document.addEventListener('pointerup', e => {
-  if (_dragState && e.pointerId === _dragState.pointerId) _dragEnd();
+
+document.addEventListener('pointerdown', e => {
+  if (e.button > 0 || !e.isPrimary) return;
+  const item = e.target.closest?.('.reorder-handle')?.closest('[data-reorder-item]'), list = item?.closest('[data-reorder-scope]');
+  if (!list || !S.editingOrder) return;
+  _dragDone();   // the last one may still be settling
+  const rows = _rowsOf(list), box = rows.map(r => ({ top: r.offsetTop, h: r.offsetHeight })), at = rows.indexOf(item);
+  const gap = box.length > 1 ? box[1].top - box[0].top - box[0].h : 0;
+  const ca = document.getElementById('contentArea');
+  try { e.target.closest('.reorder-handle').setPointerCapture(e.pointerId); } catch {}
+  _drag = { id: e.pointerId, list, item, rows, box, at, to: at, step: box[at].h + gap, gap, ca, from: ca.scrollTop, y0: e.clientY, y: e.clientY };
 }, { passive: true });
-document.addEventListener('pointercancel', e => {
-  if (_dragState && e.pointerId === _dragState.pointerId) _dragEnd();
+
+document.addEventListener('pointermove', e => {
+  const d = _drag;
+  if (!d || d.over || e.pointerId !== d.id) return;
+  d.y = e.clientY;
+  if (!d.on) {
+    if (Math.abs(d.y - d.y0) < 4) return;   // still a tap
+    d.on = true;
+    d.y0 += Math.sign(d.y - d.y0) * 4;
+    d.item.classList.add('dragging');
+    d.list.classList.add('rearranging');
+    document.querySelector('.toast.through')?.remove();
+    haptic(10);
+    requestAnimationFrame(t => _dragScroll(d, t));
+  }
+  _dragPlace(d);
 }, { passive: true });
+
+function _dragPlace(d) {
+  const { box, at, rows, step } = d, me = box[at], last = box[box.length - 1];
+  const dy = Math.max(box[0].top - me.top - 10, Math.min(last.top + last.h - me.top - me.h + 10, d.y - d.y0 + d.ca.scrollTop - d.from));
+  d.item.style.transform = `translateY(${dy}px)`;
+  // A row gives way once the dragged one covers half of it.
+  const top = me.top + dy, bottom = top + me.h;
+  let to = at;
+  box.forEach((b, i) => { const mid = b.top + b.h / 2; if (i < at && top < mid) to--; else if (i > at && bottom > mid) to++; });
+  if (to === d.to) return;
+  d.to = to;
+  haptic(6);
+  rows.forEach((r, i) => { if (i !== at) r.style.transform = i > at && i <= to ? `translateY(${-step}px)` : i < at && i >= to ? `translateY(${step}px)` : ''; });
+}
+
+// Near the top or bottom bar the list scrolls along, faster the closer you get.
+function _dragScroll(d, t) {
+  if (_drag !== d || d.over) return;
+  const ms = Math.min(34, t - (d.t || t)); d.t = t;
+  const top = document.getElementById('topBar')?.getBoundingClientRect().bottom || 0, bottom = document.getElementById('bottomNav')?.getBoundingClientRect().top || innerHeight;
+  const pull = d.y < d.y0 ? Math.min(0, (d.y - top) / DRAG_EDGE - 1) : Math.max(0, 1 - (bottom - d.y) / DRAG_EDGE);
+  if (pull) { d.ca.scrollTop += Math.max(-1.4, Math.min(1.4, pull)) * ms; _dragPlace(d); }
+  requestAnimationFrame(n => _dragScroll(d, n));
+}
+
+function _dragLetGo(e) {
+  const d = _drag;
+  if (!d || d.over || e.pointerId !== d.id) return;
+  if (!d.on) { _drag = null; return; }   // a tap: its click opens the Move menu
+  d.over = true;
+  _dragClick = performance.now() + 400;
+  if (e.type === 'pointercancel') {   // the phone took over: back where it was
+    d.to = d.at;
+    d.rows.forEach(r => { if (r !== d.item) r.style.transform = ''; });
+  }
+  const { box, at, to, rows, item } = d, me = box[at];
+  if (to !== at) {
+    const keys = rows.map(r => r.dataset.key);
+    keys.splice(to, 0, ...keys.splice(at, 1));
+    _saveOrder(d.list, keys);
+    haptic(12);
+    _announceRoute(`${item.dataset.name}, ${to + 1} of ${rows.length}`);
+  }
+  item.classList.add('settling');
+  item.style.transform = `translateY(${to > at ? box[to].top + box[to].h - me.top - me.h : box[to].top - me.top}px)`;
+  d.timer = setTimeout(_dragDone, _calm() ? 0 : DRAG_MS);
+}
+document.addEventListener('pointerup', _dragLetGo, { passive: true });
+document.addEventListener('pointercancel', _dragLetGo, { passive: true });
+
+// The row is over its new place: put it there for real.
+function _dragDone() {
+  const d = _drag;
+  if (!d) return;
+  _drag = null;
+  clearTimeout(d.timer);
+  d.list.classList.remove('rearranging');
+  d.item.classList.remove('dragging', 'settling');
+  d.rows.forEach(r => { r.style.transform = ''; });
+  if (d.over && d.to !== d.at) d.rows[d.to][d.to > d.at ? 'after' : 'before'](d.item);
+  if (d.draw) render();
+}
+// A redraw asked for meanwhile (figures arriving, a price) waits for the row.
+window.holdRender = () => !!(_drag?.on && _drag.list.isConnected && (_drag.draw = true));
+// The click that ends a drag isn't a tap on the handle.
+document.addEventListener('click', e => {
+  if (performance.now() < _dragClick && e.target.closest?.('.reorder-handle')) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+// Moving without dragging: tap the handle for a menu, or press the arrow keys on it.
+let _moveRow = null;
+window.openMoveMenu = handle => {
+  const item = handle.closest('[data-reorder-item]'), rows = _rowsOf(item.parentElement), at = rows.indexOf(item);
+  dismissContextMenu();
+  _moveRow = item;
+  const { overlay, menu } = _ctxShell(handle, 'Move ' + item.dataset.name);
+  const it = (to, label) => `<button role="menuitem" class="ctx-menu-item" data-action="reorder-to" data-to="${to}">${label}</button>`;
+  _ctxPlace(overlay, menu, `<div class="ctx-menu-header">${esc(item.dataset.name)}</div>`
+    + (at > 0 ? it('first', 'Move to top') + it('up', 'Move up') : '')
+    + (at < rows.length - 1 ? it('down', 'Move down') + it('last', 'Move to bottom') : ''), 0, 0, handle);
+};
+window.reorderTo = to => {
+  const item = _moveRow;
+  dismissContextMenu();
+  if (item?.isConnected) _moveBy(item, to);
+};
+function _moveBy(item, where) {
+  _dragDone();
+  const list = item.parentElement, rows = _rowsOf(list), at = rows.indexOf(item), end = rows.length - 1;
+  const to = Math.max(0, Math.min(end, { first: 0, up: at - 1, down: at + 1, last: end }[where]));
+  if (to === at) return;
+  const was = rows.map(r => r.offsetTop);
+  rows[to][to > at ? 'after' : 'before'](item);
+  _saveOrder(list, _rowsOf(list).map(r => r.dataset.key));
+  haptic(10);
+  _announceRoute(`${item.dataset.name}, ${to + 1} of ${rows.length}`);
+  if (!_calm()) rows.forEach((r, i) => {
+    const by = was[i] - r.offsetTop;
+    if (by) r.animate([{ transform: `translateY(${by}px)`, zIndex: r === item ? 5 : 1 }, { transform: 'none', zIndex: r === item ? 5 : 1 }], { duration: 280, easing: 'cubic-bezier(.2,0,0,1)' });
+  });
+  item.scrollIntoView({ block: 'nearest', behavior: _calm() ? 'auto' : 'smooth' });
+  item.querySelector('.reorder-handle').focus({ preventScroll: true });
+}
+document.addEventListener('keydown', e => {
+  const item = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !document.getElementById('ctxOverlay') && e.target.closest?.('.reorder-handle')?.closest('[data-reorder-item]');
+  if (item) { e.preventDefault(); _moveBy(item, e.key === 'ArrowUp' ? 'up' : 'down'); }
+});
+
+// The eye on a row: hidden rows stay in their place, dimmed, while unlocked.
+window.hideRow = (el, key) => {
+  toggleHidden(key, true);
+  haptic(8);
+  const row = el.closest('[data-reorder-item]'), list = row.parentElement, k = row.dataset.key;
+  window.redrawRow(row);
+  [...list.children].find(r => r.dataset.key === k)?.querySelector('.ro-hide').focus({ preventScroll: true });
+};
 
 // ── v7.24: swipe-to-action on figure list rows ───────────────────────
 // v7.22 had two auto-committing tiers (light swipe = Owned, more = 
@@ -775,17 +794,7 @@ function showContextMenu(figId, x, y, btn) {
   // alphanumeric+hyphens in practice, but the pattern is unsafe — any future
   // ID source (import, manual edit) could carry a quote and break out.
   const eFigId = esc(figId);
-  const overlay = document.createElement('div');
-  overlay.className = 'ctx-menu-overlay' + (btn ? ' light' : '');
-  overlay.id = 'ctxOverlay';
-  _ctxUntil = btn ? performance.now() + 280 : 0;
-  overlay.addEventListener('click', e => { if (_ctxTooSoon()) { e.stopPropagation(); e.preventDefault(); } }, true);
-  overlay.onclick = e => { if (e.target === overlay) dismissContextMenu(); };
-
-  const menu = document.createElement('div');
-  menu.className = 'ctx-menu';
-  menu.setAttribute('role', 'menu');   // v8.54
-  menu.setAttribute('aria-label', fig.name);
+  const { overlay, menu } = _ctxShell(btn, fig.name);
 
   let items = `<div class="ctx-menu-header">${esc(fig.name)}`;
   // Show copy count alongside the name when there are multiple copies, so the
@@ -845,6 +854,24 @@ function showContextMenu(figId, x, y, btn) {
     ${icon(ICO.check, 16)} Select
   </button>`;
   }
+  _ctxPlace(overlay, menu, items, x, y, btn);
+}
+// v8.73: shared with the Move menu of a list's rows.
+function _ctxShell(btn, label) {
+  const overlay = document.createElement('div');
+  overlay.className = 'ctx-menu-overlay' + (btn ? ' light' : '');
+  overlay.id = 'ctxOverlay';
+  _ctxUntil = btn ? performance.now() + 280 : 0;
+  overlay.addEventListener('click', e => { if (_ctxTooSoon()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  overlay.onclick = e => { if (e.target === overlay) dismissContextMenu(); };
+
+  const menu = document.createElement('div');
+  menu.className = 'ctx-menu';
+  menu.setAttribute('role', 'menu');   // v8.54
+  menu.setAttribute('aria-label', label);
+  return { overlay, menu };
+}
+function _ctxPlace(overlay, menu, items, x, y, btn) {
   menu.innerHTML = items;
   // Provisional position — will be corrected after measurement below.
   menu.style.left = '0';
@@ -877,7 +904,7 @@ function showContextMenu(figId, x, y, btn) {
   // v8.71: the status button's menu lines up with the button, below or above it.
   if (btn) {
     const r = btn.getBoundingClientRect();
-    left = r.right - mw;
+    left = r.left + r.right < vpW ? r.left : r.right - mw;   // v8.73: or with its left edge
     top = r.bottom + 6 + mh > availBottom ? r.top - mh - 6 : r.bottom + 6;
   }
 
@@ -965,9 +992,19 @@ function navState() {
 let _navCur = null;
 function pushNav(extra) {
   if (_skipPush) return;
-  history.pushState({ ...navState(), ...(extra || {}) }, '');
+  history[_navSwap ? 'replaceState' : 'pushState']({ ...navState(), ...(extra || {}) }, '');
+  _navSwap = false;
   _navCur = history.state;
 }
+// v8.73: any move to another screen locks the list. The screen being opened takes
+// over the history step that unlocking made (swap), so Back never lands on nothing.
+let _navSwap = false;
+function leaveUnlocked(swap) {
+  if (!S.editingOrder) return;
+  S.editingOrder = false; S._exitManage = false; S._manageDepth = 0;
+  if (swap && !S.sheet) _navSwap = true;
+}
+window.leaveUnlocked = leaveUnlocked;
 // The sheet Back just returned to, scrolled to where it was.
 function _resumeSheet() {
   const body = document.querySelector('.sheet-body');
@@ -1092,17 +1129,20 @@ window.addEventListener('popstate', e => {
       return;
     }
 
-    // v7.91: Manage Collections. Back steps out of a line's sublines to the
-    // line list, then exits; Done (toggleReorder) jumps straight out.
+    // v8.73: Back locks an unlocked list and stays on it. Sublines opened from
+    // the unlocked Lines go back to those first. The lock itself (_exitManage)
+    // locks wherever you are, with that screen as its own step.
     if (S.editingOrder) {
-      if (S._exitManage || !S.activeLine) {
-        S.editingOrder = false; S._exitManage = false; S._manageDepth = 0;
-        S.activeLine = null; S.activeSubline = null;
+      const opened = S._manageDepth > 1;
+      if (S._exitManage || !opened) {
+        leaveUnlocked();
+        if (opened) { history.pushState(navState(), ''); _navCur = history.state; }
+        window.syncUnlocked();
       } else {
-        S.activeLine = null; S.activeSubline = null;
-        S._manageDepth = Math.max(0, (S._manageDepth || 1) - 1);
+        S._manageDepth--;
+        S.activeLine = null; S.activeSubline = null; S.tab = 'lines';
+        render();
       }
-      render();
       return;
     }
 
@@ -1232,6 +1272,7 @@ let _searchTimer = null;
 window.onSearch = (val, keepFocus) => {
   const prevSearch = S.search;
   S.search = val;
+  leaveUnlocked();   // v8.73
   // Keep line scope when searching within a line; go global when at top level.
   if (val && !S.activeLine) {
     // v8.01: remember where this search started (first character only) so clearing it
@@ -1265,6 +1306,7 @@ window.onSearch = (val, keepFocus) => {
       ca.querySelectorAll('[data-fig-id]').forEach(el => {
         if (!el._lpBound) { el._lpBound = true; initLongPress(el, el.dataset.figId); }
       });
+      window.syncUnlocked();   // v8.73
     }
     // Show clear button if it's not already there
     const wrap = document.querySelector('.search-wrap');
@@ -1280,6 +1322,7 @@ window.onSearch = (val, keepFocus) => {
   }, 120);
 };
 window.navTo = (key, opts = {}) => {
+  leaveUnlocked(true);
   const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection', wishlist: 'Wishlist' };
   if (labels[key]) _announceRoute(labels[key]);
   S._searchFromTab = null;   // v8.01: a deliberate tab change ends "return to where the search began"
@@ -1304,9 +1347,18 @@ window.navTo = (key, opts = {}) => {
   pushNav();
   render();
 };
-window.goToLine = id => { const from = window.listFrom(); S.sheet = null; S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(from); render(); };
+window.goToLine = id => {
+  // v8.73: with Lines unlocked, a line opens its sublines unlocked too.
+  if (S.editingOrder && !S.sheet && getOrderedSublines(id).length > 1) {
+    S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S._justNavigated = true;
+    S._manageDepth++;
+    pushNav(); render();
+    return;
+  }
+  leaveUnlocked(true);
+  const from = window.listFrom(); S.sheet = null; S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(from); render(); };
 window.goBack = () => { history.back(); };
-window.goHome = () => { S.tab = 'lines'; S.activeLine = null; S.activeSubline = null; S.search = ''; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
+window.goHome = () => { leaveUnlocked(true); S.tab = 'lines'; S.activeLine = null; S.activeSubline = null; S.search = ''; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
 // Home/theme icon tap — always navigates home. Easter eggs are title-tap only.
 window.homeIconClick = () => { goHome(); };
 
