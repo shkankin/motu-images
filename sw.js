@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.69 changelog:
+//   • CACHE bumped to v8.69. No service-worker logic change.
+//   • About: the Wing Kong Toy Exchange box says "Buying & selling vintage toys"
+//     again (owner), not its web address. It still opens the site.
+//
 // v8.68 changelog:
 //   • CACHE bumped to v8.68. No service-worker logic change.
 //   • Variants in the lists (owner's pick, option C): "2 vars" with a dot per variant
@@ -2928,7 +2933,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.68';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.69';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -667,7 +667,7 @@ function renderAboutSheet() {
     <span style="color:var(--acc);font-size:16px">⇄</span>
     <div style="flex:1">
       <div style="font-weight:600">Wing Kong Toy Exchange</div>
-      <div style="font-size:11px;color:var(--t3);margin-top:2px">wingkongtoyexchange.com</div>
+      <div style="font-size:11px;color:var(--t3);margin-top:2px">Buying &amp; selling vintage toys</div>
     </div>
     <span style="color:var(--t3)">↗</span>
   </a>
