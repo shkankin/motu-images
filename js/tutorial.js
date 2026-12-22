@@ -119,7 +119,8 @@ const STEPS = [
   {
     id: 'detail-overview',
     title: 'Detail screen',
-    body: 'Photos, accessories, condition notes, and history. Scroll to explore.',
+    // v8.70: names what's on the page now (the details moved behind Edit in v8.67).
+    body: 'Everything about one figure: photos, your copy and its accessories. <strong>Edit</strong> is where you change your copy’s details.',
     instruction: 'Tap <strong>Next</strong> when ready.',
     target: null,
     showOverlay: false,
@@ -151,7 +152,7 @@ const STEPS = [
         status: 'owned',
         copies: [{
           id: 1,
-          condition: 'Loose Complete',
+          condition: 'Loose Complete', paid: '20.00', purchasedFrom: 'eBay', acquired: `01/${new Date().getFullYear()}`,   // v8.70: a filled-in card
           accessories: loadout.length ? [...loadout] : undefined,
         }],
       };
@@ -205,7 +206,7 @@ const STEPS = [
   {
     id: 'nav-collection',
     title: 'Your Collection',
-    body: '<strong>Collection</strong> shows just the figures you own. Tap <strong>+ Own</strong> on any figure to start filling it.',
+    body: '<strong>Collection</strong> shows just the figures you own. Tap <strong>+ Own</strong> on any figure to add it. The app then asks for its condition, price and shop, and you can skip any of them.',
     instruction: 'Tap <strong>Collection</strong> to finish the tour.',
     target: 'navCollection',
     placement: 'top',

@@ -155,6 +155,12 @@ registerAll({
   },
   'close-sheet': () => window.closeSheet?.(),
   'sheet-back':  () => history.back(),   // v8.54: to the sheet this one was opened from
+  // v8.70: quick details
+  'quick-pick': (e, el, d) => window.quickPick?.(d.val || ''),
+  'quick-same': () => window.quickSame?.(),
+  'quick-more': () => window.quickMore?.(),
+  'quick-next': () => window.quickTyped?.(),
+  'quick-toggle': () => window.quickToggle?.(),
 
   // v6.30: dismiss the storage-broken banner for this session. Banner
   // reappears next session if storage is still unavailable, intentionally —
@@ -510,6 +516,7 @@ registerAll({
 
   // Sheet overlay — close when clicking backdrop
   'close-sheet-bg': (e, el) => {
+    if (window.quickBusy?.()) return;   // v8.70: the second half of a double tap
     if (e.target === el || e.target.classList.contains('sheet-backdrop')) window.closeSheet?.();
   },
 
@@ -735,6 +742,7 @@ registerAll({
   'batch-set-ordered-date': (e, el) => { if (window.S.batchEdit) window.S.batchEdit.orderedDate = el.value; },
 
   // v8.16: "Ordered From" dropdown (figure screen, or batch edit when data-batch)
+  'quick-typed': (e, el, d) => window.quickKeep?.(d.key, el.value),   // v8.70
   'pick-vendor': (e, el, d) => {
     const box = el.nextElementSibling?.classList.contains('vendor-other') ? el.nextElementSibling : null;
     if (el.value === '__other') {
@@ -772,6 +780,7 @@ registerAll({
   'search-blur-on-enter': (e, el) => {
     if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
   },
+  'quick-enter': e => { if (e.key === 'Enter') { e.preventDefault(); window.quickTyped?.(); } },   // v8.70
 
 }, 'keydown');
 

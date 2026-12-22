@@ -3,6 +3,21 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.70 changelog:
+//   • CACHE bumped to v8.70. No service-worker logic change.
+//   • Marking a figure Owned or Ordered now asks for its details right away (owner's
+//     idea and pick), one question at a time: condition, price, shop. For an order:
+//     price, shop, expected month. Every answer is saved as it's tapped, Skip closes it
+//     at any point, and Back returns to the question before. Adding a figure with all
+//     three took 10 taps; it takes 5, or 4 with "Same as last time".
+//   • "Same as last time" answers condition and shop (or shop and month) together. The
+//     price is never carried over; the figure's retail price is one tap instead.
+//   • Only what's blank is asked, so an order that arrives asks for the condition alone.
+//     Not for several figures at once, For Sale, or during the tour. Menu → "Ask for
+//     details when adding" turns it off.
+//   • The tour describes the figure page as it is now, and mentions the questions.
+//     A small white square in its third step is gone.
+//
 // v8.69 changelog:
 //   • CACHE bumped to v8.69. No service-worker logic change.
 //   • About: the Wing Kong Toy Exchange box says "Buying & selling vintage toys"
@@ -2933,7 +2948,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.69';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.70';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -997,9 +997,10 @@ window.addEventListener('popstate', e => {
     // blank space where the header should be until the next full render.
     // Reconcile the DOM classes here directly so every popstate path —
     // render or not — leaves the bars actually visible.
-    S.barsHidden = false;
-    S.searchBarHidden = false;
-    {
+    // (v8.70: not for the quick details, which leave the list as it was.)
+    if (S.sheet !== 'quick') {
+      S.barsHidden = false;
+      S.searchBarHidden = false;
       const tb = document.getElementById('topBar');
       const bn = document.getElementById('bottomNav');
       const sb = document.getElementById('searchBar');
@@ -1023,6 +1024,7 @@ window.addEventListener('popstate', e => {
     // If a sheet is open, close it — preserve select mode and selection
     if (S.sheet) {
       S._accPickAdmin = false;
+      if (S.sheet === 'quick' && e.state?.sheet === 'quick') { window.quickBack(e.state.q); return; }   // v8.70: the question before
       // v8.54 (audit): opened from another sheet? Back returns to that one.
       // (× and the backdrop close them all: closeSheet skips the whole stack.)
       const under = left?.sheet === S.sheet && Array.isArray(left.under) ? left.under : [];
@@ -1035,7 +1037,7 @@ window.addEventListener('popstate', e => {
       }
       const was = S.sheet;
       S.sheet = null;
-      if (!window.dropDetailSheet?.(was)) render();   // v8.67
+      if (!(was === 'quick' && window.dropQuick()) && !window.dropDetailSheet?.(was)) render();   // v8.67; v8.70
       // v7.88 A11Y-03: return focus to whatever opened the sheet. Without
       // this, focus fell back to <body> on close and a keyboard user was
       // dumped at the top of the page, losing their place in a long list.
@@ -1904,6 +1906,7 @@ window.cycleStatus = (e, id) => {
   if (!patchFigRow(id)) render();
   // Check completion when marking as owned
   if (newStatus === 'owned' && fig) checkCompletion(fig);
+  window.quickAfterCycle?.(id, prevColl);   // v8.70
 };
 
 // § KIDS-CORE-ADMIN ── saveKidsCoreAdminFig, deleteKidsCoreAdminFig ──────────

@@ -709,7 +709,7 @@ window.openSheet = name => {
 window.closeSheet = () => {
   const st = history.state;
   const under = S.sheet && st?.sheet === S.sheet && Array.isArray(st.under) ? st.under.length : 0;
-  history.go(-(under + 1));
+  history.go(-(under + 1 + (st?.q?.d || 0)));   // v8.70: and one for each question answered
 };
 window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconOverride = null; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); window.closeSheet(); };
 // v6.94: keep <meta name="theme-color"> aligned with the active theme so the

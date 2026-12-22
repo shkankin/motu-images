@@ -3436,7 +3436,7 @@ html {
 
 /* Arrow indicator — points at the spotlight target so the tooltip-to-target
    relationship is unambiguous even when they're far apart. */
-.tutorial-tooltip::after {
+.tutorial-tooltip:is(.arrow-up, .arrow-down)::after {   /* v8.70: without a direction it drew a small white square */
   content: "";
   position: absolute;
   width: 0;
@@ -4462,3 +4462,30 @@ button.kpi:active { border-color: var(--acc); }
 .fig-thumb.has-stack img[src*="raw.githubusercontent.com"] {
   clip-path: inset(26.57% 21.43% 16.29% 21.43% round calc((var(--radius-sm) - 2px) / 1.75));
 }
+
+/* v8.70: quick details, one question at a time */
+.sheet-overlay[data-sheet="quick"] .sheet-title { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sheet-overlay[data-sheet="quick"] .sheet-header { margin-bottom: 4px; gap: 12px; }
+.qk-skip { min-height: 44px; padding: 0 0 0 12px; background: none; border: 0; color: var(--acc-ink, var(--acc)); font-size: 15px; font-weight: 600; flex-shrink: 0; }
+.qk { display: flex; flex-direction: column; min-height: 344px; }   /* the same height for every question */
+.qk-top { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; min-height: 44px; font-size: 13px; color: var(--t2); }
+.qk-top span { margin-left: auto; }
+.qk-back { order: 1; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 0; background: none; border: 0; color: var(--t2); font-size: 14px; font-weight: 600; }
+.qk-q { margin: 0 0 14px; font-size: 19px; font-weight: 700; color: var(--t1); outline: none; }
+.qk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qk-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qk-grid.one { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; }
+.qk-opt, .qk-same { min-height: 48px; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--bd); background: var(--bg3); color: var(--t1); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.qk-opt[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.qk-opt.quiet { background: none; color: var(--t2); }
+.qk-opt:active, .qk-same:active { background: color-mix(in srgb, var(--acc) 22%, var(--bg3)); }
+.qk-same { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; padding: 8px 14px; margin-bottom: 12px; text-align: left; border-color: var(--acc); }
+.qk-same span { font-size: 13px; font-weight: 500; color: var(--t2); }
+.qk-type { display: flex; gap: 8px; margin-bottom: 8px; }
+.qk-type input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--bd); background: var(--bg3); color: var(--t1); font-size: 16px; }
+.qk-type button { min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--radius-sm); background: var(--acc-fill, var(--acc)); color: var(--btn-t); font-size: 15px; font-weight: 700; }
+.qk-unsure { min-height: 44px; margin-top: auto; background: none; border: 0; color: var(--t2); font-size: 14px; font-weight: 600; }
+.menu-badge.quiet.on { border-color: var(--gn); color: var(--ok-ink); }
+/* A message still up from the figure before would cover the answers. */
+body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; top: calc(12px + var(--safe-top)); }

@@ -1921,7 +1921,7 @@ function applyStatusChange(id, status) {
 }
 
 function setStatus(id, status) {
-  const prevColl = _clone(S.coll[id] || {});
+  const prevColl = _clone(S.coll[id] || {}), was = S.coll[id]?.status;
   // Tapping the active status toggles it off.
   applyStatusChange(id, S.coll[id]?.status === status ? '' : status);
   saveColl(); haptic();
@@ -1933,8 +1933,12 @@ function setStatus(id, status) {
   // no toast needed, and we don't want a full main-screen render (which causes
   // the detail screen to scroll back to top when renderDetail re-fires).
   const onDetail = S.screen === 'figure' && S.activeFig && S.activeFig.id === id;
+  // v8.70: first Owned or Ordered → ask for the details. The guide shows the
+  // Undo message itself, once it closes.
+  const asks = window.quickWants?.(id, was);
   if (!onDetail) {
-    if (newStatus) toastUndo(`✓ ${name} → ${STATUS_LABEL[newStatus]}`, id, prevColl);
+    if (asks) { /* see above */ }
+    else if (newStatus) toastUndo(`✓ ${name} → ${STATUS_LABEL[newStatus]}`, id, prevColl);
     else toastUndo(`✗ ${name} cleared`, id, prevColl);
     triggerPulse(id, newStatus);
     if (!patchFigRow(id)) render();
@@ -1948,6 +1952,7 @@ function setStatus(id, status) {
   }
   // Check completion celebrations (kept on detail too — confetti is the reward)
   if (newStatus === 'owned' && fig) checkCompletion(fig);
+  if (asks) window.openQuick(id, was, prevColl);
 }
 
 // v7.28: removed updateColl() + updateCollDebounced() + their half of
@@ -2117,7 +2122,7 @@ window.updateCopy = (id, copyId, key, val, opts) => {
       if (added > 0) {
         cp.accessories = [...existing];
         // Informational toast — non-blocking, surfaces what changed.
-        try { toast(`✓ Marked ${added} accessor${added === 1 ? 'y' : 'ies'} present`); } catch {}
+        if (!opts?.quiet) try { toast(`✓ Marked ${added} accessor${added === 1 ? 'y' : 'ies'} present`); } catch {}
       }
     }
   }
@@ -3741,7 +3746,7 @@ const SETTINGS_KEYS = [
   'motu-theme', 'motu-sort', 'motu-view', 'motu-lines-view', 'motu-line-order',
   'motu-hidden', 'motu-recent', 'motu-default-photo', 'motu-onboarded',
   'motu-celebrated', 'motu-acc-avail', 'motu-custom-figs',
-  'motu-tutorial-seen',
+  'motu-tutorial-seen', 'motu-quick-details',
   // v8.23 (review #27): 'motu-pricing-backend' (v6.88) is OUT again. A
   // settings file is something people pass around; importing one silently
   // pointed the app's pricing calls at whatever server the file named, and

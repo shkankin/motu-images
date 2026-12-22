@@ -32,10 +32,11 @@ import {
   renderAccessoryPickerSheet, SETTINGS_KEYS,
   _derived, clearOverrides, backupDue, getBackupMeta,
   getPacks,   // v7.82: Edit Pack sheet
+  getAllVendors, collSavesSuspended,   // v8.70: quick details
 } from './data.js';
 import {
   renderKidsCoreAdminSheet,
-  renderContent, render, appConfirm, renderVendorPicker, renderEditCopySheet, editCopyTitle,
+  renderContent, render, appConfirm, renderVendorPicker, renderEditCopySheet, editCopyTitle, patchFigRow, toastUndo, haptic,
 } from './render.js';
 import {
   renderQR, renderShareSheet,
@@ -76,6 +77,7 @@ function buildSheetBody() {
   else if (S.sheet === 'kidsCoreAdmin') body = renderKidsCoreAdminSheet();
   else if (S.sheet === 'accessoryPicker') body = renderAccessoryPickerSheet();
   else if (S.sheet === 'editCopy') body = renderEditCopySheet();   // v8.67
+  else if (S.sheet === 'quick') body = renderQuickSheet();   // v8.70
   else if (S.sheet === 'missingAcc') body = renderMissingAccSheet();   // v8.65
   else if (S.sheet === 'pricing') body = renderPricingSheet();
   else if (S.sheet === 'wishlistHistory') body = renderWishlistHistorySheet();
@@ -113,7 +115,7 @@ window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
   const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
-    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings', missingAcc: 'Missing Accessories', editCopy: editCopyTitle(),
+    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings', missingAcc: 'Missing Accessories', editCopy: editCopyTitle(), quick: quickTitle(),
   };
   let body = buildSheetBody();
 
@@ -139,7 +141,7 @@ function renderSheet() {
       <div class="sheet-handle" aria-hidden="true"><div class="sheet-handle-bar"></div></div>
       <div class="sheet-header">
         ${backBtn}<div class="sheet-title" id="sheetTitle">${titles[S.sheet]||'Options'}</div>
-        ${S.sheet === 'editCopy' ? '<button class="sheet-done" data-action="close-sheet">Done</button>' : `<button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>`}
+        ${S.sheet === 'editCopy' ? '<button class="sheet-done" data-action="close-sheet">Done</button>' : S.sheet === 'quick' ? '<button class="qk-skip" data-action="close-sheet">Skip</button>' : `<button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>`}
       </div>
       <div class="sheet-body">${body}</div>
       ${S.sheet === 'filter' ? `<div class="sheet-footer" id="filterFooter">${_filterFooter()}</div>` : ''}
@@ -153,6 +155,205 @@ function renderSheet() {
         <div style="font-size:12px;color:var(--t3);margin-top:4px"><a href="https://www.actionfigure411.com/masters-of-the-universe/" target="_blank" rel="noopener" style="color:var(--t2)">Browse the full MOTU catalog on AF411 →</a></div>
       </div>` : ''}
     </div>
+  </div>`;
+}
+
+// § QUICK DETAILS (v8.70) ──────────────────────────────────────────────
+// Marking a figure Owned or Ordered used to save only the status; condition,
+// price and shop were behind the figure screen's Edit button (10 taps in all),
+// so price and shop were what got left blank. Now they're asked right away, one
+// question at a time. Every answer is saved as it's tapped, so it can be closed
+// at any point. Only what's blank is asked: an order that arrives has its price
+// and shop, so it asks for the condition alone.
+// S._quick: { id, kind, copyId, steps, i, more, same, at, prev, acc }.
+const QUICK_ASK = {
+  owned: ['condition', 'paid', 'purchasedFrom'],
+  ordered: ['orderedPaid', 'orderedFrom', 'orderedDate'],
+};
+// What "Same as last time" answers. The price is never carried over.
+const QUICK_SAME = { owned: ['condition', 'purchasedFrom'], ordered: ['orderedFrom', 'orderedDate'] };
+const QUICK_TEXT = {
+  condition: 'What condition is it in?', paid: 'What did you pay?', purchasedFrom: 'Where did you get it?',
+  orderedPaid: 'What’s the price?', orderedFrom: 'Where did you order it?', orderedDate: 'When is it expected?',
+};
+const quickOn = () => store.get('motu-quick-details') !== false;
+const _str = v => String(v ?? '').trim();
+const _monthName = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); };
+const _nextMonths = n => { const d = new Date(); return Array.from({ length: n }, (_, i) => { const x = new Date(d.getFullYear(), d.getMonth() + i, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; }); };
+
+function _quickHolder(id, kind, copyId) {
+  const c = S.coll[id];
+  return kind === 'ordered' ? c : c?.copies?.find(x => copyId == null || x.id === copyId);
+}
+// The questions to ask now that `id` has gone from `was` to its present status.
+function _quickSteps(id, was) {
+  const kind = S.coll[id]?.status;
+  if (!QUICK_ASK[kind] || kind === was || (kind === 'owned' && was === 'for-sale')) return [];
+  if (!quickOn() || S.sheet || S.selectMode || collSavesSuspended()) return [];   // (saves are off during the tour)
+  const on = _quickHolder(id, kind);
+  return on ? QUICK_ASK[kind].filter(k => !_str(on[k])) : [];
+}
+window.quickWants = (id, was) => _quickSteps(id, was).length > 0;
+
+window.openQuick = (id, was, prev) => {
+  const steps = _quickSteps(id, was);
+  if (!steps.length) return;
+  const kind = S.coll[id].status, on = _quickHolder(id, kind);
+  S._quick = { id, kind, was, prev, steps, i: 0, more: false, same: false, at: performance.now(),
+    copyId: kind === 'owned' ? on.id : null, acc: kind === 'owned' ? on.accessories : null };
+  window.openSheet('quick');
+};
+// The list's status dot steps through the statuses, so it waits until the taps
+// stop, and anything else touched meanwhile calls it off.
+let _cycleT = 0;
+window.quickAfterCycle = (id, prev) => {
+  clearTimeout(_cycleT);
+  if (!window.quickWants(id, prev.status)) return;
+  const off = () => { clearTimeout(_cycleT); document.removeEventListener('pointerdown', off, true); };
+  document.addEventListener('pointerdown', off, true);
+  _cycleT = setTimeout(() => { off(); if (S.screen === 'main') window.openQuick(id, prev.status, prev); }, 900);
+};
+window.quickBusy = () => S.sheet === 'quick' && !!S._quick && performance.now() - S._quick.at < 350;
+
+// The questions left once "Same as last time" has answered two of them.
+const _quickList = q => q.same ? q.steps.filter(k => k !== QUICK_SAME[q.kind][1]) : q.steps;
+function _quickLast(q) {
+  const keys = QUICK_SAME[q.kind];
+  if (!keys.every(k => q.steps.includes(k))) return null;
+  for (const id of S._recentChanges) {
+    const c = id === q.id ? null : S.coll[id];
+    const from = q.kind === 'ordered' ? (c?.status === 'ordered' ? c : null)
+      : c?.status === 'owned' || c?.status === 'for-sale' ? c.copies?.[c.copies.length - 1] : null;
+    if (!from || !keys.every(k => _str(from[k]))) continue;
+    if (q.kind === 'ordered' && !(from.orderedDate >= _nextMonths(1)[0])) continue;
+    return keys.map(k => _str(from[k]));
+  }
+  return null;
+}
+function _quickSave(q, key, val) {
+  if (q.kind === 'ordered') return window.updateOrderedField(q.id, key, val);
+  // A complete condition ticks the accessories; changing the answer starts over.
+  if (key === 'condition' && _quickHolder(q.id, q.kind, q.copyId)?.accessories !== q.acc) window.updateCopy(q.id, q.copyId, 'accessories', q.acc || '');
+  window.updateCopy(q.id, q.copyId, key, val, { quiet: true });
+}
+const _quickPrice = v => { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n.toFixed(2) : ''; };
+const _quickShop = v => { v = _str(v); return getAllVendors().find(x => x.toLowerCase() === v.toLowerCase()) || v; };
+// Most used first, then the usual ones.
+function _quickShops() {
+  const n = new Map();
+  for (const id in S.coll) {
+    const c = S.coll[id];
+    if (c?.status === 'ordered' && c.orderedFrom) n.set(_str(c.orderedFrom), (n.get(_str(c.orderedFrom)) || 0) + 1);
+    for (const cp of c?.copies || []) if (cp.purchasedFrom) n.set(_str(cp.purchasedFrom), (n.get(_str(cp.purchasedFrom)) || 0) + 1);
+  }
+  return getAllVendors().map((v, i) => [v, n.get(v) || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+}
+
+function _quickDraw() {
+  const body = document.querySelector('.sheet-body');
+  if (!body) return;
+  body.innerHTML = renderQuickSheet();
+  body.scrollTop = 0;
+  (body.querySelector('[data-now]') || body.querySelector('.qk-q'))?.focus({ preventScroll: true });
+}
+function _quickGo(q, i, more) {
+  q.i = i; q.more = more; q.at = performance.now();
+  pushNav({ q: { i, more, d: (history.state?.q?.d || 0) + 1 } });   // Back returns to the question before
+  _quickDraw();
+}
+function _quickNext(q) {
+  if (q.i + 1 < _quickList(q).length) return _quickGo(q, q.i + 1, false);
+  q.done = true;
+  window.closeSheet();
+}
+// Too soon after the last one: a double tap mustn't answer the next question.
+const _quickReady = () => { const q = S._quick; return q && !q.done && performance.now() - q.at > 250 ? q : null; };
+window.quickPick = val => {
+  const q = _quickReady();
+  if (!q) return;
+  const key = _quickList(q)[q.i], [k0, k1] = QUICK_SAME[q.kind];
+  if (q.same && key === k0) { q.same = false; _quickSave(q, k1, ''); }   // back, and a different answer
+  _quickSave(q, key, val);
+  haptic();
+  _quickNext(q);
+};
+window.quickSame = () => {
+  const q = _quickReady(), last = q && _quickLast(q);
+  if (!last) return;
+  QUICK_SAME[q.kind].forEach((k, n) => _quickSave(q, k, last[n]));
+  q.same = true;
+  haptic();
+  _quickNext(q);
+};
+window.quickMore = () => { const q = _quickReady(); if (q) _quickGo(q, q.i, true); };
+// What's typed is saved when the field is left, however that happens.
+window.quickKeep = (key, val) => {
+  const q = S._quick, v = /paid$/i.test(key) ? _quickPrice(val) : _quickShop(val);
+  if (q && v) _quickSave(q, key, v);
+};
+window.quickTyped = () => {
+  const el = document.querySelector('.qk-type input'), v = el && (/paid$/i.test(el.dataset.key) ? _quickPrice(el.value) : _quickShop(el.value));
+  if (v) window.quickPick(v); else el?.focus();
+};
+window.quickBack = to => {
+  const q = S._quick;
+  if (!q) return;
+  q.i = to?.i || 0; q.more = !!to?.more; q.at = performance.now();
+  _quickDraw();
+};
+// Closed: the list or figure screen behind it is brought up to date in place.
+window.dropQuick = () => {
+  const q = S._quick;
+  S._quick = null;
+  if (!q || S.coll[q.id]?.status !== q.kind || S.screen === 'figure') return false;
+  if (!patchFigRow(q.id)) render();
+  document.getElementById('sheetOverlay')?.remove();
+  const on = _quickHolder(q.id, q.kind, q.copyId) || {};
+  const said = q.steps.filter(k => _str(on[k])).map(k => /paid$/i.test(k) ? '$' + on[k] : k === 'orderedDate' ? _monthName(on[k]) : on[k]);
+  document.querySelectorAll(`#toastContainer [data-fig-id="${CSS.escape(q.id)}"]`).forEach(t => t.remove());
+  toastUndo(`✓ ${figById(q.id)?.name || q.id} → ${STATUS_LABEL[q.kind]}${said.length ? ': ' + said.join(' · ') : ''}`, q.id, q.prev);
+  return true;
+};
+window.quickToggle = () => { store.set('motu-quick-details', !quickOn()); refreshSheetBody(); };
+
+function quickTitle() {
+  const q = S._quick;
+  if (!q) return '';
+  return `${esc(figById(q.id)?.name || 'This figure')} ${q.kind === 'ordered' ? 'is on the way' : q.was === 'ordered' ? 'has arrived' : 'is yours'}`;
+}
+function renderQuickSheet() {
+  const q = S._quick;
+  if (!q) return '';
+  const list = _quickList(q), key = list[q.i], cur = _str(_quickHolder(q.id, q.kind, q.copyId)?.[key]);
+  const opt = (val, label = val) => `<button class="qk-opt" data-action="quick-pick" data-val="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
+  const type = (attrs, now) => `<div class="qk-type">
+      <input autocomplete="off" data-key="${key}" ${attrs} ${now ? 'data-now' : ''} enterkeyhint="next" aria-label="${esc(QUICK_TEXT[key])}" data-change-action="quick-typed" data-keydown-action="quick-enter">
+      <button data-action="quick-next">Next</button>
+    </div>`;
+  let h = '';
+  const last = key === QUICK_SAME[q.kind][0] && !q.more ? _quickLast(q) : null;
+  if (last) {
+    const [a, b] = q.kind === 'ordered' ? [last[0], _monthName(last[1])] : last;
+    h += `<button class="qk-same" data-action="quick-same"><b>Same as last time</b><span>${esc(a)} · ${esc(b)}</span></button>`;
+  }
+  if (key === 'condition') h += `<div class="qk-grid">${CONDITIONS.map(c => opt(c)).join('')}</div>`;
+  else if (key === 'orderedDate') h += `<div class="qk-grid three">${_nextMonths(12).map(m => opt(m, _monthName(m))).join('')}</div>`;
+  else if (key === 'paid' || key === 'orderedPaid') {
+    const r = Number(figById(q.id)?.retail), retail = r > 0 ? r.toFixed(2) : '';
+    if (retail) h += `<div class="qk-grid one">${opt(retail, `Retail $${retail}`)}</div>`;
+    h += type(`type="number" inputmode="decimal" step="0.01" min="0" placeholder="${retail ? 'Another price' : '0.00'}" value="${cur === retail ? '' : esc(cur)}"`, !retail);
+  } else {
+    const shops = _quickShops(), top = shops.slice(0, 7);
+    h += q.more
+      ? type('type="text" maxlength="60" autocapitalize="words" placeholder="Type a shop"') + `<div class="qk-grid">${shops.slice(7).map(s => opt(s)).join('')}</div>`
+      : `<div class="qk-grid">${top.map(s => opt(s)).join('')}<button class="qk-opt quiet" data-action="quick-more">More shops</button></div>`;
+  }
+  const back = (history.state?.q?.d || 0) > 0;
+  return `<div class="qk">
+    <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : ''}${list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>
+    <h3 class="qk-q" tabindex="-1">${QUICK_TEXT[key]}</h3>
+    ${h}
+    <button class="qk-unsure" data-action="quick-pick" data-val="">Not sure</button>
   </div>`;
 }
 
@@ -248,13 +449,13 @@ window.patchLocSheet = (loc) => {
 //   • Share Want List + Viewed Wishlists → one "Want List".
 //   • Data completeness moved out of Stats → "Missing Details".
 //   • Pricing Backend demoted under Settings → Advanced (one-time setup).
-function _menuBtn({ action, sheet, glyph, label, hint, badge }) {
+function _menuBtn({ action, sheet, glyph, label, hint, badge, on }) {   // `on`: true/false makes it a switch
   return `
-    <button data-action="${esc(action)}" ${sheet ? `data-sheet="${esc(sheet)}"` : ''} style="width:100%;display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;border:1px solid var(--bd);background:var(--bg3);margin-bottom:10px;text-align:left;font-size:15px;color:var(--t1)">
+    <button data-action="${esc(action)}" ${on == null ? '' : `role="switch" aria-checked="${on}"`} ${sheet ? `data-sheet="${esc(sheet)}"` : ''} style="width:100%;display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;border:1px solid var(--bd);background:var(--bg3);margin-bottom:10px;text-align:left;font-size:15px;color:var(--t1)">
       <span style="color:var(--acc)" aria-hidden="true">${glyph}</span>
       <span style="flex:1">${label}${hint ? `<span style="display:block;font-size:11px;color:var(--t3);font-weight:400;margin-top:2px;line-height:1.4">${hint}</span>` : ''}</span>
       ${badge || ''}
-      <span style="margin-left:auto;color:var(--t3)" aria-hidden="true">${icon(ICO.chevR, 16)}</span>
+      <span style="margin-left:auto;color:var(--t3)" aria-hidden="true">${on == null ? icon(ICO.chevR, 16) : `<span class="menu-badge quiet${on ? ' on' : ''}">${on ? 'On' : 'Off'}</span>`}</span>
     </button>`;
 }
 function _menuSection(title, first) {
@@ -474,6 +675,8 @@ function renderMenuSheet() {
 
   html += _menuSection('Settings');
   html += _menuBtn({ action: 'open-sheet', sheet: 'theme',   glyph: icon(ICO.palette, 20), label: 'Theme' });
+  html += _menuBtn({ action: 'quick-toggle', on: quickOn(), glyph: icon(ICO.edit, 20), label: 'Ask for details when adding',
+                     hint: 'Condition, price and shop, when you mark a figure Owned or Ordered' });   // v8.70
   html += _menuBtn({ action: 'open-sheet', sheet: 'offline', glyph: icon(ICO.img, 20), label: 'Offline Images',
                      hint: 'Save figure pictures for shows and stores with no signal' });
   // v8.31 (UI review #19): named for what it gives a collector, not the plumbing.

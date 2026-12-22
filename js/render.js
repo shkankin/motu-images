@@ -738,7 +738,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.69</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.70</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2000,7 +2000,7 @@ window.showSheet = () => {
 };
 // v8.67: and closes off the figure screen the same way, for the sheets that only
 // change what patchDetailStatus redraws. False: the caller redraws everything.
-const OVER_FIGURE = new Set(['editCopy', 'accessoryPicker', 'ebaySales', 'ebayListings']);
+const OVER_FIGURE = new Set(['quick', 'editCopy', 'accessoryPicker', 'ebaySales', 'ebayListings']);
 window.dropDetailSheet = was => {
   const o = document.getElementById('sheetOverlay');
   if (S.screen !== 'figure' || !OVER_FIGURE.has(was) || !o || !document.getElementById('detailStatusBlock')) return false;
