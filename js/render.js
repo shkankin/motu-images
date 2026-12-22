@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.73</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.74</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2068,7 +2068,7 @@ function moneyInput(val, placeholder, attrs) {
 
 // v8.16: "Ordered From" picker — a real dropdown of shops (presets + any shop
 // already used), with "Other…" opening a text box for anything else.
-// `attrs` routes it: data-fig-id for a figure, data-batch="1" for batch edit.
+// `attrs` routes it: data-fig-id for a figure, data-batch="orderedFrom" or "purchasedFrom" for batch edit.
 // `cls` is the field style: ghost-input on the figure screen, plain in sheets.
 function renderVendorPicker(cur, attrs, cls = 'ghost-input') {
   const curT = String(cur || '').trim();

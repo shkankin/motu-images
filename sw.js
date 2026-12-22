@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.74 changelog:
+//   • CACHE bumped to v8.74. No service-worker logic change.
+//   • After + Own on a Vintage or New Adventures figure, the guide also asks
+//     where it was made.
+//   • Select → Edit sets Where Purchased and Country of Origin on many figures
+//     at once. The country goes only on Vintage and New Adventures figures, and
+//     an ordered figure gets the shop as its Ordered From.
+//
 // v8.73 changelog:
 //   • CACHE bumped to v8.73. No service-worker logic change.
 //   • Rearranging works on the list itself. The lock above Lines, or above a
@@ -2996,7 +3004,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.73';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.74';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

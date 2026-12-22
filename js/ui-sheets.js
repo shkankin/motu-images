@@ -15,7 +15,7 @@ const refreshEditSheet = (...a) => window.refreshEditSheet?.(...a);
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, STATUSES,
   STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, OPTIONAL_ACCESSORIES, CONDITIONS,
-  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS, ORIGIN_COUNTRIES,
+  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS, ORIGIN_COUNTRIES, ORIGIN_LINES,
   ln, normalize, esc, jsArg, _clone, getThemeTitles,
 } from './state.js';
 import { bigGet } from './idb-store.js';
@@ -193,7 +193,8 @@ function _quickSteps(id, was) {
   if (!QUICK_ASK[kind] || kind === was || (kind === 'owned' && was === 'for-sale')) return [];
   if (!quickOn() || S.sheet || S.selectMode || collSavesSuspended()) return [];   // (saves are off during the tour)
   const on = _quickHolder(id, kind);
-  return on ? QUICK_ASK[kind].filter(k => !_str(on[k])) : [];
+  const ask = kind === 'owned' && ORIGIN_LINES.has(figById(id)?.line) ? [...QUICK_ASK.owned, 'origin'] : QUICK_ASK[kind];   // v8.74: the country, for a vintage figure
+  return on ? ask.filter(k => !_str(on[k])) : [];
 }
 window.quickWants = (id, was) => _quickSteps(id, was).length > 0;
 
@@ -1369,7 +1370,7 @@ function renderBatchEditSheet() {
   // v8.56 (audit): what's filled in but won't be saved with this status. Copy
   // details only fit figures you have; order details only fit Ordered.
   const wishMode = isUpdate && be.status === 'wishlist';
-  const copyF = [['condition', 'Condition'], ['variant', 'Variant'], ['acquired', 'Date Acquired'], ['location', 'Location']];
+  const copyF = [['condition', 'Condition'], ['variant', 'Variant'], ['acquired', 'Date Acquired'], ['purchasedFrom', 'Where Purchased'], ['origin', 'Country of Origin'], ['location', 'Location']];
   const lost = (orderMode ? copyF : [...(wishMode ? [...copyF, ['paid', 'Price Paid'], ['notes', 'Notes']] : []), ['orderedFrom', 'Ordered From'], ['orderedDate', 'Expected Date']])
     .filter(([k]) => be[k]).map(([, l]) => l);
   const lostNote = lost.length ? `<div class="sheet-note warn" role="status" style="margin:0 0 12px">Won’t be saved ${orderMode ? 'for Ordered figures' : wishMode ? 'for Wishlist figures' : 'unless the status is Ordered'}: ${lost.join(', ')}. ${lost.length === 1 ? 'It comes' : 'They come'} back if you change the status back.</div>` : '';
@@ -1403,7 +1404,7 @@ function renderBatchEditSheet() {
     ${wishMode ? '' : orderMode ? `
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Ordered From (optional)</div>
-      ${renderVendorPicker(be.orderedFrom, 'data-batch="1"', '')}
+      ${renderVendorPicker(be.orderedFrom, 'data-batch="orderedFrom"', '')}
     </div>
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Expected Date (optional)</div>
@@ -1437,6 +1438,17 @@ function renderBatchEditSheet() {
       <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" value="${esc(be.acquired || '')}" placeholder="MM/YYYY${isUpdate ? '' : ' — blank: this month'}" pattern="(\\d{1,2}/)?\\d{4}" title="MM/YYYY, or just the year" data-input-action="batch-format-acquired">
     </div>
     <div style="margin-bottom:12px">
+      <div class="field-label text-dim text-sm">Where Purchased (optional)</div>
+      ${renderVendorPicker(be.purchasedFrom, 'data-batch="purchasedFrom"', '')}
+    </div>
+    ${[...S.selected].some(id => ORIGIN_LINES.has(figById(id)?.line)) ? `<div style="margin-bottom:12px">
+      <div class="field-label text-dim text-sm">Country of Origin (optional, Vintage and New Adventures only)</div>
+      <select data-change-action="batch-set-origin">
+        <option value="">${isUpdate ? '— Leave unchanged —' : '— Not set —'}</option>
+        ${ORIGIN_COUNTRIES.map(c => `<option value="${esc(c)}" ${be.origin === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+      </select>
+    </div>` : ''}
+    <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Location (optional)</div>
       <input autocomplete="off" type="text" value="${esc(be.location || '')}" placeholder="e.g. Display shelf, On loan…" list="locationSuggestions" data-input-action="batch-set-location">
     </div>
@@ -1444,7 +1456,7 @@ function renderBatchEditSheet() {
       <div class="field-label text-dim text-sm">Notes (optional)</div>
       <textarea autocomplete="off" rows="3" placeholder="Notes…" data-input-action="batch-set-notes">${esc(be.notes)}</textarea>
     </div>`}
-    <div style="position:sticky;bottom:0;margin:8px -20px 0;padding:12px 20px calc(12px + var(--safe-bottom,0px));background:var(--bg2);border-top:1px solid var(--bd);display:flex;gap:10px">
+    <div style="position:sticky;bottom:0;margin:8px -20px 0;padding:12px 20px calc(12px + var(--safe-bottom,0px));background:var(--bg2);box-shadow:0 30px 0 var(--bg2);border-top:1px solid var(--bd);display:flex;gap:10px">
       <button data-action="close-sheet" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1);font-size:14px;font-weight:600">Cancel</button>
       <button data-action="apply-batch-edit" style="flex:2;padding:14px;border-radius:12px;border:1px solid var(--acc);background:var(--acc);color:var(--btn-t);font-size:14px;font-weight:700">${isUpdate ? 'Apply to' : 'Add to'} ${n}</button>
     </div>`;
@@ -1459,7 +1471,7 @@ function renderBatchEditSheet() {
 // when Status is Ordered — or every selected figure is already Ordered and
 // Status is left alone — the sheet shows the order fields instead.
 function _freshBatchEdit() {
-  return { mode: 'update', condition: '', variant: '', paid: '', notes: '', status: '', acquired: '', location: '', orderedFrom: '', orderedDate: '' };
+  return { mode: 'update', condition: '', variant: '', paid: '', notes: '', status: '', acquired: '', location: '', purchasedFrom: '', origin: '', orderedFrom: '', orderedDate: '' };
 }
 function _anySelectedOrdered() {
   for (const id of S.selected) if (S.coll[id]?.status === 'ordered') return true;
@@ -1494,7 +1506,7 @@ window.applyBatchEdit = () => {
     window.toast?.('Date must be MM/YYYY or just the year, and not in the future');
     return;
   }
-  const extras = { variant: be.variant, paid: be.paid, notes: be.notes, status: be.status, acquired: be.acquired, location: be.location };
+  const extras = { variant: be.variant, paid: be.paid, notes: be.notes, status: be.status, acquired: be.acquired, location: be.location, purchasedFrom: be.purchasedFrom, origin: be.origin };
   if (be.mode === 'add') batchAddCopy(be.condition, extras);
   else batchUpdateExisting(be.condition, extras);   // 'update' (default)
   closeSheet();

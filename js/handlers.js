@@ -15,7 +15,7 @@ const onSearch = (...a) => window.onSearch?.(...a);
 
 import {
   S, store, ICO, icon, IMG, LINES, FACTIONS, KIDS_CORE_KEY, CUSTOM_FIGS_KEY,
-  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, FILTERS,
+  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, FILTERS, ORIGIN_LINES,
   ln, normalize, esc, _clone, isSelecting,
 } from './state.js';
 import {
@@ -1781,6 +1781,8 @@ window.batchAddCopy = (presetCondition = '', extras = {}) => {
     if (extras.paid) copy.paid = extras.paid;
     if (extras.acquired) copy.acquired = extras.acquired;
     if (extras.location) copy.location = extras.location;
+    if (extras.purchasedFrom) copy.purchasedFrom = extras.purchasedFrom;   // v8.74
+    if (extras.origin && ORIGIN_LINES.has(figById(id)?.line)) copy.origin = extras.origin;
     if (extras.notes) copy.notes = extras.notes;
     // A figure you didn't have gets its first copy with the status; these fields go on it.
     if (!had && !real && cur.copies.length) cur.copies = [autofillCopyAccessories(id, { ...cur.copies[0], acquired: cur.copies[0].acquired || stamp, ...copy })];
@@ -1832,11 +1834,17 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
   if (extras.acquired) copyFields.acquired = extras.acquired;
   if (extras.location) copyFields.location = extras.location;
   if (extras.notes)    copyFields.notes    = extras.notes;
-  const hasCopyFields = Object.keys(copyFields).length > 0;
+  if (extras.purchasedFrom) copyFields.purchasedFrom = extras.purchasedFrom;   // v8.74
+  if (extras.origin)   copyFields.origin   = extras.origin;
+  const allFields = copyFields;
   const explicit = extras.status || '';
 
   let updated = 0, promoted = 0, skipped = 0;
   ids.forEach(id => {
+    // v8.74: the country goes only on the lines that record one.
+    const copyFields = { ...allFields };
+    if (!ORIGIN_LINES.has(figById(id)?.line)) delete copyFields.origin;
+    const hasCopyFields = Object.keys(copyFields).length > 0;
     let cur = S.coll[id];
     const wasStatus = cur?.status;
     cur = cur ? (isMigrated(cur) ? { ...cur, copies: [...cur.copies] } : migrateEntry(cur)) : { copies: [] };
@@ -1864,14 +1872,15 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
     //         alone.
     if (hasCopyFields) {
       // Fields that only exist on a copy — these genuinely imply ownership.
-      const { paid: paidVal, ...copyOnly } = copyFields;
+      const { paid: paidVal, purchasedFrom: shopVal, ...copyOnly } = copyFields;   // v8.74: an order has a shop too
       const hasCopyOnly = Object.keys(copyOnly).length > 0;
       let ownedish = cur.status === 'owned' || cur.status === 'for-sale';
 
       // 'ordered' can hold a price on its own; route it to orderedPaid and do
       // NOT promote. Only applies when nothing copy-only was also requested.
-      if (cur.status === 'ordered' && paidVal && !hasCopyOnly) {
-        cur.orderedPaid = paidVal;
+      if (cur.status === 'ordered' && (paidVal || shopVal) && !hasCopyOnly) {
+        if (paidVal) cur.orderedPaid = paidVal;
+        if (shopVal) cur.orderedFrom = shopVal;
         touched = true;
       } else {
         // No explicit status + not owned yet ⇒ infer Owned so details can attach.
