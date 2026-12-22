@@ -3,6 +3,16 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.75 changelog:
+//   • CACHE bumped to v8.75. No service-worker logic change.
+//   • The count above a list ("1378 figures") is a button: tap it to show only
+//     Unowned, Owned, Wishlist, Ordered or For Sale. It works in a line, a
+//     subline and a search too, and each choice shows how many there are.
+//   • Menu → Orders lists what's on the way.
+//   • Switching tabs clears a status picked this way.
+//   • The Collection tab shows the total spent without cutting it off; the
+//     average is in Stats.
+//
 // v8.74 changelog:
 //   • CACHE bumped to v8.74. No service-worker logic change.
 //   • After + Own on a Vintage or New Adventures figure, the guide also asks
@@ -3004,7 +3014,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.74';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.75';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

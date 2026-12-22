@@ -39,6 +39,9 @@ registerAll({
   'use-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, true),
   'drop-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, false),
 
+  'count-menu': (e, el) => window.openCountMenu?.(el),   // v8.75
+  'count-pick': (e, el, d) => window.pickCount?.(d.status || ''),
+  'menu-orders': () => window.goToFiltered?.('ordered'),
   'status-menu': (e, el, d) => {   // v8.71 (was cycle-status)
     e.stopPropagation();
     window.openStatusMenu?.(d.figId, el);

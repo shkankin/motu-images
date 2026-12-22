@@ -24,7 +24,7 @@ import {
   MAX_PHOTOS, photoStore, photoURLs,
 } from './photos.js';
 import {
-  figById, figIsHidden, getStats, getSortedFigs, getLineStats,
+  figById, figIsHidden, getStats, getSortedFigs, getLineStats, orderDue,
   hasFilters, filtersSet, HAS_FILTERS, originGroups, getOverrideField, getOverridesFor, getAccAvail, getCopyCompleteness,
   entryCopyCount, getPrimaryCopy, copyVariant, copyCondition,
   copyPaid, copyNotes, getAllLocations,
@@ -776,6 +776,10 @@ function renderMenuSheet() {
   let html = '';
   html += _menuSection('My Collection', true);
   html += _menuBtn({ action: 'open-sheet', sheet: 'stats',   glyph: icon(ICO.chart, 20), label: 'Stats' });
+  {   // v8.75: straight to what's on the way
+    const ord = S.figs.filter(f => S.coll[f.id]?.status === 'ordered'), late = ord.filter(f => orderDue(S.coll[f.id])?.overdue).length;
+    if (ord.length) html += _menuBtn({ action: 'menu-orders', glyph: icon(ICO.box, 20), label: 'Orders', hint: `${ord.length} on the way${late ? ` · ${late} overdue` : ''}` });
+  }
   html += _menuBtn({ action: 'open-sheet', sheet: 'share',   glyph: icon(ICO.heart, 20), label: 'Want List',   // v8.31 (#18): heart, like the Wishlist tab
                      hint: 'Share yours, and revisit lists you\'ve viewed' });
   // v8.50: the daily "at or below your target price" alert had nowhere to

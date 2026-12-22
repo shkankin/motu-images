@@ -24,7 +24,7 @@ import {
 import {
   figById, figIsHidden, setStatus, saveColl, flushAllPending,
   entryCopyCount, getPrimaryCopy, copyVariant,
-  rebuildFigIndex, applyOverrides, fetchFigs, getOrderedSublines, toggleHidden,
+  rebuildFigIndex, applyOverrides, fetchFigs, getOrderedSublines, toggleHidden, statusCounts,
   clearOverrides, _derived, getSortedFigs,
   isMigrated, migrateEntry, migrateOrderedToOwned, autofillCopyAccessories,
   recordSale, getSoldLog, nextCopyId, applyStatusChange, saveRecent, _isBareCopy,
@@ -949,6 +949,30 @@ function dismissContextMenu() {
   _lpFired = false;
 }
 
+// v8.75: the count above a list.
+window.openCountMenu = btn => {
+  dismissContextMenu();
+  const n = statusCounts(), cur = S.filterStatus;
+  const { overlay, menu } = _ctxShell(btn, 'Show');
+  const it = (v, label, count, dot) => `<button role="menuitemradio" aria-checked="${cur === v}" class="ctx-menu-item${cur === v ? ' active' : ''}" data-action="count-pick" data-status="${v}">
+      <span class="ctx-dot" style="background:${dot}"></span>${cur === v ? '✓ ' : ''}${label}<span class="ctx-n">${count.toLocaleString()}</span></button>`;
+  _ctxPlace(overlay, menu, it('', 'All figures', n.all, 'var(--t3)')
+    + [['unowned', 'Unowned', 'var(--bd)'], ...STATUSES.map(s => [s, STATUS_LABEL[s], STATUS_HEX[s]])]
+      .filter(([v]) => n[v] || v === cur).map(([v, l, d]) => it(v, l, n[v] || 0, d)).join(''), 0, 0, btn);
+};
+window.pickCount = status => {
+  dismissContextMenu();
+  if (S.filterStatus === status) return;
+  S.filterStatus = status;
+  _derived.invalidate();
+  S.savedScroll = 0; S.barsHidden = false;
+  haptic();
+  render();
+  const ca = document.getElementById('contentArea');
+  if (ca) ca.scrollTop = 0;
+  document.querySelector('.count-btn')?.focus({ preventScroll: true });
+};
+
 window.ctxSetStatus = (id, status) => {
   dismissContextMenu();
   if (status === S.coll[id]?.status) return;   // v8.71: the ticked one is a no-op, not a clear
@@ -1323,6 +1347,7 @@ window.onSearch = (val, keepFocus) => {
 };
 window.navTo = (key, opts = {}) => {
   leaveUnlocked(true);
+  if (S.filterStatus) { S.filterStatus = ''; _derived.invalidate(); }   // v8.75: a tab shows all of itself
   const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection', wishlist: 'Wishlist' };
   if (labels[key]) _announceRoute(labels[key]);
   S._searchFromTab = null;   // v8.01: a deliberate tab change ends "return to where the search began"

@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.74</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.75</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1742,6 +1742,18 @@ function renderFigsWithHeaders(figs, renderFn, prev) {
 // appending its cards into the NEW list, leaving duplicate or wrong cards.
 let _figListGen = 0;
 let _fillList = null;   // v8.65: draws the rest of the current list at once (see restoreTo)
+// v8.75: how many figures are listed, as a button that narrows them to a status:
+// "663 figures ⌄" → "11 ordered ⌄". It takes the place the count already had (a
+// row of status buttons above the list was tried in v7.46 and taken out again).
+function _countLine(n, extra) {
+  const st = S.filterStatus, hf = Object.keys(FILTERS).some(k => k !== 'filterStatus' && S[k]);
+  const what = st ? (st === 'unowned' ? 'unowned' : STATUS_LABEL[st].toLowerCase()) : 'figure' + (n === 1 ? '' : 's');
+  const text = `${n} ${what}${S.search ? ' across all lines' : hf ? ' (filtered)' : ''}`;
+  const pick = !S.selectMode && S.tab !== 'wishlist';
+  return `<div class="fig-count" style="margin-bottom:0;flex:1;min-width:0">${pick
+    ? `<button class="count-btn${st ? ' on' : ''}" data-action="count-menu" aria-haspopup="menu" title="Show one status">${text}${icon('M6 9l6 6 6-6', 13, 2.4)}</button>` : text}${extra}</div>`;
+}
+
 function renderFigList() {
   const gen = ++_figListGen;
   _fillList = null;
@@ -1749,28 +1761,13 @@ function renderFigList() {
   const hf = hasFilters();
   const isGrid = S.viewMode === 'grid';
   let html = '<div class="fig-list">';
-  // Compute spent for collection tab
-  let spentInfo = '';
-  if (S.tab === 'collection') {
-    let spent = 0, paidCount = 0;
-    figs.forEach(f => {
-      const c = S.coll[f.id];
-      if (!c) return;
-      if (isMigrated(c)) {
-        for (const cp of c.copies) {
-          const p = parseFloat(cp.paid);
-          if (p > 0) { spent += p; paidCount++; }
-        }
-      } else {
-        const p = parseFloat(c.paid);
-        if (p > 0) { spent += p; paidCount++; }
-      }
-    });
-    if (spent > 0) {
-      const avg = (spent / paidCount).toFixed(2);
-      spentInfo = ` · <span style="color:var(--gold)">$${spent.toFixed(2)} spent</span> · <span style="color:var(--t2)">$${avg} avg</span>`;
-    }
-  }
+  // Money spent, on the Collection tab. (v8.75: the average is in Stats; here it was cut off.)
+  let spent = 0;
+  if (S.tab === 'collection') figs.forEach(f => {
+    const c = S.coll[f.id];
+    if (c) for (const cp of isMigrated(c) ? c.copies : [c]) spent += Math.max(0, parseFloat(cp.paid) || 0);
+  });
+  const spentInfo = spent > 0 ? `<span class="count-spent">· <span style="color:var(--gold)">${spent.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })} spent</span></span>` : '';
   // v8.28 (UI review #2): a typo that wipes out the results offers the fix.
   if (S.search && figs.length < 5) {
     const sug = searchSuggestion(figs.length);
@@ -1780,7 +1777,7 @@ function renderFigList() {
   const listActive = !isGrid ? 'active' : '';
   const gridActive = isGrid ? 'active' : '';
   html += `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-left:4px;gap:8px">
-    <div class="fig-count" style="margin-bottom:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${figs.length} figure${figs.length!==1?'s':''}${S.search?' across all lines':hf?' (filtered)':''}${spentInfo}</div>
+    ${_countLine(figs.length, spentInfo)}
     ${S.tab === 'wishlist' && !S.search && !S.selectMode && figs.length ? `<button class="select-btn" data-action="open-sheet" data-sheet="share" title="Share your want list">${icon(ICO.share || ICO.external,13)} Share</button>` : ''}
     <button class="select-btn${S.selectMode ? ' active' : ''}" data-action="${S.selectMode ? 'exit-select' : 'enter-select'}" title="Select mode">
       ${S.selectMode ? 'Done' : 'Select'}
