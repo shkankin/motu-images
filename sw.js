@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.67 changelog:
+//   • CACHE bumped to v8.67. No service-worker logic change.
+//   • The figure screen answers first (owner's pick from a mockup): a shorter photo
+//     shown whole, then a card per copy saying what you have, what you paid and what
+//     it's worth, then the eBay prices. Related figures moved below the prices.
+//   • The copy form opens from the card's Edit button, in a sheet; so do For sale and
+//     Mark Sold. "Add another copy" goes straight to it.
+//   • The price tile your copy goes by is outlined, and a price seen on three days
+//     shows its trend. Trends start fresh: older saved points mixed asking and sold.
+//   • Fixes: a copy's photo opens when tapped (its small "make shared" button took the
+//     tap); marking a variant owned shows on its strip at once; the swiped-to photo
+//     stays after a redraw; a variant you made can be deleted from More.
+//
 // v8.66 changelog:
 //   • CACHE bumped to v8.66. No service-worker logic change.
 //   • FIX: pull down to update did nothing after switching tabs from a scrolled list.
@@ -2902,7 +2915,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.66';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.67';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

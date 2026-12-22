@@ -25,7 +25,7 @@ const undoStatus = (...a) => window.undoStatus?.(...a);
 
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, ACCESSORIES,
-  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES, FILTERS,
+  STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, SEALED_CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES, FILTERS,
   SERIES_MAP, COND_MAP, GROUP_MAP, DEFAULT_TITLE,
   // v7.51: KIDS_CORE_KEY was used twice in renderKidsCoreAdminSheet but
   // never imported — the sheet threw a ReferenceError the moment it
@@ -55,7 +55,7 @@ import {
 } from './eggs.js';
 import { initLongPress, pushNav } from './handlers.js';
 import { renderSheet } from './ui-sheets.js';
-import { renderMarketValueBlock, renderMarketLine, getCachedAskingPrice, getCachedPriceKind, isPricingConfigured, fetchPricing, renderSparkline } from './pricing.js';
+import { renderMarketValueBlock, renderMarketLine, getCachedAskingPrice, getCachedPriceKind, isPricingConfigured, fetchPricing, copyWorth } from './pricing.js';
 
 // § TOAST-HAPTIC ── toast, toastUndo, undoStatus, haptic, showUpdateBanner, triggerPulse ──
 // v6.04: container caps live toasts at 3. Any new toast trims the oldest
@@ -734,7 +734,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.66</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.67</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1472,13 +1472,12 @@ function noteBadge(c) {
 // v8.37: three more small icons after the note — your own photo (camera),
 // a sealed copy (box: Mint in Box / Mint on Card / New/Sealed), and a
 // build-a-figure piece (puzzle; filled once a copy has the piece ticked).
-const SEALED_CONDS = new Set(['Mint in Box', 'Mint on Card', 'New/Sealed']);
 const PUZZLE_D = 'M10 3.5a2 2 0 014 0V5h4a1 1 0 011 1v4h-1.5a2 2 0 000 4H19v4a1 1 0 01-1 1h-4v-1.5a2 2 0 00-4 0V19H6a1 1 0 01-1-1v-4h1.5a2 2 0 000-4H5V6a1 1 0 011-1h4z';
 const ownsCopies = c => (c?.status === 'owned' || c?.status === 'for-sale') && Array.isArray(c.copies);
 function extraBadges(f, c) {
   let h = '';
   if ((S.customPhotos[f.id] || []).length) h += ` <span class="mini-ico ico-photo" title="Your own photo" role="img" aria-label="Has your own photo">${icon(ICO.camera, 12, 2.2)}</span>`;
-  if (ownsCopies(c) && c.copies.some(cp => SEALED_CONDS.has(cp?.condition))) h += ` <span class="mini-ico ico-sealed" title="Sealed" role="img" aria-label="Sealed copy">${icon(ICO.box, 12, 2.2)}</span>`;
+  if (ownsCopies(c) && c.copies.some(cp => SEALED_CONDITIONS.has(cp?.condition))) h += ` <span class="mini-ico ico-sealed" title="Sealed" role="img" aria-label="Sealed copy">${icon(ICO.box, 12, 2.2)}</span>`;
   const piece = bafPieceName(f);
   if (piece) {
     const have = ownsCopies(c) && c.copies.some(cp => Array.isArray(cp?.accessories) && cp.accessories.includes(piece));
@@ -1931,10 +1930,20 @@ function renderFigList() {
 // for it took a visible moment on a long list. Closing still redraws, since what
 // was done in the sheet can change anything behind it.
 window.showSheet = () => {
-  if (S.screen !== 'main' || !S.loaded || !document.getElementById('contentArea')) return render();
+  if (!S.loaded || !document.getElementById(S.screen === 'figure' ? 'detailStatusBlock' : 'contentArea')) return render();   // v8.67: and over the figure screen
   window.cancelLongPress?.();
   document.getElementById('sheetOverlay')?.remove();
   app().insertAdjacentHTML('beforeend', renderSheet());
+};
+// v8.67: and closes off the figure screen the same way, for the sheets that only
+// change what patchDetailStatus redraws. False: the caller redraws everything.
+const OVER_FIGURE = new Set(['editCopy', 'accessoryPicker', 'ebaySales', 'ebayListings']);
+window.dropDetailSheet = was => {
+  const o = document.getElementById('sheetOverlay');
+  if (S.screen !== 'figure' || !OVER_FIGURE.has(was) || !o || !document.getElementById('detailStatusBlock')) return false;
+  o.remove();
+  patchDetailStatus();
+  return true;
 };
 
 // § RENDER-DETAIL ── renderDetail, renderDetailStatusBlock, renderCopyCard, patchDetailStatus, renderPhotoViewer ──
@@ -1976,23 +1985,14 @@ function renderDetailStatusBlock(f, c) {
   // row of three equal buttons. For Sale stays in the Owned card.
   let h = `<div class="status-row3">${pill('owned', 'Owned', ICO.check, had, c.status === 'for-sale' ? 'for-sale' : 'owned')}${pill('wishlist', STATUS_LABEL.wishlist, ICO.heart, c.status === 'wishlist', 'wishlist')}${pill('ordered', STATUS_LABEL.ordered, ICO.box || ICO.cart || ICO.check, c.status === 'ordered', 'ordered')}</div>`;
 
+  // v8.67 (owner's pick): what you have, said in a few lines per copy, then what
+  // it goes for. The form is behind each card's Edit button.
+  if (had) h += copiesOf(c).map((cp, i, all) => renderCopySummary(f, cp, i, all.length > 1)).join('');
   // v8.60: the eBay prices sit under the buttons, so they can't move them.
   const prices = renderMarketLine(f);
   if (prices) h += `<div id="mktLine_${eId}">${prices}</div>`;
 
   if (c.status) {
-    const showsCopies = c.status === 'owned' || c.status === 'for-sale';
-    if (showsCopies) {
-      // Ensure we always have at least one copy slot to edit.
-      const copies = (isMigrated(c) && c.copies.length) ? c.copies : [{ id: 1 }];
-      const isMulti = copies.length > 1;
-      copies.forEach((cp, i) => {
-        h += renderCopyCard(f, cp, i, isMulti, copies.length);
-      });
-      // v6.91: "Add a copy" lives in the bottom action bar next to Add Variant
-      // (see renderDetail), so it sits with the other figure-level actions.
-    }
-
     // v6.69: Price Watch — wishlist/ordered figures can carry a target price.
     // v8.58: and Ordered ones that have a target. The daily alert covers them, but
     // there was nowhere to change or clear it once the figure was on order.
@@ -2101,10 +2101,83 @@ function renderInfoBox(f, c) {
   return h + `</div>`;
 }
 
-// Renders a single copy as a "databox" card matching the showcase mock.
-// `i` is the visual index (0-based); `isMulti` flags multi-copy figures (shows
-// the drag handle + delete + per-copy photos); `total` is the copy count.
-function renderCopyCard(f, cp, i, isMulti, total) {
+// There is always at least one copy to show.
+const copiesOf = c => isMigrated(c) && c.copies.length ? c.copies : [{ id: 1 }];
+
+// v8.67: one copy in a few lines: condition, pieces, what it's worth, where it
+// came from. Only what's filled in; one line offers the rest.
+function renderCopySummary(f, cp, i, isMulti) {
+  const forSale = S.coll[f.id]?.status === 'for-sale', cond = cp.condition || '', has = v => v != null && v !== '';
+  const attrs = `data-action="edit-copy" data-fig-id="${esc(f.id)}" data-copy-id="${esc(cp.id)}"`;
+  const line = (html, cls = '') => html ? `<div class="yc-line${cls}">${html}</div>` : '';
+  const comp = getCopyCompleteness(f.id, cp), acc = Array.isArray(cp.accessories) ? cp.accessories : [];
+  let pieces = '';
+  if (comp?.complete) pieces = `<span class="yc-ok">✓ ${comp.missing.length ? 'Complete' : 'All pieces'}</span>${SEALED_CONDITIONS.has(cond) || !acc.length ? '' : ` · ${esc(acc.join(', '))}`}`;
+  else if (comp?.missing.length && (cond || acc.length)) pieces = `<span class="yc-miss">Missing ${comp.missing.length}</span> · ${esc(comp.missing.join(', '))}`;
+  else if (acc.length) pieces = `With ${esc(acc.join(', '))}`;
+  const [, mm, yy] = String(cp.acquired || '').match(/^(\d{1,2})\/(\d{4})$/) || [];
+  const when = mm ? new Date(+yy, mm - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : cp.acquired;
+  const facts = [cp.purchasedFrom, when, cp.origin && cp.origin !== 'Other' ? 'Made in ' + cp.origin : '', cp.variant, cp.location].filter(Boolean);
+  const blank = [!cond && 'condition', !has(cp.paid) && 'price paid', forSale ? !has(cp.asking) && 'asking price' : !cp.acquired && 'date', !cp.purchasedFrom && 'shop'].filter(Boolean);
+  const list = blank.length > 1 ? blank.slice(0, -1).join(', ') + ' and ' + blank[blank.length - 1] : blank[0];
+  return `<div class="yc" data-copy-id="${esc(cp.id)}">
+    <div class="yc-top">
+      <div class="yc-head">
+        <h3 class="yc-k">${isMulti ? `Copy ${i + 1}` : 'Your copy'}${forSale ? ' <span class="yc-sale">· For sale</span>' : ''}</h3>
+        <div class="yc-cond${cond ? '' : ' is-empty'}">${esc(cond || 'Condition not set')}</div>
+      </div>
+      <button class="yc-edit" id="editCopy_${esc(cp.id)}" ${attrs} aria-label="Edit ${isMulti ? `copy ${i + 1}` : 'your copy'}">Edit</button>
+    </div>
+    ${line(pieces, ' yc-clamp')}
+    <div class="yc-line yc-worth">${_worthLine(f, cp)}</div>
+    ${line(forSale && has(cp.asking) ? `You're asking <b>${_money(cp.asking)}</b>` : '')}
+    ${line(facts.map(esc).join(' · '))}
+    ${line(cp.notes ? esc(cp.notes) : '', ' yc-clamp yc-note')}
+    ${blank.length ? `<button class="yc-add" id="fillCopy_${esc(cp.id)}" ${attrs}>+ Add ${list}</button>` : ''}
+  </div>`;
+}
+const _money = v => { const n = parseFloat(v); return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(String(v)); };
+// "Paid $24.99, worth about $29 ▲ $4". An incomplete or damaged copy is worth
+// less than the loose price, by an amount nobody knows: "up to", and no gain.
+function _worthLine(f, cp) {
+  const paid = parseFloat(cp.paid), w = copyWorth(f, cp.condition), part = /Incomplete|Damaged/.test(cp.condition || '');
+  let h = Number.isFinite(paid) ? `Paid <b>${_money(paid)}</b>` : '';
+  if (w == null) return h;
+  const worth = part ? 'worth up to' : 'worth about';
+  h += `${h ? ', ' + worth : worth.replace('w', 'W')} <b>${w === 'loading' ? '…' : w < 10 ? _money(w) : '$' + Math.round(w).toLocaleString('en-US')}</b>`;
+  const gain = Number.isFinite(paid) && Number.isFinite(w) && !part ? Math.round(w - paid) : 0;
+  return gain ? `${h} <span class="${gain > 0 ? 'yc-up' : 'yc-down'}"><span aria-hidden="true">${gain > 0 ? '▲' : '▼'}</span><span class="sr-only">${gain > 0 ? 'up' : 'down'}</span> $${Math.abs(gain).toLocaleString('en-US')}</span>` : h;
+}
+
+// v8.67: the Edit sheet: the whole form for one copy.
+function _editedCopy() {
+  const e = S._editCopy, f = e && S.activeFig?.id === e.figId ? S.activeFig : null, c = f && S.coll[f.id];
+  if (!f || (c?.status !== 'owned' && c?.status !== 'for-sale')) return null;
+  const all = copiesOf(c), i = all.findIndex(cp => cp.id === e.copyId);
+  return i < 0 ? null : { f, cp: all[i], i, total: all.length };
+}
+window.openEditCopy = (figId, copyId) => {
+  const c = S.coll[figId];
+  if (!c) return;
+  if (isMigrated(c) && !c.copies.length) S.coll[figId] = { ...c, copies: [{ id: 1 }] };
+  S._editCopy = { figId, copyId: Number(copyId) || 1 };
+  window.openSheet('editCopy');
+};
+// The copy was sold or removed: its sheet closes, once. True if it was open.
+window.closeEditCopy = () => {
+  if (S.sheet !== 'editCopy') return false;
+  if (S._editCopy) { S._editCopy = null; window.closeSheet(); }
+  return true;
+};
+export const editCopyTitle = () => { const e = _editedCopy(); return e && e.total > 1 ? `Edit copy ${e.i + 1}` : 'Edit your copy'; };
+export function renderEditCopySheet() {
+  const e = _editedCopy();
+  return e ? renderCopyCard(e.f, e.cp, e.i, e.total > 1) : '';
+}
+
+// One copy's form. `i` is its position (0-based); `isMulti`: the figure has more
+// than one (adds photos for this copy, and Remove).
+function renderCopyCard(f, cp, i, isMulti) {
   const cond = cp.condition || '';
   const paid = cp.paid || '';
   const variant = cp.variant || '';
@@ -2112,32 +2185,10 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   const accessories = Array.isArray(cp.accessories) ? cp.accessories : [];
   const location = cp.location || '';
   const eId = esc(f.id);
-  const jId = jsArg(f.id);
   const cid = esc(cp.id);   // v8.23 (#8): attribute — ids from restored backups weren't coerced before v8.23
   const status = S.coll[f.id]?.status;
   const isForSale = status === 'for-sale';
-  // v6.91: a figure that IS a variant (has a parent) gets the gold
-  // "variant-showcase" databox + a Variant badge on its first copy, so the
-  // detail screen visually flags it the way the showcase mock does.
-  const isVariant = !!f.variantOf && i === 0;
-  // Status determines the databox tint class (owned = green title, for-sale =
-  // red border/title). Variant showcase overrides for the first card.
-  const stateCls = isVariant ? ' variant-showcase' : (isForSale ? ' for-sale-state' : '');
-  const stateWord = isForSale ? 'For Sale' : 'Owned';
-  const titleText = isMulti ? `Copy ${i + 1} — ${stateWord}` : stateWord;
-  const titleCls = (isForSale || isVariant) ? 'databox-title' : 'databox-title owned-title';
-
-  let h = `<div class="databox${stateCls}" data-copy-id="${cid}">
-    <div class="databox-header">
-      <div class="databox-title-wrap">
-        ${isMulti ? `<div class="drag-handle" title="Drag to reorder">${icon(ICO.menu,16)}</div>` : ''}
-        <h3 class="${titleCls}">${esc(titleText)}</h3>
-        ${isVariant ? `<span class="variant-badge">Variant</span>` : ''}
-      </div>
-      ${isVariant
-        ? `<button class="delete-btn" title="Delete this variant" data-action="delete-custom-fig" data-fig-id="${eId}">${icon(ICO.trash,18)}</button>`
-        : (isMulti ? `<button class="delete-btn" title="Remove this copy" data-action="remove-copy" data-fig-id="${eId}" data-copy-id="${cid}">${icon(ICO.trash,18)}</button>` : '')}
-    </div>`;
+  let h = `<div class="databox copy-form" data-copy-id="${cid}">`;
 
   // Ghost-input field grid.
   h += `<div class="ghost-grid">
@@ -2233,8 +2284,8 @@ function renderCopyCard(f, cp, i, isMulti, total) {
       <label>Photos for this copy</label>
       <div class="copy-photos-strip">`;
     copyPhotos.forEach(p => {
-      h += `<div class="copy-photo-thumb" data-action="open-copy-photo" data-fig-id="${eId}" data-photo-n="${p.n}">
-        <img src="${esc(p.url)}" alt="${esc(p.label || '')}" loading="lazy">
+      h += `<div class="copy-photo-thumb">
+        <button class="copy-photo-open" data-action="open-copy-photo" data-fig-id="${eId}" data-photo-n="${p.n}" aria-label="Open photo"><img src="${esc(p.url)}" alt="${esc(p.label || '')}" loading="lazy"></button>
         <button class="copy-photo-unlink" title="Make shared" data-action="unlink-copy-photo" data-fig-id="${eId}" data-photo-n="${p.n}">⌫</button>
       </div>`;
     });
@@ -2256,15 +2307,14 @@ function renderCopyCard(f, cp, i, isMulti, total) {
   // v8.13: and Owned ones — at a show you sell what you own; switching the
   // figure to For Sale first was an extra step mid-trade.
   if (isForSale || status === 'owned') {
-    // v8.29 (UI review #5): the For Sale switch sits with Mark Sold… (once,
-    // on the first copy — it is the figure's status, not a copy's).
-    const saleSwitch = i === 0
-      ? `<label class="sale-toggle"><input type="checkbox" id="forSale-${eId}" data-change-action="toggle-for-sale" data-fig-id="${eId}" ${isForSale ? 'checked' : ''}> For sale</label>`
-      : '';
+    // v8.29 (UI review #5): the For Sale switch sits with Mark Sold…
+    // v8.67: on every copy's sheet; it's the figure's status, so it says so.
+    const saleSwitch = `<label class="sale-toggle"><input type="checkbox" id="forSale-${eId}" data-change-action="toggle-for-sale" data-fig-id="${eId}" ${isForSale ? 'checked' : ''}> For sale${isMulti ? ' (all copies)' : ''}</label>`;
     h += `<div class="sale-row">${saleSwitch}<button class="mark-sold-btn" data-action="mark-copy-sold" data-fig-id="${eId}" data-copy-id="${cid}" title="Record the sale and remove this copy">
       ${icon(ICO.tag || ICO.check, 16)} Mark Sold…
     </button></div>`;
   }
+  if (isMulti) h += `<button class="copy-remove" data-action="remove-copy" data-fig-id="${eId}" data-copy-id="${cid}">${icon(ICO.trash, 16)} Remove this copy</button>`;
 
   h += `</div>`;
   return h;
@@ -2300,7 +2350,7 @@ function renderDetailActionBar(f, c) {
       items.push(item('add-variant', 'Add a variant', ICO.plus));
     }
     items.push(item('print-figure', 'Print this figure', ICO.printer));   // v8.65
-    if (f.source === 'custom-local' && !f.variantOf) items.push(item('delete-custom-fig', 'Delete this figure', ICO.trash, ' danger'));
+    if (f.source === 'custom-local') items.push(item('delete-custom-fig', f.variantOf ? 'Delete this variant' : 'Delete this figure', ICO.trash, ' danger'));   // v8.67: variants too, was a bin on the Owned card
     // v8.33 (owner): a figure you don't own yet gets a real main button too —
     // "More" on its own looked unfinished. An order becomes "Mark as
     // received"; anything else "Mark as owned" (same as the Owned button).
@@ -2347,6 +2397,21 @@ function patchDetailStatus() {
   if (dl) {
     dl.innerHTML = getAllLocations().map(l => `<option value="${esc(l)}"></option>`).join('');
   }
+  const fam = document.getElementById('famStrip');
+  if (fam) {   // v8.67: its owned dot stayed as it was
+    const x = fam.querySelector('.variant-strip')?.scrollLeft;
+    fam.innerHTML = renderFamilyStrip(S.activeFig);
+    if (x) fam.querySelector('.variant-strip').scrollLeft = x;
+  }
+  _patchEditCopy();
+}
+function _patchEditCopy() {
+  if (S.sheet !== 'editCopy') return;
+  if (!_editedCopy()) { window.closeEditCopy(); return; }
+  // More details stays open, and the form where it was (closed, it's shorter).
+  const body = document.querySelector('.sheet-body'), top = body?.scrollTop, open = body?.querySelector('details')?.open;
+  window.refreshSheetBody?.();
+  if (open) { body.querySelector('details').open = true; body.scrollTop = top; }
 }
 window.patchDetailStatus = patchDetailStatus;
 window.patchFigRow = patchFigRow;
@@ -2378,14 +2443,100 @@ window.rerenderMarketLine = (figId) => {
   if (!el) return;
   const f = figById(figId);
   if (f) el.innerHTML = renderMarketLine(f);
+  // v8.67: and what your copies are worth. Only that line: a card redrawn under a
+  // finger would lose the tap on Edit.
+  const cps = f ? copiesOf(S.coll[figId] || {}) : [];
+  document.querySelectorAll('#detailStatusBlock .yc').forEach(y => {
+    const cp = cps.find(x => String(x.id) === y.dataset.copyId), w = y.querySelector('.yc-worth');
+    if (cp && w) w.innerHTML = _worthLine(f, cp);
+  });
   window.patchPriceWatchNote(figId);   // v8.60: it kept saying "No eBay price cached yet" under a price that had just loaded
 };
+
+// The variant family strip under the title.
+function renderFamilyStrip(f) {
+  // v6.65: variant tour. If this figure is part of a variant family
+  // (it has variants, or it IS a variant), render a horizontal strip of
+  // the whole family — parent first, then each variant — with thumbs.
+  // Tapping a member opens its own detail screen; the current member is
+  // highlighted. (v6.93: the "Variant of …" text line was removed — the
+  // strip itself already conveys the family relationship.)
+  const parent = f.variantOf ? figById(f.variantOf) : null;
+  const root = parent || f;
+  const fam = [root, ...figVariants(root.id)];
+  // v6.89.1: only show the strip when there's an actual variant family
+  // (2+ members) — as it behaved before the redesign. A solo figure with
+  // no variants shows nothing here; "Add Variant" lives in the bottom
+  // action bar instead.
+  if (fam.length < 2) return '';
+  const chip = (m) => {
+    const cur = m.id === f.id;
+    const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';  // v7.81: URL-keyed
+    const label = m.id === root.id ? 'Original' : (m.variantName || m.name);
+    const owned = ['owned', 'for-sale'].includes(S.coll[m.id]?.status);   // v8.58: For Sale is still yours
+    return `<div class="variant-chip${cur ? ' current' : ''}" ${cur ? 'aria-current="true"' : `data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(label)}"`}>
+      <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(m.name[0])}">` : `<span>${esc(m.name[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
+      <div class="variant-chip-label">${esc(label)}</div>
+    </div>`;
+  };
+  return `<div class="variant-section">
+    <div class="variant-strip">${fam.map(chip).join('')}<div class="variant-chip variant-chip-add" data-action="add-variant" data-fig-id="${esc(root.id)}" title="Add a variant" role="button" tabindex="0" aria-label="Add a variant">
+      <div class="variant-chip-thumb"><span style="font-size:28px;color:var(--gold)">+</span></div>
+      <div class="variant-chip-label">Add</div>
+    </div></div>
+  </div>`;
+}
+// v8.67: links to other figures, under what you have and the prices.
+function renderRelated(f) { return _relatedVersions(f) + _relatedBaf(f); }
+function _relatedVersions(f) {
+  // v8.21: Origins ↔ vintage links (data.js vintageOriginalOf). Same
+  // chip strip as the variant family above; tapping opens the figure.
+  const orig = vintageOriginalOf(f);
+  const versions = orig ? [] : originsVersionsOf(f);
+  const members = orig ? [orig] : versions;
+  if (!members.length) return '';
+  const title = orig ? 'Vintage original' : `Origins version${versions.length === 1 ? '' : 's'} (${versions.length})`;
+  const short = n => String(n || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim() || n;
+  const sub = m => {
+    const par = (String(m.name || '').match(/\(([^)]*)\)/) || [])[1];
+    return [par || (orig ? '' : (m.group !== 'Action Figures' ? m.group : '')), m.year].filter(Boolean).join(' · ');
+  };
+  const chip = m => relatedChip(m, short(m.name), sub(m), ['owned', 'for-sale'].includes(S.coll[m.id]?.status) ? 'dot' : '');
+  return `<div class="variant-section related-section">
+    <div class="related-title">${title}</div>
+    <div class="variant-strip">${members.map(chip).join('')}</div>
+  </div>`;
+}
+function _relatedBaf(f) {
+  // v8.35: build-a-figure. A part figure links to its BAF; the BAF lists
+  // the figures it is built from, owned ones ticked, "N of M pieces".
+  const has = m => ['owned', 'for-sale'].includes(S.coll[m.id]?.status);
+  const baf = bafEntryOf(f);
+  if (baf) {
+    return `<div class="variant-section related-section baf-section">
+      <div class="related-title">Build-A-Figure piece${f.bafPart ? ` · ${esc(f.bafPart)}` : ''}</div>
+      <div class="variant-strip">${relatedChip(baf, bafBaseName(baf), 'Build-A-Figure', has(baf) ? 'tick' : '')}</div>
+    </div>`;
+  }
+  const parts = bafPartsOf(f);
+  if (!parts.length) return '';
+  const n = parts.filter(has).length;
+  return `<div class="variant-section related-section baf-section">
+    <div class="related-title">Built from <span class="baf-count${n === parts.length ? ' done' : ''}">${n} of ${parts.length} pieces</span></div>
+    <div class="variant-strip">${parts.map(p => relatedChip(p, p.name, p.bafPart || '', has(p) ? 'tick' : '')).join('')}</div>
+  </div>`;
+}
 
 function renderDetail() {
   const _ds = document.querySelector('.detail-scroll');
   const f = S.activeFig;
   // v8.60: only for the same figure — tapping a related one opened it scrolled partway down.
-  const _dsScroll = _ds?.dataset.shows === String(f.id) ? _ds.scrollTop : 0;
+  const _same = _ds?.dataset.shows === String(f.id);
+  const _dsScroll = _same ? _ds.scrollTop : 0;
+  // v8.67: the photo you had swiped to stays too, and so does a sheet that is still
+  // open (a photo added from the Edit sheet redraws the screen under it).
+  const _strip = _same ? document.getElementById('photoCarousel') : null, _shots = _strip?.childElementCount, _left = _strip?.scrollLeft;
+  const _over = _same && S.sheet ? document.querySelector(`#sheetOverlay.visible[data-sheet="${S.sheet}"]`) : null, _overTop = _over?.querySelector('.sheet-body')?.scrollTop;
   const eId = esc(f.id);
   const jId = jsArg(f.id);
   const c = S.coll[f.id] || {};
@@ -2411,9 +2562,10 @@ function renderDetail() {
   // v8.65: once the photo has scrolled away, a small one sits at the right of the title.
   const dockSrc = (slides.find(s => s.n === defaultN) || slides[0])?.url || '';
 
-  // v6.91: detail redesign — the photo area is now a full-bleed 400px "hero"
-  // (matches the finalized showcase mock). Multi-photo figures keep the
-  // swipeable carousel; single-photo figures show one cover image. Floating
+  // v6.91: detail redesign — the photo area is a full-bleed "hero". v8.67: 252px
+  // tall, not 400, with the whole photo over a blurred copy of itself, so what you
+  // have and what it goes for fit on the first screen. Multi-photo figures keep
+  // the swipeable carousel. Floating
   // circular FABs overlay the hero: back (top-left), share (top-right) and
   // camera/gallery (bottom-right). v8.60: the star on each photo says "Main
   // photo" itself; the separate "Default" badge stayed up over every photo you
@@ -2426,8 +2578,9 @@ function renderDetail() {
           const star = slides.length > 1 || !isDef;
           return `
           <div class="photo-slide${star ? '' : ' no-star'}" data-action="open-slide-viewer" data-fig-id="${eId}" data-slide-idx="${si}" role="button" tabindex="0" aria-label="Open photo ${si + 1}">
+            <span class="photo-blur" aria-hidden="true"><img src="${esc(s.url)}" alt=""></span>
             <img src="${esc(s.url)}" alt="${esc(s.label || f.name)}" ${s.stock ? `data-error-action="img-error" data-fig-id="${eId}"` : ''}>
-            ${s.label ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
+            ${s.label && !s.stock ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
             ${!s.stock ? `<button class="photo-slide-remove" data-action="remove-photo" data-fig-id="${eId}" data-photo-n="${s.n}" aria-label="Remove photo" title="Remove photo">${icon(ICO.x,14)}</button>` : ''}
             ${star ? `<button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}${isDef ? '<span>Main photo</span>' : ''}</button>` : ''}
           </div>`;
@@ -2456,6 +2609,9 @@ function renderDetail() {
       ${subLines.length ? `<div class="detail-subtitle">${subLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
       ${dockSrc ? `<button class="photo-dock" data-action="detail-to-photo" title="Back to the photo" aria-label="Back to the photo"><img id="photoDock" src="${esc(dockSrc)}" alt="" data-error-action="img-hide"></button>` : ''}
     </div>
+    <div id="famStrip">${renderFamilyStrip(f)}</div>
+    <div id="detailStatusBlock">${renderDetailStatusBlock(f, c)}</div>
+    ${renderRelated(f)}
     ${userPhotos.length > 0 ? `<details class="more-details photo-labels-details">
       <summary>Photo labels (${userPhotos.length})</summary>
       <div class="photo-labels">
@@ -2468,79 +2624,6 @@ function renderDetail() {
       `).join('')}
       </div>
     </details>` : ''}
-    <!-- v6.89: metadata pills moved to the header subtitle line under the
-         name; the floating pill band was removed here. -->
-    ${(() => {
-      // v6.65: variant tour. If this figure is part of a variant family
-      // (it has variants, or it IS a variant), render a horizontal strip of
-      // the whole family — parent first, then each variant — with thumbs.
-      // Tapping a member opens its own detail screen; the current member is
-      // highlighted. (v6.93: the "Variant of …" text line was removed — the
-      // strip itself already conveys the family relationship.)
-      const parent = f.variantOf ? figById(f.variantOf) : null;
-      const root = parent || f;
-      const fam = [root, ...figVariants(root.id)];
-      // v6.89.1: only show the strip when there's an actual variant family
-      // (2+ members) — as it behaved before the redesign. A solo figure with
-      // no variants shows nothing here; "Add Variant" lives in the bottom
-      // action bar instead.
-      if (fam.length < 2) return '';
-      const chip = (m) => {
-        const cur = m.id === f.id;
-        const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';  // v7.81: URL-keyed
-        const label = m.id === root.id ? 'Original' : (m.variantName || m.name);
-        const owned = ['owned', 'for-sale'].includes(S.coll[m.id]?.status);   // v8.58: For Sale is still yours
-        return `<div class="variant-chip${cur ? ' current' : ''}" ${cur ? 'aria-current="true"' : `data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(label)}"`}>
-          <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(m.name[0])}">` : `<span>${esc(m.name[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
-          <div class="variant-chip-label">${esc(label)}</div>
-        </div>`;
-      };
-      return `<div class="variant-section">
-        <div class="variant-strip">${fam.map(chip).join('')}<div class="variant-chip variant-chip-add" data-action="add-variant" data-fig-id="${esc(root.id)}" title="Add a variant" role="button" tabindex="0" aria-label="Add a variant">
-          <div class="variant-chip-thumb"><span style="font-size:28px;color:var(--gold)">+</span></div>
-          <div class="variant-chip-label">Add</div>
-        </div></div>
-      </div>`;
-    })()}
-    ${(() => {
-      // v8.21: Origins ↔ vintage links (data.js vintageOriginalOf). Same
-      // chip strip as the variant family above; tapping opens the figure.
-      const orig = vintageOriginalOf(f);
-      const versions = orig ? [] : originsVersionsOf(f);
-      const members = orig ? [orig] : versions;
-      if (!members.length) return '';
-      const title = orig ? 'Vintage original' : `Origins version${versions.length === 1 ? '' : 's'} (${versions.length})`;
-      const short = n => String(n || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim() || n;
-      const sub = m => {
-        const par = (String(m.name || '').match(/\(([^)]*)\)/) || [])[1];
-        return [par || (orig ? '' : (m.group !== 'Action Figures' ? m.group : '')), m.year].filter(Boolean).join(' · ');
-      };
-      const chip = m => relatedChip(m, short(m.name), sub(m), ['owned', 'for-sale'].includes(S.coll[m.id]?.status) ? 'dot' : '');
-      return `<div class="variant-section related-section">
-        <div class="related-title">${title}</div>
-        <div class="variant-strip">${members.map(chip).join('')}</div>
-      </div>`;
-    })()}
-    ${(() => {
-      // v8.35: build-a-figure. A part figure links to its BAF; the BAF lists
-      // the figures it is built from, owned ones ticked, "N of M pieces".
-      const has = m => ['owned', 'for-sale'].includes(S.coll[m.id]?.status);
-      const baf = bafEntryOf(f);
-      if (baf) {
-        return `<div class="variant-section related-section baf-section">
-          <div class="related-title">Build-A-Figure piece${f.bafPart ? ` · ${esc(f.bafPart)}` : ''}</div>
-          <div class="variant-strip">${relatedChip(baf, bafBaseName(baf), 'Build-A-Figure', has(baf) ? 'tick' : '')}</div>
-        </div>`;
-      }
-      const parts = bafPartsOf(f);
-      if (!parts.length) return '';
-      const n = parts.filter(has).length;
-      return `<div class="variant-section related-section baf-section">
-        <div class="related-title">Built from <span class="baf-count${n === parts.length ? ' done' : ''}">${n} of ${parts.length} pieces</span></div>
-        <div class="variant-strip">${parts.map(p => relatedChip(p, p.name, p.bafPart || '', has(p) ? 'tick' : '')).join('')}</div>
-      </div>`;
-    })()}
-    <div id="detailStatusBlock">${renderDetailStatusBlock(f, c)}</div>
     <datalist id="locationSuggestions">
       ${getAllLocations().map(l => `<option value="${esc(l)}"></option>`).join('')}
     </datalist>
@@ -2549,8 +2632,15 @@ function renderDetail() {
   </div>
   ${renderDetailActionBar(f, c)}`;
   if (S.photoViewer) html += renderPhotoViewer();
-  if (S.sheet) html += renderSheet();
+  if (S.sheet && !_over) html += renderSheet();
+  _over?.remove();
   app().innerHTML = html;
+  if (_over) {
+    app().append(_over);
+    if (S.sheet === 'editCopy') _patchEditCopy(); else window.refreshSheetBody?.();
+    const sb = _over.querySelector('.sheet-body');
+    if (sb && _overTop) sb.scrollTop = _overTop;
+  }
 
   // Re-apply visible class to sheet overlay (innerHTML wipes it)
   if (S.sheet) {
@@ -2582,7 +2672,7 @@ function renderDetail() {
   if (carousel && S._heroScroll != null) {
     carousel.scrollLeft = S._heroScroll;
     if (!S.photoViewer) S._heroScroll = null;
-  }
+  } else if (carousel && _left && carousel.childElementCount === _shots) carousel.scrollLeft = _left;
   if (carousel) {
     const dots = document.querySelectorAll('.photo-dot');
     if (dots.length) {

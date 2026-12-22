@@ -28,6 +28,7 @@ import {
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX,
   THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP,
   ln, normalize, esc, jsArg, isSelecting, _clone,
+  SEALED_CONDITIONS,
 } from './state.js';
 import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journalWrite, journalClearOwn } from './idb-store.js';
 import {
@@ -1990,13 +1991,15 @@ window.addCopy = id => {
   // v6.39: stamp acquired with current MM/YYYY for the new copy.
   const d = new Date();
   const stamp = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  c.copies.push({ id: nextCopyId(c), acquired: stamp });
+  const newId = nextCopyId(c);
+  c.copies.push({ id: newId, acquired: stamp });
   S.coll[id] = c;
   saveColl();
   haptic();
   // Re-render just the status block so the new copy card appears
   // without scrolling the detail screen back to top.
   patchDetailStatus();
+  window.openEditCopy?.(id, newId);   // v8.67: straight to its form
 };
 
 window.removeCopy = async (id, copyId) => {
@@ -2210,7 +2213,6 @@ function getAllLocations() {
 //
 // `prevComplete` is the completeness state captured BEFORE the accessory
 // list was mutated. `nextCp` is the migrated copy after the mutation.
-const SEALED_CONDITIONS = new Set(['Mint in Box', 'Mint on Card', 'New/Sealed']);
 function maybeSuggestConditionForCopy(figId, copyId, nextCp, prevComplete) {
   if (!nextCp) return;
   const cond = nextCp.condition || '';

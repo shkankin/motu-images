@@ -35,7 +35,7 @@ import {
 } from './data.js';
 import {
   renderKidsCoreAdminSheet,
-  renderContent, render, appConfirm, renderVendorPicker,
+  renderContent, render, appConfirm, renderVendorPicker, renderEditCopySheet, editCopyTitle,
 } from './render.js';
 import {
   renderQR, renderShareSheet,
@@ -75,6 +75,7 @@ function buildSheetBody() {
   else if (S.sheet === 'wantListView') body = renderWantListViewSheet();
   else if (S.sheet === 'kidsCoreAdmin') body = renderKidsCoreAdminSheet();
   else if (S.sheet === 'accessoryPicker') body = renderAccessoryPickerSheet();
+  else if (S.sheet === 'editCopy') body = renderEditCopySheet();   // v8.67
   else if (S.sheet === 'missingAcc') body = renderMissingAccSheet();   // v8.65
   else if (S.sheet === 'pricing') body = renderPricingSheet();
   else if (S.sheet === 'wishlistHistory') body = renderWishlistHistorySheet();
@@ -112,7 +113,7 @@ window.refreshSheetBody = refreshSheetBody;
 
 function renderSheet() {
   const titles = {filter:'Filter', sort:'Sort By', import:'Backup & Restore', export:'Backup & Restore', backup:'Backup & Restore', missing:'Missing Details', theme:'Theme', menu:'Menu', stats:'Collection Stats', sold:'Sold', offline:'Offline Images', edit:'Edit Figure Info', batch:'Edit Selected Figures', share:'Want List', wantListView:'Want List', kidsCoreAdmin:'Kids Core — Add Figure', accessoryPicker:'Accessories', pricing:'Market values', wishlistHistory:'Viewed Wishlists', about:'About', locations:'Locations',
-    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings', missingAcc: 'Missing Accessories',
+    packEdit: 'Edit Pack', ebaySales: 'eBay Sales', priceWatch: 'Price Watch', ebayListings: 'eBay Listings', missingAcc: 'Missing Accessories', editCopy: editCopyTitle(),
   };
   let body = buildSheetBody();
 
@@ -132,13 +133,13 @@ function renderSheet() {
   const under = hs?.sheet === S.sheet && Array.isArray(hs.under) ? hs.under[hs.under.length - 1] : null;
   const backBtn = under ? `<button class="sheet-back" data-action="sheet-back" aria-label="Back to ${esc(titles[under] || 'the previous screen')}">${icon(ICO.back, 20)}</button>` : '';
 
-  return `<div class="sheet-overlay" id="sheetOverlay" data-action="close-sheet-bg">
+  return `<div class="sheet-overlay" id="sheetOverlay" data-sheet="${esc(S.sheet)}" data-action="close-sheet-bg">
     <div class="sheet-backdrop" aria-hidden="true"></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
       <div class="sheet-handle" aria-hidden="true"><div class="sheet-handle-bar"></div></div>
       <div class="sheet-header">
         ${backBtn}<div class="sheet-title" id="sheetTitle">${titles[S.sheet]||'Options'}</div>
-        <button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>
+        ${S.sheet === 'editCopy' ? '<button class="sheet-done" data-action="close-sheet">Done</button>' : `<button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>`}
       </div>
       <div class="sheet-body">${body}</div>
       ${S.sheet === 'filter' ? `<div class="sheet-footer" id="filterFooter">${_filterFooter()}</div>` : ''}

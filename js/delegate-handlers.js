@@ -489,6 +489,7 @@ registerAll({
   },
   'add-variant':    (e, el, d) => window.addVariant?.(d.figId),
   'add-copy':       (e, el, d) => window.addCopy?.(d.figId),
+  'edit-copy':      (e, el, d) => window.openEditCopy?.(d.figId, d.copyId),   // v8.67
   'open-af411':     (e, el, d) => { e.preventDefault(); window.openAF411?.(d.figId); },
   'open-figure-editor': (e, el, d) => window.openFigureEditor?.(d.figId),
 
@@ -685,7 +686,7 @@ registerAll({
 
   // Copy card field changes — commit to store
   // v8.29 (UI review #5): For Sale switch in the Owned card.
-  'toggle-for-sale': (e, el, d) => { if (d.figId) window.setStatus?.(d.figId, el.checked ? 'for-sale' : 'owned'); },
+  'toggle-for-sale': (e, el, d) => { if (d.figId) { window.setStatus?.(d.figId, el.checked ? 'for-sale' : 'owned'); window.patchDetailStatus?.(); } },
   'update-copy-field': (e, el, d) => {
     if (el.tagName === 'SELECT') el.classList.toggle('is-empty', !el.value);   // v8.28 (UI review #7)
     // v7.90: refuse a future/invalid acquired date and put the old value back,

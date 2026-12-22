@@ -30,7 +30,7 @@
 // runs on next access. Stale-while-revalidate so users never wait.
 // ════════════════════════════════════════════════════════════════════
 
-import { S, store, esc } from './state.js';
+import { S, store, esc, SEALED_CONDITIONS } from './state.js';
 import { bigGet, bigSet, idbAvailable, isHydrated } from './idb-store.js';
 
 const BACKEND_KEY = 'motu-pricing-backend';
@@ -449,6 +449,18 @@ function _askingOf(d) {
 }
 // A figure's value: what it sells for when known, else what it's listed at.
 function _valueOf(d) { return _soldOf(d) || _askingOf(d); }
+const _mid = b => { const p = b && (Number.isFinite(b.median) ? b.median : b.avg); return Number.isFinite(p) && p > 0 ? p : null; };
+const _isPriced = f => !!f?.id && isPricingConfigured() && f.source !== 'custom-local' && !String(f.source || '').startsWith('pack:');
+// v8.67: which eBay price a copy goes by. No condition set, no answer.
+const _kindOf = cond => !cond ? '' : SEALED_CONDITIONS.has(cond) ? 'sealed' : 'loose';
+// About what a copy in this condition goes for: a number, 'loading', or null.
+export function copyWorth(f, cond) {
+  const k = _kindOf(cond);
+  if (!k || !_isPriced(f)) return null;
+  const d = getCachedPricing(f.id, { anyAge: true })?.data;
+  if (!d) return _mkFailed.has(f.id) ? null : 'loading';
+  return _mid(_soldOf(d)?.[k]) ?? _mid(_askingOf(d)?.[k]);
+}
 
 // v8.11: the figure screen's eBay line, for every figure (not only For Sale) —
 // sealed and loose side by side, for buying and trading at shows. It fills in
@@ -470,8 +482,7 @@ function _ageText(iso) {
 const fmt = n => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // v8.60: $1,240.95
 const _ICO_REFRESH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>';
 export function renderMarketLine(f) {
-  if (!f || !f.id || !isPricingConfigured()) return '';
-  if (f.source === 'custom-local' || String(f.source || '').startsWith('pack:')) return '';
+  if (!_isPriced(f)) return '';
   const cached = getCachedPricing(f.id, { anyAge: true });
   const meta = { line: f.line, wave: f.wave, year: f.year };
   if ((!cached || !cached.fresh) && !_fetched.has(f.id) && !_inflight.has(f.id)) {
@@ -513,13 +524,16 @@ export function renderMarketLine(f) {
   const now = onSold ? soldB : askB, other = onSold ? askB : soldB;
   const word = onSold ? 'sale' : 'listing';
   const price = b => fmt(Number.isFinite(b.median) ? b.median : b.avg);
+  // v8.67: the tile your copy goes by is outlined.
+  const own = S.coll[f.id], mine = new Set(own?.status === 'owned' || own?.status === 'for-sale' ? (own.copies || []).map(cp => _kindOf(cp.condition)) : []);
   const tile = ([k, label]) => {
-    const b = now?.[k], o = other?.[k];
+    const b = now?.[k], o = other?.[k], tr = b ? _trend(f.id, onSold ? 's' : 'a', k) : null;
     // v8.27 (review #82): a price from ONE listing stands out — one outlier
     // could otherwise pass for a market value.
-    return `<div class="mk-tile">
+    return `<div class="mk-tile${mine.has(k) ? ' mine' : ''}">
       <div class="mk-top"><span class="mk-cond">${label}</span><span class="mk-n${b?.n === 1 ? ' mk-one' : ''}">${b ? pl(b.n, word) : d ? `no ${word}s` : ''}</span></div>
-      <div class="mk-price${b ? '' : ' mk-none'}">${b ? price(b) : d ? '—' : '…'}</div>
+      <div class="mk-pr"><div class="mk-price${b ? '' : ' mk-none'}">${b ? price(b) : d ? '—' : '…'}</div>${tr && longest < 9 ? tr.line : ''}</div>
+      ${tr ? tr.text : ''}
       ${tabs ? `<div class="mk-alt">${onSold ? 'Asking' : 'Sold'} <b>${o ? price(o) : '—'}</b></div>` : ''}
     </div>`;
   };
@@ -843,7 +857,7 @@ export function getCachedPriceInfo(fig) {
 // ── v6.69: price history + sparkline ────────────────────────────────
 // Every successful fetch appends a daily {d, p} point per figure (same-day
 // fetches overwrite; capped at 40 points ≈ a year of weekly checks). The
-// detail screen renders an inline sparkline once 3+ points exist.
+// figure screen draws them as a trend once there are 3 (_trend).
 // localStorage motu-pricing-history = { [figId]: [{d:'YYYY-MM-DD', p:number}] }
 const HISTORY_KEY = 'motu-pricing-history';
 const HISTORY_CAP = 40;
@@ -866,29 +880,35 @@ function _recordHistory(figId, raw, line) {
   const arr = h[figId] || (h[figId] = []);
   const day = new Date().toISOString().slice(0, 10);
   const last = arr[arr.length - 1];
-  if (last && last.d === day) last.p = price;
-  else arr.push({ d: day, p: price });
+  // v8.67: all four prices, [sealed, loose] asking (a) and sold (s). p alone can't
+  // be drawn as a trend: it moves between asking and sold, sealed and loose.
+  const pt = { d: day, p: price }, both = b => [_mid(b.sealed), _mid(b.loose)];
+  if (_askingOf(raw)) pt.a = both(_askingOf(raw));
+  if (_soldOf(raw)) pt.s = both(_soldOf(raw));
+  if (last && last.d === day) arr[arr.length - 1] = pt;
+  else arr.push(pt);
   if (arr.length > HISTORY_CAP) arr.splice(0, arr.length - HISTORY_CAP);
   _schedulePriceSave(HISTORY_KEY);   // v8.25 (#65): coalesced (v7.44: IDB-backed)
 }
 export function getPriceHistory(figId) {
   return _loadHistory()[figId] || [];
 }
-// Tiny inline SVG sparkline (64×16). Returns '' below 3 points. Stroke is
-// green/red by overall trend so the price direction reads at a glance.
-export function renderSparkline(figId) {
-  const pts = getPriceHistory(figId);
-  if (pts.length < 3) return '';
-  const W = 64, H = 16, P = 2;
-  const ps = pts.map(x => x.p);
-  const min = Math.min(...ps), max = Math.max(...ps);
-  const span = (max - min) || 1;
-  const step = (W - 2 * P) / (pts.length - 1);
-  const poly = ps.map((p, i) =>
-    `${(P + i * step).toFixed(1)},${(H - P - ((p - min) / span) * (H - 2 * P)).toFixed(1)}`).join(' ');
-  const up = ps[ps.length - 1] >= ps[0];
-  const col = up ? 'var(--gn)' : 'var(--rd)';
-  return `<svg class="mv-spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="vertical-align:-3px;margin-left:6px" aria-label="price trend"><polyline points="${poly}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+// v8.67: the trend on a price tile (figure screen): a small line and "▲ $4 since
+// June", once this price has been seen on three days. Points saved before v8.67
+// have no a/s, so they're left out (see _recordHistory). which: 'sealed' | 'loose'.
+function _trend(figId, kind, which) {
+  const i = which === 'sealed' ? 0 : 1;
+  const pts = getPriceHistory(figId).filter(x => x?.[kind]?.[i] > 0).map(x => ({ d: x.d, p: x[kind][i] }));
+  if (pts.length < 3) return null;
+  const ps = pts.map(x => x.p), min = Math.min(...ps), span = Math.max(...ps) - min, diff = Math.round(ps[ps.length - 1] - ps[0]);
+  const xy = ps.map((p, n) => `${(2 + n * 58 / (ps.length - 1)).toFixed(1)},${(span ? 21 - (p - min) / span * 18 : 12).toFixed(1)}`).join(' ');
+  const from = new Date(pts[0].d + 'T12:00'), days = (Date.now() - from) / 86400000;
+  const since = from.toLocaleDateString('en-US', days < 60 ? { month: 'short', day: 'numeric' } : days < 330 ? { month: 'long' } : { month: 'short', year: 'numeric' });
+  const cls = diff > 0 ? ' up' : diff < 0 ? ' down' : '';
+  return {
+    line: `<svg class="mk-spark${cls}" viewBox="0 0 62 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${xy}"/></svg>`,
+    text: `<div class="mk-tr${cls}">${diff ? `<span aria-hidden="true">${diff > 0 ? '▲' : '▼'}</span><span class="sr-only">${diff > 0 ? 'Up' : 'Down'}</span> $${Math.abs(diff).toLocaleString('en-US')}` : 'Steady'} since ${since}</div>`,
+  };
 }
 
 // Inline action — exposed to inline-onclick. Forces a fresh fetch.

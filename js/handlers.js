@@ -144,6 +144,7 @@ window.markCopySold = async (figId, copyId) => {
     toast('↩ Sale undone');
     if (S.screen === 'figure') render(); else if (!patchFigRow(figId)) render();
   });
+  if (window.closeEditCopy?.()) return;   // v8.67: sold from its Edit sheet, and closing that redraws
   if (newCopies.length === 0 && S.screen === 'figure') render();
   else window.patchDetailStatus?.();
 };
@@ -1019,8 +1020,9 @@ window.addEventListener('popstate', e => {
         _resumeSheet();
         return;
       }
+      const was = S.sheet;
       S.sheet = null;
-      render();
+      if (!window.dropDetailSheet?.(was)) render();   // v8.67
       // v7.88 A11Y-03: return focus to whatever opened the sheet. Without
       // this, focus fell back to <body> on close and a keyboard user was
       // dumped at the top of the page, losing their place in a long list.
