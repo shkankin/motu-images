@@ -2842,6 +2842,181 @@
    "to": "he-man-200x-4215",
    "as": "known",
    "on": "2026-12-21"
+  },
+  "creations:7055080259789": {
+   "sku": "HGW45",
+   "upc": "194735059010",
+   "to": "he-man-40th-anniversary-4-pack-5058",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:7026094112973": {
+   "sku": "HNY66",
+   "upc": "194735153459",
+   "to": "manual-collector-motu-skeletors-stronghold-hny66",
+   "as": "new",
+   "on": "2026-12-22"
+  },
+  "creations:6997849735373": {
+   "sku": "HDR92",
+   "upc": "194735030811",
+   "to": "he-man-anti-eternia-3712",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6997849407693": {
+   "sku": "HDR37",
+   "upc": "194735030194",
+   "to": "viking-he-man-4068",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6997849243853": {
+   "sku": "GYY41",
+   "upc": "887961982947",
+   "to": "savage-he-man-and-orko-deluxe-3464",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6983042990285": {
+   "sku": "HDY26",
+   "upc": "194735035090",
+   "to": "kol-darr-4263",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6964480508109": {
+   "sku": "HMW65",
+   "upc": "194735133796",
+   "to": "manual-madsaki-skeletor-statue-hmw65",
+   "as": "new",
+   "on": "2026-12-22"
+  },
+  "creations:6949077876941": {
+   "sku": "GRM88",
+   "upc": "887961908077",
+   "to": "manual-hot-wheels-character-cars-5-pk-grm88",
+   "as": "rejected",
+   "on": "2026-12-22"
+  },
+  "creations:6680748228813": {
+   "sku": "GPM07",
+   "upc": "887961890075",
+   "to": "manual-hot-wheels-wind-raider-vs-land-shark-gpm07",
+   "as": "new",
+   "on": "2026-12-22"
+  },
+  "creations:6920645574861": {
+   "sku": "GXP44",
+   "upc": "887961960242",
+   "to": "castle-grayskull-2411",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920645116109": {
+   "sku": "HDT26",
+   "upc": "194735030927",
+   "to": "stridor-3276",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920644231373": {
+   "sku": "HDT22",
+   "upc": "194735030910",
+   "to": "flying-fist-he-man-deluxe-3342",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920643772621": {
+   "sku": "HDR36",
+   "upc": "194735030408",
+   "to": "stinkor-3347",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920641937613": {
+   "sku": "GYV18",
+   "upc": "887961979930",
+   "to": "battle-cat-deluxe-2742",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920641347789": {
+   "sku": "GYV17",
+   "upc": "887961979923",
+   "to": "skelegod-deluxe-2740",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6920640102605": {
+   "sku": "HDR33",
+   "upc": "194735030293",
+   "to": "scareglow-4078",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6760352973005": {
+   "sku": "HBT91",
+   "upc": "194735001743",
+   "to": "tri-klops-mini-comic-3243",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6760388591821": {
+   "sku": "HCB10",
+   "upc": "194735005857",
+   "to": "manual-mysteries-of-castle-grayskull-deluxe-accessories-pack-hcb10",
+   "as": "new",
+   "on": "2026-12-22"
+  },
+  "creations:6760357855437": {
+   "sku": "HCB09",
+   "upc": "194735005888",
+   "to": "faker-and-dupli-cat-2445",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6760354709709": {
+   "sku": "HCB08",
+   "upc": "194735005871",
+   "to": "evil-horde-multi-pack-2444",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "creations:6760352317645": {
+   "sku": "HDY30",
+   "upc": "194735035120",
+   "to": "sun-man-creations-3244",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "shop:15636286013805": {
+   "sku": "JKJ22",
+   "upc": "194735350728",
+   "to": "manual-collector-level-heroes-and-villains-jkj22",
+   "as": "new",
+   "on": "2026-12-22"
+  },
+  "shop:15538900435309": {
+   "sku": "JPL89",
+   "upc": "194735410453",
+   "to": "manual-trap-jaw-mw1ipuv9",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "shop:15538902073709": {
+   "sku": "JPL88",
+   "upc": "194735410491",
+   "to": "manual-evil-lyn-mw1ivj2v",
+   "as": "known",
+   "on": "2026-12-22"
+  },
+  "shop:15538900795757": {
+   "sku": "JPL87",
+   "upc": "194735410415",
+   "to": "manual-he-man-jpl87",
+   "as": "new",
+   "on": "2026-12-22"
   }
  },
  "refused": {}

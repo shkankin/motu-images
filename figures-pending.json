@@ -1,5 +1,33 @@
 [
   {
+    "id": "manual-mysteries-of-castle-grayskull-deluxe-accessories-pack-hcb10",
+    "name": "Mysteries of Castle Grayskull Deluxe Accessories Pack",
+    "sourceName": "Mysteries of Castle Grayskull Deluxe Accessories Pack",
+    "line": "origins",
+    "sourceLine": "origins",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 30,
+    "slug": "mysteries-of-castle-grayskull-deluxe-accessories-pack-hcb10",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951215,
+    "_sourceTitle": "Masters of the Universe Origins Mysteries of Castle Grayskull Deluxe Accessories Pack",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/masters-of-the-universe-origins-mysteries-of-castle-grayskull-deluxe-accessories-pack",
+        "price": 30,
+        "upc": "194735005857",
+        "sku": "HCB10",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "194735005857"
+  },
+  {
     "id": "manual-he-man-vs-skeletor-40th-anniversary-hgw43",
     "name": "He-Man vs Skeletor 40th Anniversary",
     "sourceName": "He-Man vs Skeletor 40th Anniversary",
@@ -26,6 +54,34 @@
       }
     ],
     "upc": "194735059065"
+  },
+  {
+    "id": "manual-collector-level-heroes-and-villains-jkj22",
+    "name": "Collector-Level Heroes & Villains",
+    "sourceName": "Collector-Level Heroes & Villains",
+    "line": "chronicles",
+    "sourceLine": "chronicles",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 0,
+    "slug": "collector-level-heroes-and-villains-jkj22",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951228,
+    "_sourceTitle": "Masters Of The Universe Chronicles 6.5 Inch Action Figures, Collector-Level Heroes & Villains",
+    "_sources": [
+      {
+        "store": "Mattel Shop",
+        "url": "https://shop.mattel.com/products/masters-of-the-universe-chronicles-action-figure-assortment-jkj22",
+        "price": 26.99,
+        "upc": "194735350728",
+        "sku": "JKJ22",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "194735350728"
   },
   {
     "id": "manual-anti-eternia-he-man-english-card-r9ybgw0y",
@@ -1254,6 +1310,37 @@
     "source": "manual"
   },
   {
+    "id": "manual-collector-motu-skeletors-stronghold-hny66",
+    "name": "Collector MOTU: Skeletor’s Stronghold",
+    "sourceName": "Collector MOTU: Skeletor’s Stronghold",
+    "line": "cross-brand",
+    "sourceLine": "cross-brand",
+    "group": "Little People",
+    "sourceGroup": "Little People",
+    "wave": "",
+    "year": null,
+    "retail": 30,
+    "slug": "collector-motu-skeletors-stronghold-hny66",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951185,
+    "_sourceTitle": "Little People Collector MOTU: Skeletor’s Stronghold",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/little-people-collector-motu-figurines-hny66",
+        "price": 30,
+        "upc": "194735153459",
+        "sku": "HNY66",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "194735153459",
+    "_maybeSame": [
+      "manual-motu-skeletor-s-stronghold-gn3k2r3r"
+    ]
+  },
+  {
     "id": "manual-fall-guys-x-4-pack-hpg39",
     "name": "Fall Guys x 4-Pack",
     "sourceName": "Fall Guys x 4-Pack",
@@ -1282,6 +1369,40 @@
     "upc": "194735158195"
   },
   {
+    "id": "manual-he-man-jpl87",
+    "name": "He-Man",
+    "sourceName": "He-Man",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 0,
+    "slug": "he-man-jpl87",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951234,
+    "_sourceTitle": "Masters Of The Universe He-Man Action Figure, 5.5 Inch, Glow-In-The-Dark Sword Accessory",
+    "_sources": [
+      {
+        "store": "Mattel Shop",
+        "url": "https://shop.mattel.com/products/masters-of-the-universe-battle-of-subternia-he-man-action-figure-jpl87",
+        "price": 9.99,
+        "upc": "194735410415",
+        "sku": "JPL87",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "194735410415",
+    "_maybeSame": [
+      "manual-he-man-mw1itunj",
+      "manual-he-man-mw1izjpi",
+      "he-man-reissue-13228",
+      "he-man-deluxe-2-0-timed-edition-13630"
+    ]
+  },
+  {
     "id": "manual-he-man-be-rbrick-100-and-400-hrn37",
     "name": "He-Man BE@RBRICK 100% & 400%",
     "sourceName": "He-Man BE@RBRICK 100% & 400%",
@@ -1308,6 +1429,62 @@
       }
     ],
     "upc": "194735181773"
+  },
+  {
+    "id": "manual-hot-wheels-wind-raider-vs-land-shark-gpm07",
+    "name": "Hot Wheels Wind Raider vs. Land Shark",
+    "sourceName": "Hot Wheels Wind Raider vs. Land Shark",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 35,
+    "slug": "hot-wheels-wind-raider-vs-land-shark-gpm07",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951198,
+    "_sourceTitle": "Hot Wheels Masters of the Universe Wind Raider vs. Land Shark",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/hot-wheels-masters-of-the-universe-wind-raider-vs-land-shark-gpm07",
+        "price": 35,
+        "upc": "887961890075",
+        "sku": "GPM07",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "887961890075"
+  },
+  {
+    "id": "manual-madsaki-skeletor-statue-hmw65",
+    "name": "Madsaki Skeletor Statue",
+    "sourceName": "Madsaki Skeletor Statue",
+    "line": "",
+    "sourceLine": "",
+    "group": "",
+    "sourceGroup": "",
+    "wave": "",
+    "year": null,
+    "retail": 400,
+    "slug": "madsaki-skeletor-statue-hmw65",
+    "faction": "",
+    "source": "retail",
+    "_addedToPending": 1797951196,
+    "_sourceTitle": "Madsaki Masters of the Universe Skeletor Statue",
+    "_sources": [
+      {
+        "store": "Mattel Creations",
+        "url": "https://creations.mattel.com/products/madsaki-masters-of-the-universe-skeletor-statue-hmw65",
+        "price": 400,
+        "upc": "194735133796",
+        "sku": "HMW65",
+        "seen": "2026-12-22"
+      }
+    ],
+    "upc": "194735133796"
   },
   {
     "id": "manual-skeletor-be-rbrick-100-and-400-hrn38",
