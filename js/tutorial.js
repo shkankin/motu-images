@@ -32,12 +32,12 @@ const _row = id => id && document.querySelector(`.fig-row[data-fig-id="${CSS.esc
 const STEPS = [
   {
     title: () => 'Add a figure you own',
-    text: () => 'Search for it by name, then tap <strong>+ Own</strong> next to it.',
+    text: () => `Search for it by name, then tap ${S.viewMode === 'grid' ? 'the <strong>+</strong> under its picture' : '<strong>+ Own</strong> next to it'}.`,
     done: () => {
       tour.fig = _mine().find(id => !tour.had.has(id)) || null;
       return !!tour.fig;
     },
-    ring: () => S.search ? document.querySelector('.own-chip.st-none') : S.screen === 'main' ? document.querySelector('.search-wrap') : null,
+    ring: () => S.screen !== 'main' ? null : document.querySelector(S.search ? '#contentArea [data-action="set-status-owned"]' : '.search-wrap'),
   },
   {
     title: () => !tour.fig ? 'Open a figure' : `${_name()} is ${_wanted() ? 'on your wishlist' : _status(tour.fig) === 'ordered' ? 'marked as ordered' : 'in your collection'}`,

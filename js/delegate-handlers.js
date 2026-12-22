@@ -460,6 +460,7 @@ registerAll({
   'open-accessory-picker': (e, el, d) => window.openAccessoryPicker?.(d.figId, d.copyId),
   'add-accessory':     (e, el, d) => window.addAccessory?.(d.figId, d.copyId, d.accName),
   'mark-copy-sold':    (e, el, d) => window.markCopySold?.(d.figId, d.copyId),
+  'ctx-sold':          (e, el, d) => { window.dismissContextMenu?.(); window.markCopySold?.(d.figId, d.copyId); },   // v8.77
   'open-copy-photo':   (e, el, d) => {
     const n = parseInt(d.photoN, 10);
     window.openCopyPhoto?.(d.figId, isNaN(n) ? 0 : n);

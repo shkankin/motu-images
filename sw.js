@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.77 changelog:
+//   • CACHE bumped to v8.77. No service-worker logic change.
+//   • Sold… is in the menu of a figure's Owned or For Sale button: type the
+//     price and it's logged, without opening the figure. With several copies it
+//     stays under Edit, where you pick the one that sold.
+//   • The sold price opens the number keyboard.
+//
 // v8.76 changelog:
 //   • CACHE bumped to v8.76. No service-worker logic change.
 //   • The tour is new. A small card says one thing to do and the app stays
@@ -3024,7 +3031,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.76';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.77';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

@@ -111,7 +111,7 @@ window.markCopySold = async (figId, copyId) => {
   const cp = c.copies.find(x => x.id === copyId);
   if (!cp) return;
   const raw = await appPromptText(`Sold price for “${f.name}”`, {
-    placeholder: 'e.g. 45.00', ok: 'Mark sold', value: cp.asking ? String(cp.asking) : '',
+    placeholder: 'e.g. 45.00', ok: 'Mark sold', value: cp.asking ? String(cp.asking) : '', mode: 'decimal',
   });
   if (raw == null) return;
   const price = parseFloat(String(raw).replace(/[$,\s]/g, ''));
@@ -158,7 +158,7 @@ window.markCopySold = async (figId, copyId) => {
     if (S.screen === 'figure') render(); else if (!patchFigRow(figId)) render();
   });
   if (window.closeEditCopy?.()) return;   // v8.67: sold from its Edit sheet, and closing that redraws
-  if (newCopies.length === 0 && S.screen === 'figure') render();
+  if (S.screen !== 'figure' || newCopies.length === 0) render();   // v8.77: or from a list
   else window.patchDetailStatus?.();
 };
 
@@ -817,6 +817,13 @@ function showContextMenu(figId, x, y, btn) {
       ${active ? '✓ ' : ''}${label}
     </button>`;
   });
+  // v8.77: sold, without going through the figure's Edit. With several copies, that's
+  // still the way: you pick the one that sold there.
+  if ((c.status === 'owned' || c.status === 'for-sale') && c.copies?.length === 1) {
+    items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-sold" data-fig-id="${eFigId}" data-copy-id="${esc(String(c.copies[0].id))}">
+      <span class="ctx-dot" style="background:var(--gold)"></span>Sold…
+    </button>`;
+  }
   if (c.status) {
     items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="clear" style="color:var(--t3)">
       <span class="ctx-dot" style="background:var(--bd)"></span>${btn ? 'Remove' : 'Clear status'}
@@ -2074,8 +2081,7 @@ window.dismissContextMenu = dismissContextMenu;
 
 // v6.27: keyboard shortcuts. "/" focuses search from anywhere (unless an input
 // already has focus); Escape clears search if active. Doesn't conflict with
-// the tutorial's keydown handler — that runs in capture phase only while the
-// tutorial overlay is open.
+// the tour's Escape — that runs in capture phase, only while its card shows.
 document.addEventListener('keydown', e => {
   // v8.54 (audit): Escape closes the long-press menu and a figure's More menu.
   if (e.key === 'Escape') {
@@ -2118,7 +2124,6 @@ document.addEventListener('keydown', e => {
   // viewer above carried the same false comment until v6.30.)
   // Escape closes; Tab/Shift+Tab are trapped inside the panel so focus can't
   // escape to the page behind a modal. Everything else is still ignored.
-  // The tutorial keeps its own capture-phase handler and is unaffected.
   if (S.sheet) {
     const panel = document.querySelector('#sheetOverlay .sheet-panel');
     if (e.key === 'Escape') {

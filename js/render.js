@@ -217,14 +217,14 @@ function appConfirm(message, {danger = false, ok = 'Confirm', cancel = 'Cancel'}
 
 // v6.66: text-input sibling of appConfirm. Resolves with the entered string,
 // or null on cancel. Used by Add Variant; generic enough for future prompts.
-function appPromptText(message, {placeholder = '', ok = 'OK', cancel = 'Cancel', value = ''} = {}) {
+function appPromptText(message, {placeholder = '', ok = 'OK', cancel = 'Cancel', value = '', mode = ''} = {}) {
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(16px + var(--safe-bottom,0px))';
     overlay.innerHTML = `
       <div style="width:100%;max-width:480px;background:var(--bg2);border-radius:20px 20px 16px 16px;padding:22px 20px 12px;box-shadow:0 -4px 32px rgba(0,0,0,.4)">
         <div data-dlg-msg style="font-size:15px;color:var(--t1);line-height:1.5;margin-bottom:14px;text-align:center">${esc(message)}</div>
-        <input autocomplete="off" id="appPromptInput" type="text" placeholder="${esc(placeholder)}" value="${esc(value)}" maxlength="40"
+        <input autocomplete="off" id="appPromptInput" type="text"${mode ? ` inputmode="${mode}"` : ''} placeholder="${esc(placeholder)}" value="${esc(value)}" maxlength="40"
                style="width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:16px;border-radius:12px;border:1px solid var(--bd);background:var(--bg3);color:var(--t1);font-size:15px">
         <div style="display:flex;gap:10px">
           <button id="appPromptCancel" class="btn btn-block btn-quiet" style="flex:1">${esc(cancel)}</button>
@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.76</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.77</span></div>
         </div>
       </div>
       <div class="header-actions">
