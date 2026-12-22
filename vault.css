@@ -993,6 +993,8 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
 .fig-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin: 0 0 0 -8px; padding: 0 8px; border-radius: 10px; color: var(--t2); font-size: 13px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
 @media (max-width: 360px) { .count-spent { display: none; } }
+.count-btn { max-width: 100%; }
+.count-btn span { overflow: hidden; text-overflow: ellipsis; }
 .count-btn svg { color: var(--t3); flex-shrink: 0; }
 .count-btn.on, .count-btn.on svg { color: var(--acc-ink, var(--acc)); }
 
@@ -2556,8 +2558,9 @@ details.more-details[open] { padding-bottom: 12px; }
   z-index: 2;
 }
 /* the text keeps clear of the × and of the mascot below it */
-.onboard-banner > div:first-child { padding-right: 28px; padding-bottom: 4px; }
-.onboard-banner [data-action="start-tutorial"] { margin-right: 96px; }
+.onboard-banner > div:first-child { flex: 1; position: relative; z-index: 1; padding: 0 96px 2px 0; font-size: 15px; }
+.onboard-banner strong { color: var(--t1); }
+.onboard-go { margin-top: 10px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--acc-fill, var(--acc)); color: var(--btn-t); font-size: 14px; font-weight: 700; }
 .photo-main-label { font-size: 10px; font-weight: 700; margin-left: 3px; letter-spacing: .04em; text-transform: uppercase; }
 .offline-banner {
   position: fixed;
@@ -2736,7 +2739,6 @@ details.more-details[open] { padding-bottom: 12px; }
 .ctx-menu-overlay.light { background: rgba(0,0,0,.32); backdrop-filter: none; }
 .ctx-menu-overlay.light .ctx-menu { min-width: 190px; transform-origin: top right; }
 .ctx-menu-overlay.light .ctx-menu-item { min-height: 48px; }
-body:has(#tutorialOverlay) .ctx-menu-overlay { z-index: 9002; }
 .ctx-n { margin-left: auto; padding-left: 18px; color: var(--t3); font-weight: 500; font-variant-numeric: tabular-nums; }
 .ctx-menu-sep {
   height: 1px; background: var(--bd); margin: 0;
@@ -3384,340 +3386,38 @@ html {
 }
 
 
-/* ── Tutorial Walkthrough (v6.20) ────────────────────────────────── */
-/* The overlay is a positioned-and-sized box around the spotlight target.
-   Its giant box-shadow (9999px) darkens everything outside the box. The
-   box itself stays transparent, creating the spotlight cutout effect.
-   Pulsing animation on the outline draws the eye to the target. */
-.tutorial-overlay {
-  position: fixed;
-  z-index: 9000;
-  border-radius: 8px;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65);
-  pointer-events: none;
-  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
-  outline: 3px solid var(--acc);
-  outline-offset: 3px;
+/* ── The tour (v8.76): a card above the bottom bar, see tutorial.js ─ */
+.tour-card {
+  position: fixed; left: 12px; right: 12px; z-index: 150;
+  max-width: 440px; margin: 0 auto; padding: 14px 16px 8px;
+  background: var(--bg2); color: var(--t1);
+  border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--bd)); border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  transition: bottom .2s ease; animation: tourIn .22s ease-out;
 }
-.tutorial-overlay.no-target {
-  border-radius: 0;
-  outline: none;
-}
-.tutorial-overlay.pulse {
-  animation: tutorialPulse 1.6s ease-in-out infinite;
-}
-@keyframes tutorialPulse {
-  0%, 100% {
-    outline-width: 3px;
-    outline-color: var(--acc);
-    box-shadow:
-      0 0 0 9999px rgba(0, 0, 0, 0.65),
-      0 0 0 0 color-mix(in srgb, var(--acc) 60%, transparent);
-  }
-  50% {
-    outline-width: 4px;
-    outline-color: color-mix(in srgb, var(--acc) 100%, white 20%);
-    box-shadow:
-      0 0 0 9999px rgba(0, 0, 0, 0.65),
-      0 0 0 14px color-mix(in srgb, var(--acc) 0%, transparent);
-  }
-}
-
-.tutorial-tooltip {
-  position: fixed;
-  z-index: 9001;
-  max-width: 420px;
-  margin: 0 auto;
-  background: #1a1a24;
-  color: var(--t1);
-  border: 2px solid var(--acc);
-  border-radius: 14px;
-  padding: 20px 22px 16px;
-  box-shadow:
-    0 0 0 4px rgba(245,200,66,0.08),
-    0 12px 40px rgba(0,0,0,0.7);
-  font-size: 16px;
-  line-height: 1.6;
-  animation: tutorialIn 0.2s ease-out;
-}
-@keyframes tutorialIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Arrow indicator — points at the spotlight target so the tooltip-to-target
-   relationship is unambiguous even when they're far apart. */
-.tutorial-tooltip:is(.arrow-up, .arrow-down)::after {   /* v8.70: without a direction it drew a small white square */
-  content: "";
-  position: absolute;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  pointer-events: none;
-}
-.tutorial-tooltip.arrow-down::after {
-  bottom: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 10px 9px 0 9px;
-  border-color: #1a1a24 transparent transparent transparent;
-}
-.tutorial-tooltip.arrow-up::after {
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 0 9px 10px 9px;
-  border-color: transparent transparent #1a1a24 transparent;
-}
-
-.tutorial-step-count {
-  font-size: 11px;
-  color: var(--acc);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  margin-bottom: 8px;
-}
-.tutorial-text {
-  color: #e8e8f0;
-  margin-bottom: 16px;
-  font-size: 16px;
-  line-height: 1.6;
-}
-.tutorial-text strong {
-  color: var(--acc);
-  font-weight: 700;
-}
-
-/* Cycle demo checklist */
-.cycle-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 12px 0 8px;
-  padding: 10px 12px;
-  background: var(--bg3);
-  border-radius: 10px;
-}
-.cycle-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  opacity: 0.45;
-  transition: opacity 0.2s ease;
-}
-.cycle-row.seen {
-  opacity: 1;
-}
-.cycle-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  border: 1.5px solid rgba(255,255,255,0.15);
-}
-.cycle-row.seen .cycle-dot {
-  border-color: rgba(255,255,255,0.5);
-  box-shadow: 0 0 6px currentColor;
-}
-.cycle-label {
-  flex: 1;
-  color: var(--t1);
-}
-.cycle-check {
-  color: #34d399;
-  font-weight: 700;
-  font-size: 14px;
-  /* v6.23: pre-rendered on every row but invisible until the parent
-     gets .seen. opacity transition gives a smooth fade-in per tap and,
-     more importantly, eliminates the per-tap DOM mutation that the
-     v7.00 implementation produced (each tap added then removed
-     a child node, contributing to the inter-tap flash). */
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.cycle-row.seen .cycle-check {
-  opacity: 1;
-}
-/* Headline classes — split into base + state-modifier so we can update
-   text in place without rebuilding the element. v6.23 (revised): the
-   first attempt at fixing modal-jump used min-height: 60px with flex
-   centering, which on shorter messages parked the text in the vertical
-   middle of the reserved space — visually reading as a layout bug.
-   The new approach reserves space for ~2 lines (the longest message
-   wraps to 2 on a typical phone), text aligns to the top of the
-   reserved area, and any unused space sits below as a small gap before
-   the cycle-list. */
-.cycle-headline {
-  font-size: 14px;
-  color: var(--t1);
-  margin-bottom: 8px;
-  line-height: 1.4;
-  /* Reserve ~2 lines (line-height 1.4 × 14px ≈ 20px per line). The
-     longest current message ("Tap the highlighted circle to cycle
-     through statuses.") wraps to 2 lines on ~340px content width;
-     the shorter ones get a small empty strip below the text. */
-  min-height: 2.8em;
-}
-.cycle-headline.tutorial-cycle-done {
-  color: var(--gn, #34d399);
-  font-weight: 600;
-}
-.cycle-headline.tutorial-cycle-progress {
-  color: var(--t1);
-}
-.cycle-tip {
-  font-size: 12px;
-  color: var(--t3);
-  font-style: italic;
-  margin-top: 8px;
-}
-
-.tutorial-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  align-items: center;
-}
-.tutorial-skip {
-  background: transparent;
-  color: var(--t3);
-  border: 1px solid var(--bd);
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-}
-.tutorial-next {
-  background: var(--acc);
-  color: var(--btn-t);
-  border: none;
-  padding: 8px 18px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-/* Step 3 detail-screen tooltip: translucent + compact so the detail
-   content underneath is still visible. The user can read & scroll the
-   real screen while seeing the tour prompt. */
-.tutorial-tooltip.compact {
-  background: color-mix(in srgb, var(--bg2) 88%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  padding: 10px 14px 8px;
-  font-size: 13px;
-}
-.tutorial-tooltip.compact .tutorial-text {
-  margin-bottom: 8px;
-}
-.tutorial-tooltip.compact .tutorial-step-count {
-  margin-bottom: 4px;
-}
-/* ════════════════════════════════════════════════════════════════════
-   MOTU Vault — tutorial v7.00 CSS additions
-   ────────────────────────────────────────────────────────────────────
-   Append the rules below to the end of vault.css. They:
-     • Replace the inline status-color styles with class-based colors
-       (forced-colors-safe, themable, no inline style).
-     • Add visible focus indicators to the dialog buttons (WCAG 2.4.7).
-     • Add the new Back button styling.
-     • Disable the Next button visually when not ready.
-     • Add a hint variant for the "Looking for…" message.
-     • Add a celebratory style for the cycle-demo completion headline.
-     • Cover prefers-reduced-motion edge cases (the global universal
-       @media block at line 2596 already handles most animation kills,
-       but the spotlight pulse needs an explicit no-pulse path because
-       JS adds the .pulse class only when motion is allowed — this is
-       defensive in case JS ever forgets).
-   ════════════════════════════════════════════════════════════════════ */
-
-/* Cycle-demo dot colors — replaces inline style="background:..." */
-.cycle-dot { background: #6b7280; }              /* fallback / cleared */
-.cycle-dot.s-owned     { background: #34d399; }
-.cycle-dot.s-wishlist  { background: #60a5fa; }
-.cycle-dot.s-ordered   { background: #fb923c; }
-.cycle-dot.s-for-sale  { background: #f87171; }
-.cycle-dot.s-cleared   { background: #6b7280; }
-
-/* Cycle-demo completion headline — was inline style="color:#34d399" */
-.tutorial-cycle-done {
-  color: #34d399;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-/* "Looking for the right place..." hint variant */
-.tutorial-hint {
-  color: var(--t3);
-  font-style: italic;
-}
-
-/* Back button — sits between Skip and Next */
-.tutorial-back {
-  background: transparent;
-  color: var(--t1);
-  border: 1px solid var(--bd);
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  margin-right: 6px;
-}
-
-/* Disabled Next button (cycle demo before threshold met) */
-.tutorial-next:disabled,
-.tutorial-next[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* Focus indicators on dialog buttons — keyboard-only via :focus-visible
-   so mouse clicks don't show the ring. WCAG 2.4.7 + 2.4.13. */
-.tutorial-skip:focus-visible,
-.tutorial-back:focus-visible,
-.tutorial-next:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
-/* Touch-target floor: WCAG 2.5.8 minimum is 24px; we aim for ~44px to
-   match Apple HIG and Material Design. The existing .tutorial-skip /
-   .tutorial-next padding gives ~36px tall — bump min-height. */
-.tutorial-skip,
-.tutorial-back,
-.tutorial-next {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* The tutorial-actions container needs to allow wrapping on narrow
-   screens so three buttons (Skip / Back / Next) don't overflow. */
-.tutorial-actions {
-  flex-wrap: wrap;
-  row-gap: 6px;
-}
-
-/* prefers-reduced-motion — defensive guards for the pulse animation
-   and the tutorialIn entry transition. The global universal @media
-   block at line 2596 already catches these, but explicit rules here
-   document the intent and survive any future global-block changes. */
-@media (prefers-reduced-motion: reduce) {
-  .tutorial-overlay.pulse {
-    animation: none !important;
-  }
-  .tutorial-tooltip {
-    animation: none !important;
-  }
-  .tutorial-overlay {
-    /* Disable the position transitions so the spotlight snaps rather
-       than slides between targets. */
-    transition: none !important;
-  }
-}
+@keyframes tourIn { from { opacity: 0; transform: translateY(10px); } }
+.tour-title { font-size: 16px; font-weight: 700; line-height: 1.35; outline: none; }
+.tour-text { margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--t2); }
+.tour-text strong { color: var(--t1); font-weight: 700; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.tour-foot button { min-height: 44px; font-size: 14px; }
+.tour-skip { padding: 0 8px 0 0; color: var(--t3); }
+.tour-next { padding: 0 0 0 14px; color: var(--acc-ink, var(--acc)); font-weight: 700; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--t3) 40%, transparent); }
+.tour-dots i.past { background: color-mix(in srgb, var(--acc) 50%, transparent); }
+.tour-dots i.now { width: 18px; border-radius: 4px; background: var(--acc); }
+.tour-card.last .tour-foot { justify-content: flex-end; }
+.tour-card.last .tour-next { padding: 0 20px; margin: 6px 0; border-radius: 10px; background: var(--acc-fill, var(--acc)); color: var(--btn-t); }
+.tour-card.last .tour-dots { display: none; }
+/* what the card is talking about */
+.search-wrap.tour-ring { border-radius: 12px; }
+.tour-ring { outline: 2px solid var(--acc); outline-offset: 2px; animation: tourRing 1.6s ease-in-out infinite; }
+.bottom-nav .tour-ring, .fig-row.tour-ring { outline-offset: -3px; border-radius: 12px; }
+@keyframes tourRing { 50% { outline-color: color-mix(in srgb, var(--acc) 35%, transparent); } }
+.touring .toast-container { bottom: var(--tour-top, 82px); }
+.touring #contentArea { scroll-padding-bottom: 190px; }
+@media (prefers-reduced-motion: reduce) { .tour-card, .tour-ring { animation: none; transition: none; } }
 
 /* ── v6.40: Detail swipe navigation ─────────────────────────────── */
 /* Slide transitions on #app when swiping between figures in detail. */

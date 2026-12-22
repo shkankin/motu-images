@@ -1241,8 +1241,9 @@ window.addEventListener('popstate', e => {
     // Only Lines asks before exiting.
     if (S.tab !== 'lines') {
       const st = e.state;
-      if (st && st.tab && !st.sheet && (st.tab !== S.tab || st.activeLine)) {
+      if (st && st.tab && !st.sheet && (st.tab !== S.tab || st.activeLine || st.search)) {
         S.tab = st.tab;
+        S.search = st.search || '';   // v8.76: to the results, when a tab was tapped from them
         S.activeLine = st.activeLine || null;
         S.activeSubline = st.activeLine ? (st.activeSubline || null) : null;
       } else {
@@ -1347,7 +1348,11 @@ window.onSearch = (val, keepFocus) => {
 };
 window.navTo = (key, opts = {}) => {
   leaveUnlocked(true);
-  if (S.filterStatus) { S.filterStatus = ''; _derived.invalidate(); }   // v8.75: a tab shows all of itself
+  // A tab shows all of itself: v8.75 drops the status picked above the list, v8.76
+  // the search too (its results stayed, so tapping a tab seemed to do nothing).
+  // Back returns to the results.
+  if (S.search && !_skipPush) { history.replaceState({ ...history.state, tab: S.tab, search: S.search }, ''); _navCur = history.state; }
+  if (S.filterStatus || S.search) { S.filterStatus = ''; S.search = ''; _derived.invalidate(); }
   const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection', wishlist: 'Wishlist' };
   if (labels[key]) _announceRoute(labels[key]);
   S._searchFromTab = null;   // v8.01: a deliberate tab change ends "return to where the search began"

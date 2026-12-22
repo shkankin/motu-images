@@ -32,7 +32,7 @@ import {
   renderAccessoryPickerSheet, SETTINGS_KEYS,
   _derived, clearOverrides, backupDue, getBackupMeta,
   getPacks,   // v7.82: Edit Pack sheet
-  getAllVendors, collSavesSuspended, saveColl, saveRecent, applyStatusChange,   // v8.70: quick details
+  getAllVendors, saveColl, saveRecent, applyStatusChange,   // v8.70: quick details
   fillQueue, fillAskAgain, setFillSkip,   // v8.72: fill in the blanks
 } from './data.js';
 import {
@@ -191,7 +191,7 @@ function _quickHolder(id, kind, copyId) {
 function _quickSteps(id, was) {
   const kind = S.coll[id]?.status;
   if (!QUICK_ASK[kind] || kind === was || (kind === 'owned' && was === 'for-sale')) return [];
-  if (!quickOn() || S.sheet || S.selectMode || collSavesSuspended()) return [];   // (saves are off during the tour)
+  if (!quickOn() || S.sheet || S.selectMode) return [];
   const on = _quickHolder(id, kind);
   const ask = kind === 'owned' && ORIGIN_LINES.has(figById(id)?.line) ? [...QUICK_ASK.owned, 'origin'] : QUICK_ASK[kind];   // v8.74: the country, for a vintage figure
   return on ? ask.filter(k => !_str(on[k])) : [];
@@ -342,7 +342,7 @@ window.quickToggle = () => { store.set('motu-quick-details', !quickOn()); refres
 // through (for Back), your last answers and how many Back steps are recorded.
 window.fillBlanks = field => {
   const { items } = fillQueue(S._gapLine, field);
-  if (!items.length || S._quick || collSavesSuspended()) return;
+  if (!items.length || S._quick) return;
   S._quick = { run: true, kind: 'owned', items, n: -1, trail: [], last: {}, d: 0 };
   _fillTo(S._quick, { n: 0, i: 0, more: false });
   window.openSheet('quick');
@@ -824,7 +824,8 @@ function renderMenuSheet() {
 
   html += _menuSection('Help');
   html += _menuBtn({ action: 'menu-start-tutorial',          glyph: icon(ICO.play, 20),
-                     label: tState.seen ? 'Replay 1-minute tour' : 'Take the 1-minute tour' });
+                     label: tState.seen ? 'Take the tour again' : 'Take the tour',
+                     hint: 'Add a figure and find your way around' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'about',   glyph: icon(ICO.info, 20), label: 'About MOTU Collector' });
   return html;
 }

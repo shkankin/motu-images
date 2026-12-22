@@ -13,7 +13,7 @@
 import { S, store, esc, ln, icon, ICO, jsArg, ORIGIN_LINES } from './state.js';
 import {
   getStats, getLineStats, getSoldLog, figIsHidden, isMigrated, figById, orderDue, getVendorOf,
-  isLineFullyHidden, getEvents, gapCopies, fillQueue, ownedPct, collSavesSuspended, originGroups,
+  isLineFullyHidden, getEvents, gapCopies, fillQueue, ownedPct, originGroups,
 } from './data.js';
 import {
   getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
@@ -103,10 +103,10 @@ function getValueHistory() {
 // chart's last point is what the cards say.
 // v8.57 FIX: it was one per 20 hours. Opening the app in the evening and again
 // the next morning moved yesterday's point to today, and a figure added today
-// wasn't in the chart until the next start. Never records the tour's demo data.
+// wasn't in the chart until the next start.
 function recordValueSnapshot() {
   try {
-    if (!S._collLoaded || collSavesSuspended()) return;
+    if (!S._collLoaded) return;
     const w = _wholeColl(_computeWorth);
     if (!w.owned) return;   // nothing to track yet
     const hist = getValueHistory();

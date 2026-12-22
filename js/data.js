@@ -1085,19 +1085,7 @@ function flushDebounced(match = () => true) {
   }
 }
 
-// v8.22 (review #75): the tour puts demo data on a real figure (owned, a
-// Loose Complete copy, a status cycle). It used to save that with saveColl(),
-// so a phone that killed the app mid-tour kept the demo as real data and the
-// "restore" only ever happened in memory. While the tour runs, collection
-// writes, the history log and recents are suspended; anything already queued
-// is written first, so the stored collection is exactly the pre-tour one.
-let _savesSuspended = false;
-function suspendCollSaves(on) {
-  if (on && !_savesSuspended) flushDebounced();
-  _savesSuspended = !!on;
-}
-function collSavesSuspended() { return _savesSuspended; }   // v8.57: is the tour's demo data in S.coll?
-function saveRecent() { if (!_savesSuspended) store.set('motu-recent', S._recentChanges); }
+function saveRecent() { store.set('motu-recent', S._recentChanges); }
 
 // v8.58: the desktop table logs its changes too. Read the list again after it does.
 window.addEventListener('storage', e => { if (e.key === EVENTS_KEY) _events = null; });
@@ -1106,7 +1094,6 @@ function logStatusEvent(id, from, to) {
   // here in those cases, but if a future caller does we don't pollute
   // the log).
   if (from === to) return;
-  if (_savesSuspended) return;   // v8.22: tour demo
   const arr = getEvents();
   arr.push({ t: Date.now(), id, from: from || null, to: to || null });
   // Trim from the front when over cap
@@ -1235,7 +1222,7 @@ function adoptStoredColl(stored) {
   return changed;
 }
 function _sendColl() {
-  if (!S._collLoaded || _savesSuspended) return null;
+  if (!S._collLoaded) return null;
   const ch = _collDiff();
   if (!Object.keys(ch).length) return null;
   _markSent(ch);
@@ -1276,7 +1263,6 @@ function saveColl() {
   // v4.86: bump version counter so _derived cache key invalidates without
   // having to re-hash Object.keys(S.coll) on every render.
   S._collVersion++;
-  if (_savesSuspended) return;   // v8.22: tour demo — in memory only
   _collTouched = true;
   _bumpBackupChanges();
   debounceSave('coll', () => { _sendColl(); }, 80);   // v8.24: per-entry patch (v8.22: registry)
@@ -1358,7 +1344,6 @@ function insertSale(idx, sale) {
 }
 function flushSaveColl() {
   cancelDebounced('coll');
-  if (_savesSuspended) return;   // v8.22: never flush tour demo state
   // v6.72 CRITICAL: never persist before app.js has loaded the stored
   // collection into S.coll. See the _collLoaded comment in app.js — this
   // guard is what prevents a failed boot from wiping motu-c2 on tab-hide.
@@ -4400,5 +4385,5 @@ export {
   HAS_FILTERS, filtersSet, figHasNote, copyOrigins, originGroups, originHeading,
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, suspendCollSaves, collSavesSuspended, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, statusCounts, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, gapCopies, fillQueue, fillAskAgain, setFillSkip, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, statusCounts, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, gapCopies, fillQueue, fillAskAgain, setFillSkip, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

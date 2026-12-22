@@ -3,6 +3,16 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.76 changelog:
+//   • CACHE bumped to v8.76. No service-worker logic change.
+//   • The tour is new. A small card says one thing to do and the app stays
+//     usable: find a figure, tap + Own, open its page, see it in Collection.
+//     What you add is yours to keep; nothing is made up or thrown away.
+//   • New wording for the welcome box and the empty Collection and Wishlist.
+//   • The welcome box goes away after the tour. The tour stays in the menu.
+//   • FIX: tapping a tab after a search shows that tab. It kept the search
+//     results, so the tap seemed to do nothing. Back returns to the results.
+//
 // v8.75 changelog:
 //   • CACHE bumped to v8.75. No service-worker logic change.
 //   • The count above a list ("1378 figures") is a button: tap it to show only
@@ -3014,7 +3024,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.75';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.76';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

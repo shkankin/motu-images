@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.75</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.76</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1182,14 +1182,11 @@ function renderLinesGrid() {
 
   let html = '';
   if (!S.onboarded) {
-    // v7.08: show the tour button on every render so users who skipped
-    // or completed can replay. Label switches between Take / Replay
-    // based on tour state read via window.tutorialState() (exposed
-    // from tutorial.js).
-    const tState = (typeof window.tutorialState === 'function') ? window.tutorialState() : { seen: false };
-    const tourLabel = tState.seen ? '🎓 Replay tour' : '🎓 Take a 1-minute tour';
+    // v8.76: one thing to do first, not a paragraph of rules. The tour takes this
+    // box away when it ends, and stays in the menu.
+    const none = !Object.keys(S.coll).length;
     html += `<div class="onboard-banner">
-      <div style="flex:1;position:relative;z-index:1">👋 <strong style="color:var(--t1)">Getting started:</strong> Tap a line below to browse its figures. Tap any figure to mark it Owned, Ordered, For Sale or Wishlist. Owned, Ordered and For Sale figures appear in your Collection tab; Wishlist figures in the Wishlist tab.<br><button data-action="start-tutorial" style="margin-top:10px;background:var(--acc-fill, var(--acc));color:var(--bg);border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">${tourLabel}</button></div>
+      <div><strong>${none ? 'Welcome!' : 'New here?'}</strong> ${none ? 'Start by adding one figure you own.' : 'The tour shows you around in four short steps.'}<br><button class="onboard-go" data-action="start-tutorial">${none ? 'Show me how' : 'Take the tour'}</button></div>
       <img class="onboard-mascot" src="${IMG}/he-man-icon.png" alt="" aria-hidden="true" data-error-action="img-hide">
       <button class="onboard-dismiss" data-action="dismiss-onboard" title="Dismiss" aria-label="Dismiss">×</button>
     </div>`;
@@ -1751,7 +1748,7 @@ function _countLine(n, extra) {
   const text = `${n} ${what}${S.search ? ' across all lines' : hf ? ' (filtered)' : ''}`;
   const pick = !S.selectMode && S.tab !== 'wishlist';
   return `<div class="fig-count" style="margin-bottom:0;flex:1;min-width:0">${pick
-    ? `<button class="count-btn${st ? ' on' : ''}" data-action="count-menu" aria-haspopup="menu" title="Show one status">${text}${icon('M6 9l6 6 6-6', 13, 2.4)}</button>` : text}${extra}</div>`;
+    ? `<button class="count-btn${st ? ' on' : ''}" data-action="count-menu" aria-haspopup="menu" title="Show one status"><span>${text}</span>${icon('M6 9l6 6 6-6', 13, 2.4)}</button>` : text}${extra}</div>`;
 }
 
 function renderFigList() {
@@ -1804,7 +1801,7 @@ function renderFigList() {
       html += `<div class="empty-state">
         <div class="state-ico">${icon(ICO.heart,40,1.75)}</div>
         <div class="title">Nothing on your wishlist yet</div>
-        <div class="text-sm" style="margin-bottom:16px">Open any figure and tap <strong>Wishlist</strong>. Figures you want show up here, and you can share the list from this tab.</div>
+        <div class="text-sm" style="margin-bottom:16px">Open a figure you want and tap <strong>Wishlist</strong>. It will show up here, and you can share the list with others.</div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
           <button data-action="nav-to" data-target="lines" class="btn btn-soft">Browse Lines</button>
           <button data-action="nav-to" data-target="all" class="btn">View All Figures</button>
@@ -1814,7 +1811,7 @@ function renderFigList() {
       html += `<div class="empty-state">
         <div class="state-ico">${icon(ICO.box,40,1.75)}</div>
         <div class="title">Your collection is empty</div>
-        <div class="text-sm" style="margin-bottom:16px">Start tracking figures by browsing <strong>Lines</strong> or <strong>All</strong> and tapping a status. Owned, Ordered and For Sale figures show up here; Wishlist figures have their own tab.</div>
+        <div class="text-sm" style="margin-bottom:16px">Tap <strong>+ Own</strong> next to a figure and it will show up here.</div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
           <button data-action="nav-to" data-target="lines" class="btn btn-soft">Browse Lines</button>
           <button data-action="nav-to" data-target="all" class="btn">View All Figures</button>
