@@ -1445,16 +1445,26 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
 .docked .photo-dock { opacity: 1; visibility: visible; }
 @supports (animation-timeline: scroll()) {
   .detail-scroll { scroll-timeline: --detail block; }
-  .photo-dock { transition: none; animation: photoDock linear both; animation-timeline: --detail; animation-range: calc(100px + var(--safe-top)) calc(252px + var(--safe-top)); }
+  /* v8.79: a page that ends before the photo is gone left this halfway,
+     see-through and on top of the name. photoDockOff hides it there: 100% is as
+     far as the page scrolls, so its range lies out of reach below on a short
+     page and is long past on one that scrolls beyond the photo. */
+  .photo-dock {
+    --gone: calc(252px + var(--safe-top));
+    transition: none; animation: photoDock linear both, photoDockOff linear backwards;
+    animation-timeline: --detail;
+    animation-range: calc(180px + var(--safe-top)) var(--gone), calc((var(--gone) - 100%) * 1000) calc((var(--gone) - 100%) * 1000 + 1px);
+  }
 }
 @keyframes photoDock {
-  from { opacity: 0; visibility: hidden; transform: scale(3.6); }
+  from { opacity: 0; visibility: hidden; transform: scale(2); }
   45%  { opacity: 1; }
   to   { opacity: 1; visibility: visible; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .photo-dock { animation-name: photoDockFade; }
+  .photo-dock { animation-name: photoDockFade, photoDockOff; }
 }
+@keyframes photoDockOff { from, to { visibility: hidden; } }
 @keyframes photoDockFade { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 .detail-title {
   /* v6.89: dropped Cinzel here (only place) — it read heavy/hard at title

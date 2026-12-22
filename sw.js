@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.79 changelog:
+//   • CACHE bumped to v8.79. No service-worker logic change.
+//   • Figure page: the small photo beside the title only appears if the page scrolls far enough for the real photo to leave. On shorter pages it used to stop halfway, see-through and on top of the name.
+//   • It also starts later, once most of the photo is gone, so it no longer covers the name on longer pages.
+//
 // v8.78 changelog:
 //   • CACHE bumped to v8.78. No service-worker logic change.
 //   • The tour opens with "Let's find Teela": tap the search box, then type the name, one line at a time. Next types it for you. Another name works too.
@@ -3038,7 +3043,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.78';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.79';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

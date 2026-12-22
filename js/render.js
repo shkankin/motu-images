@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.78</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.79</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2688,7 +2688,7 @@ function renderDetail() {
   const hero = document.querySelector('.hero-image');
   if (hero && document.getElementById('photoDock') && !CSS.supports('animation-timeline: scroll()') && 'IntersectionObserver' in window) {
     new IntersectionObserver(es => hero.nextElementSibling?.classList.toggle('docked', !es[es.length - 1].isIntersecting),
-      { root: hero.parentElement, rootMargin: '-90px 0px 0px 0px' }).observe(hero);
+      { root: hero.parentElement, rootMargin: '-20px 0px 0px 0px' }).observe(hero);
   }
 
   // Init pinch-to-zoom on photo viewer if open
