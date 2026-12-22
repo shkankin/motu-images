@@ -12,7 +12,7 @@ No account, no sign-up, no ads. Your collection stays on your phone.
 <p>
   <img src="docs/screenshots/lines.jpg" width="200" alt="Every MOTU line with your progress">
   <img src="docs/screenshots/list.jpg" width="200" alt="Origins figures with Owned and Wishlist buttons">
-  <img src="docs/screenshots/figure.jpg" width="200" alt="A figure's own page">
+  <img src="docs/screenshots/figure.jpg" width="200" alt="A figure's page: your copy, what you paid and what it's worth">
   <img src="docs/screenshots/stats.jpg" width="200" alt="Collection stats">
 </p>
 
@@ -40,7 +40,8 @@ No account, no sign-up, no ads. Your collection stays on your phone.
 1. Open **[motucollector.app](https://motucollector.app)** on your phone.
 2. Add it to your home screen so it opens like an app and works offline
    (see [Install it](#install-it) below).
-3. Open a line and tap **+ Own** on every figure you have.
+3. Open a line and tap **+ Own** on every figure you have. The app asks
+   for its condition, price and shop. Skip anything you don't know.
 4. Every so often, save a backup: **Menu → Backup & Restore**.
 
 ## How to
@@ -71,6 +72,8 @@ at the bottom says so. Tap it to restart into the new version.
   for more options.
 - To do lots at once, tap **Select**, tick the figures, and set them all
   together.
+- A figure with variants shows how many it has ("2 vars"). Tap that to open
+  them, each with its own status button.
 - Use the **list / grid** buttons to switch between a compact list and
   big pictures.
 
@@ -88,21 +91,38 @@ at the bottom says so. Tap it to restart into the new version.
 
 ### Record the details of a figure
 
-<img src="docs/screenshots/copy.jpg" width="220" align="right" alt="A copy with condition, price paid and acquired date">
+<img src="docs/screenshots/details.jpg" width="220" align="right" alt="The first question after marking a figure owned: what condition is it in?">
 
-Tap any figure to open its page.
+**The app asks as you add.** When you first mark a figure **Owned**, it asks
+for the condition, the price and the shop, one question at a time. For
+**Ordered**, it asks for the price, the shop and the month it's expected.
 
-- The three buttons at the top set its status: **Owned**, **Wishlist**
+- Each answer is saved as you tap it. **Skip** closes the questions at any
+  point, and **Back** returns to the one before.
+- **Same as last time** fills in the condition and shop of the figure you
+  added before it, for when you bought several together.
+- When an order arrives, its price and shop carry over, so you're only
+  asked for the condition.
+- Prefer not to be asked? Turn off **Menu → Ask for details when adding**.
+
+<br clear="right">
+
+<img src="docs/screenshots/copy.jpg" width="220" align="right" alt="Editing a copy: condition, price paid, date, location, shop and accessories">
+
+**Everything else is on the figure's page.** Tap any figure to open it.
+
+- The three buttons under its name set its status: **Owned**, **Wishlist**
   or **Ordered**.
-- For a figure you own, fill in its **condition**, **price paid**, the
-  month you got it, and where it's stored.
-- **Accessories → + Add** records which accessories this copy has. The
-  app then knows which of your figures are complete.
+- **Your copy** shows what you have and what you paid, and what it's worth
+  if you've turned on market values. Tap **Edit** to change its condition,
+  price, date, shop or where it's stored.
+- **Edit → Accessories → + Add** records which accessories this copy has.
+  The app then knows which of your figures are complete.
 - Tap the **camera** button to add your own photos. The star chooses which
   photo shows in your lists.
 - Own two? Tap **Add another copy** to record each one separately.
-- Selling one? Tick **For sale**, or use **Mark Sold…** to log the sale
-  price. Your sold history and profit are kept.
+- Selling one? Under **Edit**, tick **For sale**, or use **Mark Sold…** to
+  log the sale price. Your sold history and profit are kept.
 - If you've only ordered a figure, the bottom button says
   **Mark as received**. Tap it when the order arrives.
 
@@ -113,9 +133,12 @@ Tap any figure to open its page.
 - **Collection** (bottom bar) shows everything you own, have ordered or
   are selling, with the total you've spent.
 - **Wishlist** shows what you're still hunting for.
-- **Menu → Stats** shows completion per line, which waves you're close to
-  finishing (tap one to see what's missing), spending by year, and your
+- **Menu → Stats** shows what your collection is worth and what you've
+  spent, completion per line, country of origin, spending by year, and your
   collection's value over time.
+- **Menu → Price Watch** lists the wishlist figures you've set a target
+  price on, and the app tells you when one is at or below it. This uses
+  market values (see [Make it yours](#make-it-yours)).
 - **Menu → Missing Details** lists figures you own or have for sale that
   still need a condition, price, date or location.
 
@@ -171,6 +194,11 @@ and saves the same collection as the app in that browser. Click
   and filtering (notes, custom photos, build-a-figures, country of origin).
 - **Lines** — progress for each line and subline; hide the lines you
   don't collect.
+- **Quick details** — marking a figure Owned or Ordered asks for its
+  condition, price and shop, one question at a time.
+- **Variants** — add your own variants of any figure (**More → Add a
+  variant** on its page). Each has its own status, copies and photos, and
+  opens out under the original in lists.
 - **Stats** — completion, country of origin, spending by year, an
   activity timeline, a market-value dashboard, a collection-worth chart,
   and a list of missing details.
