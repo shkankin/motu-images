@@ -708,7 +708,7 @@ window.openSheet = name => {
 // sheet under it. (Back, and the ‹ button, step through them instead.)
 window.closeSheet = () => {
   const st = history.state;
-  const under = S.sheet && st?.sheet === S.sheet && Array.isArray(st.under) ? st.under.length : 0;
+  const under = !S._quick?.run && S.sheet && st?.sheet === S.sheet && Array.isArray(st.under) ? st.under.length : 0;   // v8.72: fill in the blanks goes back to Missing Details
   history.go(-(under + 1 + (st?.q?.d || 0)));   // v8.70: and one for each question answered
 };
 window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconOverride = null; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); window.closeSheet(); };

@@ -13,7 +13,7 @@
 import { S, store, esc, ln, icon, ICO, jsArg, ORIGIN_LINES } from './state.js';
 import {
   getStats, getLineStats, getSoldLog, figIsHidden, isMigrated, figById, orderDue, getVendorOf,
-  isLineFullyHidden, getEvents, getCompletenessStats, getGapFigures, ownedPct, collSavesSuspended, originGroups,
+  isLineFullyHidden, getEvents, gapCopies, fillQueue, ownedPct, collSavesSuspended, originGroups,
 } from './data.js';
 import {
   getCachedAskingPrice, getCachedPriceKind, isPricePending, isPricingConfigured, fetchPricingBulk,
@@ -225,10 +225,6 @@ window.fetchAllOwnedPricing = async () => {
   if (S.sheet === 'stats') window.refreshSheetBody?.();
 };
 
-// v7.89: Menu → Missing Details. Moved out of the Stats sheet verbatim (same
-// getCompletenessStats data, same gap-CSV export) — only the divider/heading
-// are dropped, since the sheet title now names it, and a real empty state is
-// added for a collection with nothing owned yet.
 // v8.00: the catalog has five Grizzlors and several Anti-Eternia He-Mans — in a name-only chip
 // list you can't tell which to open. Duplicated names get " · year" (then " · year line" if
 // that still collides).
@@ -248,51 +244,38 @@ function _withDisambig(list) {
   return list.map((x, i) => ({ ...x, name: cnt[key(x)] > 1 ? (c2[pass1[i].toLowerCase()] > 1 ? lab(x, true) : pass1[i]) : x.name }));
 }
 
+// The chosen line's chip, back in view after the row is redrawn.
+window.gapLineShow = () => { const c = document.querySelector('.gap-lines .chip.active'), r = c?.parentElement; if (r) r.scrollLeft = c.offsetLeft - r.offsetLeft - (r.clientWidth - c.offsetWidth) / 2; };
+// v8.72: "Fill these in" asks for them one after another (js/ui-sheets.js).
 export function renderMissingDetailsSheet() {
-  let html = '';
-  // v6.83: Data Completeness — surfaces owned figures missing priority fields
-  // (condition, acquired, paid, location) and offers a one-tap gap-CSV export
-  // that round-trips back through Import (matched by stable ID).
-  const comp = getCompletenessStats();
-  if (comp._rows === 0) {
-    return `<div style="text-align:center;padding:28px 12px;color:var(--t3);font-size:13px;line-height:1.6">
-      Nothing to check yet — once you mark figures as owned, this lists any
-      missing condition, date obtained, price or location.</div>`;
+  const all = gapCopies();
+  if (!all.rows) {
+    return `<div class="st-note" style="text-align:center;padding:28px 12px">Nothing to check yet. Once you mark figures as Owned, anything missing is listed here.</div>`;
   }
-  {
-    const FIELD_ORDER = [
-      ['condition', 'Condition'], ['acquired', 'Date obtained'],
-      ['paid', 'Purchase price'], ['location', 'Location'],
-    ];
-    const anyGap = FIELD_ORDER.some(([k]) => comp[k] > 0);
-    if (!anyGap) {
-      html += `<div style="font-size:13px;color:var(--gn);padding:4px 0 10px">✓ Every owned figure has condition, date, price, and location filled.</div>`;
-    } else {
-      html += `<div style="font-size:12px;color:var(--t3);margin-bottom:8px">${comp._gapRows} of ${comp._rows} owned ${comp._rows === 1 ? 'copy is' : 'copies are'} missing data</div>`;
-      for (const [k, label] of FIELD_ORDER) {
-        const n = comp[k];
-        if (!n) continue;
-        const pctMissing = Math.round((n / comp._rows) * 100);
-        // v7.92: tap a field to list the figures missing it; tap one to open
-        // and fill it in. CSV export below stays for desktop use.
-        html += `<button type="button" class="wave-row-head" ${_rowAttrs('gap_' + k)} aria-label="${label}: ${n} missing. Show figures">
-          <div style="font-size:12px;color:var(--t2);font-weight:600;width:110px;flex-shrink:0">${label}</div>
-          <div style="flex:1;height:6px;background:var(--bd);border-radius:3px;overflow:hidden">
-            <div style="height:100%;width:${pctMissing}%;background:var(--acc);border-radius:3px"></div>
-          </div>
-          <div style="font-size:12px;color:var(--acc);font-weight:700;width:90px;text-align:right;flex-shrink:0">${n} missing</div>
-          ${_rowCaret('gap_' + k)}
-        </button>
-        <div ${_rowPanel('gap_' + k, 'padding:2px 0 10px')}>${_withDisambig(getGapFigures(k)).map(g => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
-      }
-      html += `<button data-action="export-gaps" style="margin-top:12px;width:100%;padding:11px;border-radius:10px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-size:13px;font-weight:600;cursor:pointer">
-        ${icon(ICO.export, 15)} Export gaps to CSV
+  if (!all.length) return `<div style="font-size:14px;color:var(--gn);padding:4px 0 10px">✓ Nothing is missing. Every copy has its details filled in.</div>`;
+  const byLine = new Map();
+  for (const x of all) byLine.set(x.f.line, (byLine.get(x.f.line) || 0) + 1);
+  if (!byLine.has(S._gapLine)) S._gapLine = '';
+  const line = S._gapLine, list = line ? all.filter(x => x.f.line === line) : all, copies = n => `${n.toLocaleString()} ${n === 1 ? 'copy' : 'copies'}`;
+  const chip = (id, label, n) => `<button class="chip${line === id ? ' active' : ''}" data-action="gap-line" data-line="${esc(id)}" aria-pressed="${line === id}">${esc(label)} <span class="gap-n">${n}</span></button>`;
+  const { items, skipped } = fillQueue(line);
+  let html = byLine.size > 1 ? `<div class="gap-lines">${chip('', 'All', all.length)}${[...byLine].sort((a, b) => b[1] - a[1]).map(([id, n]) => chip(id, ln(id), n)).join('')}</div>` : '';
+  html += items.length ? `<button class="fill-go" data-action="fill-blanks"><b>Fill these in</b><span>${copies(items.length)}, one question at a time</span></button>`
+    : '<div class="st-note">You’ve been through all of these.</div>';
+  if (skipped) html += `<div class="fill-again"><span>${skipped.toLocaleString()} ${skipped === 1 ? 'answer' : 'answers'} skipped or not sure</span><button data-action="fill-again">Ask again</button></div>`;
+  for (const [k, label] of [['condition', 'Condition'], ['paid', 'Price paid'], ['purchasedFrom', 'Where purchased'], ['acquired', 'Date obtained'], ['origin', 'Country of origin'], ['location', 'Location']]) {
+    const miss = list.filter(x => x.gaps.includes(k)), n = miss.length;
+    if (!n) continue;
+    const left = k === 'location' ? 0 : fillQueue(line, k).items.length;
+    html += `<div class="wave-row"><button type="button" class="wave-row-head gap-row" ${_rowAttrs('gap_' + k)} aria-label="${label}: ${n} missing. Show figures">
+        <span>${label}</span><i aria-hidden="true"><i style="width:${n / list.length * 100}%"></i></i><b>${n}</b>
+        ${_rowCaret('gap_' + k)}
       </button>
-      <div style="font-size:11px;color:var(--t3);margin-top:8px;line-height:1.5">Fill the blanks in any spreadsheet, then re-import (Menu → Backup &amp; Restore). Rows match by ID, so nothing else is touched.</div>`;
-    }
+      <div ${_rowPanel('gap_' + k, 'padding:2px 0 12px')}>${left ? `<button class="fill-one" data-action="fill-blanks" data-field="${k}">Fill in just ${label === 'Price paid' ? 'the price' : 'this'} · ${copies(left)}</button>` : ''}
+        <div class="wave-missing-chips" style="margin:0">${_withDisambig([...new Set(miss.map(x => x.f))].map(f => ({ id: f.id, name: f.name }))).map(g => `<button class="wave-missing-chip" data-action="open-fig" data-fig-id="${esc(g.id)}">${esc(g.name)}</button>`).join('')}</div></div></div>`;
   }
-
-  return html;
+  return html + `<button class="fill-one" data-action="export-gaps" style="margin-top:16px">${icon(ICO.export, 15)} Export to a spreadsheet</button>
+    <div class="st-note" style="margin-top:8px">Fill in the blanks there, then import it in Menu → Backup &amp; Restore. Only blanks are filled.</div>`;
 }
 
 // v8.55: one summary card. `act` = a status, to make it a button to that list.
@@ -553,7 +536,7 @@ function _renderStats() {
           const m = cp.acquired.match(/^(\d{1,2})\/(\d{4})$/);
           if (m) {
             key = m[2] + '-' + m[1].padStart(2, '0');
-          }
+          } else if (/^\d{4}$/.test(cp.acquired)) key = cp.acquired;   // v8.72: just the year
         }
         // Fallback to event-log timestamp
         if (!key && evFallback[id]) {

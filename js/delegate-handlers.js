@@ -160,6 +160,11 @@ registerAll({
   'quick-same': () => window.quickSame?.(),
   'quick-instead': (e, el, d) => window.quickInstead?.(d.status),   // v8.71
   'quick-more': () => window.quickMore?.(),
+  'quick-year': (e, el, d) => window.quickMore?.(d.val),   // v8.72
+  'quick-skip-fig': () => window.quickSkipFig?.(),
+  'fill-blanks': (e, el, d) => window.fillBlanks?.(d.field),
+  'fill-again': () => window.fillAgain?.(),
+  'gap-line': (e, el, d) => { window.S._gapLine = d.line; window.refreshSheetBody?.(); window.gapLineShow?.(); },
   'quick-next': () => window.quickTyped?.(),
   'quick-toggle': () => window.quickToggle?.(),
 
@@ -664,7 +669,7 @@ registerAll({
 registerAll({
 
   'on-search':    (e, el) => window.onSearch?.(el.value, true),
-  'format-acquired': (e, el) => window.formatAcquired?.(el),
+  'format-acquired': (e, el) => window.formatAcquired?.(el, e),
 
   // Copy card inputs — update on each keystroke via the debounced path,
   // then commit on change (handled in the 'change' section below).
@@ -685,7 +690,7 @@ registerAll({
   'batch-set-notes':    (e, el) => { if (window.S.batchEdit) window.S.batchEdit.notes     = el.value; },
   'batch-set-location': (e, el) => { if (window.S.batchEdit) window.S.batchEdit.location  = el.value; },
   'batch-format-acquired': (e, el) => {
-    window.formatAcquired?.(el);
+    window.formatAcquired?.(el, e);
     if (window.S.batchEdit) window.S.batchEdit.acquired = el.value;
   },
 
@@ -703,8 +708,9 @@ registerAll({
     // v7.90: refuse a future/invalid acquired date and put the old value back,
     // so the field never shows a value that was not saved.
     if (d.field === 'acquired' && !window.acquiredIsValid?.(el.value)) {
-      window.toast?.('Acquired date must be MM/YYYY and not in the future');
+      window.toast?.('Date must be MM/YYYY or just the year, and not in the future');
       el.value = el.defaultValue;
+      el._acqWas = undefined;
       return;
     }
     window.updateCopy?.(d.figId, d.copyId, d.field, el.value);

@@ -4494,7 +4494,36 @@ button.kpi:active { border-color: var(--acc); }
 .qk-type { display: flex; gap: 8px; margin-bottom: 8px; }
 .qk-type input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--bd); background: var(--bg3); color: var(--t1); font-size: 16px; }
 .qk-type button { min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--radius-sm); background: var(--acc-fill, var(--acc)); color: var(--btn-t); font-size: 15px; font-weight: 700; }
-.qk-unsure { min-height: 44px; margin-top: auto; background: none; border: 0; color: var(--t2); font-size: 14px; font-weight: 600; }
+.qk-end { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: auto; }   /* v8.72 */
+.qk-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qk.run { min-height: 492px; }
+@media (max-height: 720px) {   /* a short screen: the last two buttons stay in sight */
+  .qk.run { min-height: 0; }
+  .qk.run .qk-end { position: sticky; bottom: 0; margin-top: 8px; background: var(--bg2); box-shadow: 0 30px 0 var(--bg2); }
+}
+.fill-fig { display: flex; align-items: center; gap: 12px; min-height: 72px; margin-bottom: 10px; }
+.fill-pic { flex-shrink: 0; width: 72px; height: 72px; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg3); font: 700 24px 'Cinzel', serif; color: var(--t3); }
+.fill-pic img { width: 100%; height: 100%; object-fit: contain; }
+.fill-fig > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fill-fig b { font-size: 16px; line-height: 1.25; color: var(--t1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fill-fig div span { font-size: 13px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fill-bar { height: 4px; border-radius: 2px; background: var(--bd); overflow: hidden; }
+.fill-bar i { display: block; height: 100%; background: var(--acc); border-radius: 2px; }
+.gap-lines { display: flex; gap: 8px; margin: 0 -20px 12px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.gap-lines::-webkit-scrollbar { display: none; }
+.gap-lines .chip { flex-shrink: 0; gap: 6px; }
+.gap-n { opacity: .8; font-variant-numeric: tabular-nums; }
+.fill-go { width: 100%; min-height: 60px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: var(--radius-sm); background: var(--acc-fill, var(--acc)); color: var(--btn-t); font-size: 16px; }
+.fill-go span { font-size: 13px; }
+.fill-again { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--t2); }
+.fill-again button { min-height: 44px; padding: 0; background: none; border: 0; color: var(--acc-ink, var(--acc)); font-size: 14px; font-weight: 600; }
+.gap-row { min-height: 48px; font-size: 14px; color: var(--t1); }
+.gap-row > span:first-child { width: 128px; flex-shrink: 0; font-weight: 600; }
+.gap-row > i { flex: 1; height: 6px; border-radius: 3px; background: var(--bd); overflow: hidden; }
+.gap-row > i > i { display: block; height: 100%; border-radius: 3px; background: var(--acc); }
+.gap-row > b { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.fill-one { width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--acc); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--t1); font-size: 14px; font-weight: 600; }
+.qk-unsure { min-height: 44px; background: none; border: 0; color: var(--t2); font-size: 14px; font-weight: 600; }
 .menu-badge.quiet.on { border-color: var(--gn); color: var(--ok-ink); }
 /* A message still up from the figure before would cover the answers. */
 body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; top: calc(12px + var(--safe-top)); }

@@ -15,7 +15,7 @@ const refreshEditSheet = (...a) => window.refreshEditSheet?.(...a);
 import {
   S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, STATUSES,
   STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, OPTIONAL_ACCESSORIES, CONDITIONS,
-  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS,
+  SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS, ORIGIN_COUNTRIES,
   ln, normalize, esc, jsArg, _clone, getThemeTitles,
 } from './state.js';
 import { bigGet } from './idb-store.js';
@@ -33,10 +33,11 @@ import {
   _derived, clearOverrides, backupDue, getBackupMeta,
   getPacks,   // v7.82: Edit Pack sheet
   getAllVendors, collSavesSuspended, saveColl, saveRecent, applyStatusChange,   // v8.70: quick details
+  fillQueue, fillAskAgain, setFillSkip,   // v8.72: fill in the blanks
 } from './data.js';
 import {
   renderKidsCoreAdminSheet,
-  renderContent, render, appConfirm, renderVendorPicker, renderEditCopySheet, editCopyTitle, patchFigRow, toastUndo, haptic,
+  renderContent, render, appConfirm, renderVendorPicker, renderEditCopySheet, editCopyTitle, patchFigRow, toastUndo, toast, haptic,
 } from './render.js';
 import {
   renderQR, renderShareSheet,
@@ -133,7 +134,7 @@ function renderSheet() {
   // v8.54 (audit): opened from another sheet → ‹ goes back to it.
   const hs = history.state;
   const under = hs?.sheet === S.sheet && Array.isArray(hs.under) ? hs.under[hs.under.length - 1] : null;
-  const backBtn = under ? `<button class="sheet-back" data-action="sheet-back" aria-label="Back to ${esc(titles[under] || 'the previous screen')}">${icon(ICO.back, 20)}</button>` : '';
+  const backBtn = under && !S._quick?.run ? `<button class="sheet-back" data-action="sheet-back" aria-label="Back to ${esc(titles[under] || 'the previous screen')}">${icon(ICO.back, 20)}</button>` : '';
 
   return `<div class="sheet-overlay" id="sheetOverlay" data-sheet="${esc(S.sheet)}" data-action="close-sheet-bg">
     <div class="sheet-backdrop" aria-hidden="true"></div>
@@ -141,7 +142,7 @@ function renderSheet() {
       <div class="sheet-handle" aria-hidden="true"><div class="sheet-handle-bar"></div></div>
       <div class="sheet-header">
         ${backBtn}<div class="sheet-title" id="sheetTitle">${titles[S.sheet]||'Options'}</div>
-        ${S.sheet === 'editCopy' ? '<button class="sheet-done" data-action="close-sheet">Done</button>' : S.sheet === 'quick' ? '<button class="qk-skip" data-action="close-sheet">Skip</button>' : `<button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>`}
+        ${S.sheet === 'editCopy' ? '<button class="sheet-done" data-action="close-sheet">Done</button>' : S.sheet === 'quick' ? `<button class="qk-skip" data-action="close-sheet">${S._quick?.run ? 'Done' : 'Skip'}</button>` : `<button class="sheet-close" data-action="close-sheet" aria-label="Close">${icon(ICO.x,20)}</button>`}
       </div>
       <div class="sheet-body">${body}</div>
       ${S.sheet === 'filter' ? `<div class="sheet-footer" id="filterFooter">${_filterFooter()}</div>` : ''}
@@ -175,6 +176,7 @@ const QUICK_SAME = { owned: ['condition', 'purchasedFrom'], ordered: ['orderedFr
 const QUICK_TEXT = {
   condition: 'What condition is it in?', paid: 'What did you pay?', purchasedFrom: 'Where did you get it?',
   orderedPaid: 'What’s the price?', orderedFrom: 'Where did you order it?', orderedDate: 'When is it expected?',
+  acquired: 'When did you get it?', origin: 'Where was it made?',   // v8.72
 };
 const quickOn = () => store.get('motu-quick-details') !== false;
 const _str = v => String(v ?? '').trim();
@@ -228,13 +230,14 @@ function _quickSave(q, key, val) {
 }
 const _quickPrice = v => { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n.toFixed(2) : ''; };
 const _quickShop = v => { v = _str(v); return getAllVendors().find(x => x.toLowerCase() === v.toLowerCase()) || v; };
-// Most used first, then the usual ones.
-function _quickShops() {
-  const n = new Map();
+// Most used first, then the usual ones. v8.72: most used for this line, that is:
+// a vintage figure didn't come from where this year's ones do.
+function _quickShops(line) {
+  const n = new Map(), add = (v, f) => { v = _str(v); n.set(v, (n.get(v) || 0) + (line && f?.line === line ? 1000 : 1)); };
   for (const id in S.coll) {
-    const c = S.coll[id];
-    if (c?.status === 'ordered' && c.orderedFrom) n.set(_str(c.orderedFrom), (n.get(_str(c.orderedFrom)) || 0) + 1);
-    for (const cp of c?.copies || []) if (cp.purchasedFrom) n.set(_str(cp.purchasedFrom), (n.get(_str(cp.purchasedFrom)) || 0) + 1);
+    const c = S.coll[id], f = figById(id);
+    if (c?.status === 'ordered' && c.orderedFrom) add(c.orderedFrom, f);
+    for (const cp of c?.copies || []) if (cp.purchasedFrom) add(cp.purchasedFrom, f);
   }
   return getAllVendors().map((v, i) => [v, n.get(v) || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
 }
@@ -251,7 +254,8 @@ function _quickGo(q, i, more) {
   pushNav({ q: { i, more, d: (history.state?.q?.d || 0) + 1 } });   // Back returns to the question before
   _quickDraw();
 }
-function _quickNext(q) {
+function _quickNext(q, by = 1) {
+  if (q.run) return _fillNext(q, by);
   if (q.i + 1 < _quickList(q).length) return _quickGo(q, q.i + 1, false);
   q.done = true;
   window.closeSheet();
@@ -262,13 +266,19 @@ window.quickPick = val => {
   const q = _quickReady();
   if (!q) return;
   const key = _quickList(q)[q.i], [k0, k1] = QUICK_SAME[q.kind];
+  if (q.run) { _fillSet(q, key, val); haptic(); return _quickNext(q); }
   if (q.same && key === k0) { q.same = false; _quickSave(q, k1, ''); }   // back, and a different answer
   _quickSave(q, key, val);
   haptic();
   _quickNext(q);
 };
 window.quickSame = () => {
-  const q = _quickReady(), last = q && _quickLast(q);
+  const q = _quickReady(), run = q?.run && _fillSame(q), last = q && !q.run && _quickLast(q);
+  if (run?.length) {
+    run.forEach(k => _fillSet(q, k, q.last[k]));
+    haptic();
+    return _quickNext(q, run.length);
+  }
   if (!last) return;
   QUICK_SAME[q.kind].forEach((k, n) => _quickSave(q, k, last[n]));
   q.same = true;
@@ -290,7 +300,7 @@ window.quickInstead = status => {
   if (t) t.innerHTML = quickTitle();
   _quickDraw();
 };
-window.quickMore = () => { const q = _quickReady(); if (q) _quickGo(q, q.i, true); };
+window.quickMore = (to = true) => { const q = _quickReady(); if (q) q.run ? _fillGo(q, { n: q.n, i: q.i, more: to }) : _quickGo(q, q.i, to); };
 // What's typed is saved when the field is left, however that happens.
 window.quickKeep = (key, val) => {
   const q = S._quick, v = /paid$/i.test(key) ? _quickPrice(val) : _quickShop(val);
@@ -303,12 +313,14 @@ window.quickTyped = () => {
 window.quickBack = to => {
   const q = S._quick;
   if (!q) return;
+  if (q.run) return _fillBack(q, to?.d || 0);
   q.i = to?.i || 0; q.more = !!to?.more; q.at = performance.now();
   _quickDraw();
 };
 // Closed: the list or figure screen behind it is brought up to date in place.
 window.dropQuick = () => {
   const q = S._quick;
+  if (q?.run) { window.dropFill(); return false; }
   S._quick = null;
   if (!q || S.coll[q.id]?.status !== q.kind || S.screen === 'figure') return false;
   if (!patchFigRow(q.id)) render();
@@ -321,9 +333,119 @@ window.dropQuick = () => {
 };
 window.quickToggle = () => { store.set('motu-quick-details', !quickOn()); refreshSheetBody(); };
 
+// § FILL IN THE BLANKS (v8.72) ─────────────────────────────────────────
+// The same questions, asked about one copy after another, from Menu → Missing
+// Details. Filling in a figure's condition, price and shop took 9 taps, and 281
+// of the owner's copies needed it. S._quick with `run` set, plus:
+// { items, n, trail, last, d } — the copies, which one, the questions you came
+// through (for Back), your last answers and how many Back steps are recorded.
+window.fillBlanks = field => {
+  const { items } = fillQueue(S._gapLine, field);
+  if (!items.length || S._quick || collSavesSuspended()) return;
+  S._quick = { run: true, kind: 'owned', items, n: -1, trail: [], last: {}, d: 0 };
+  _fillTo(S._quick, { n: 0, i: 0, more: false });
+  window.openSheet('quick');
+};
+window.fillAgain = () => { fillAskAgain(S._gapLine); refreshSheetBody(); };
+const _figPic = f => (S.customPhotos[f?.id] && photoStore.get(f.id)) || (!S.imgErrors[f?.image] && f?.image) || '';
+function _fillTo(q, { n, i, more }) {
+  if (n !== q.n) {
+    const it = q.items[n];
+    Object.assign(q, { id: it.id, copyId: it.copyId, steps: it.keys });
+    if (!('acc' in it)) it.acc = _quickHolder(it.id, q.kind, it.copyId)?.accessories;
+    q.acc = it.acc;
+    const next = _figPic(figById(q.items[n + 1]?.id));
+    if (next) new Image().src = next;
+  }
+  Object.assign(q, { n, i, more, at: performance.now() });
+}
+// Ten steps of Back, then the oldest go: browsers keep 50 in all, and Done has
+// to be able to step over every one of them.
+function _fillGo(q, to) {
+  q.trail.push({ n: q.n, i: q.i, more: q.more });
+  if (q.d < 10) pushNav({ under: history.state?.under, q: { run: 1, d: ++q.d } });
+  _fillTo(q, to);
+  _quickDraw();
+}
+function _fillBack(q, d) {
+  let to = null;
+  for (let k = q.d - d; k > 0 && q.trail.length; k--) to = q.trail.pop();
+  q.d = d;
+  if (to) _fillTo(q, to);
+  _quickDraw();
+}
+function _fillNext(q, by) {
+  if (q.i + by < q.steps.length) return _fillGo(q, { n: q.n, i: q.i + by, more: false });
+  if (q.n + 1 < q.items.length) return _fillGo(q, { n: q.n + 1, i: 0, more: false });
+  q.done = true;
+  window.closeSheet();
+}
+function _fillSet(q, key, val) {
+  _quickSave(q, key, val);
+  q.last[key] = val;
+  setFillSkip(q.id, q.copyId, key, !val);
+}
+// The seven shops shown keep their places while you work through a line. One
+// picked from "More shops" takes the last place, the next one the place before.
+function _fillShops(q, line, shops, cur) {
+  if (q.shops?.line !== line) q.shops = { line, top: shops.slice(0, 7), used: 0 };
+  const s = q.shops;
+  for (const v of [q.last.purchasedFrom, cur]) if (v && !s.top.includes(v)) s.top[6 - s.used++ % 7] = v;
+  return s.top;
+}
+// The questions, from this one on, that "Same as last time" answers.
+function _fillSame(q) {
+  const keys = [];
+  for (const k of q.more ? [] : q.steps.slice(q.i)) { if (k === 'paid' || !(k in q.last)) break; keys.push(k); }
+  return keys.some(k => q.last[k]) ? keys : [];
+}
+const _fillWhen = v => v.includes('/') ? _monthName(v.replace(/^(\d+)\/(\d+)$/, '$2-$1')) : v;
+const _fillSaid = (k, v) => !v ? { condition: 'condition', purchasedFrom: 'shop', acquired: 'date', origin: 'country' }[k] + ' not sure' : k === 'acquired' ? _fillWhen(v) : v;
+window.quickSkipFig = () => {
+  const q = _quickReady();
+  if (!q?.run) return;
+  const on = _quickHolder(q.id, q.kind, q.copyId) || {};
+  q.steps.slice(q.i).forEach(k => { if (!_str(on[k])) setFillSkip(q.id, q.copyId, k, true); });
+  _fillNext(q, q.steps.length - q.i);
+};
+window.dropFill = () => {
+  const q = S._quick;
+  if (!q?.run) return;
+  S._quick = null;
+  let n = 0;
+  for (const it of q.items) { const on = _quickHolder(it.id, q.kind, it.copyId) || {}; n += it.keys.filter(k => _str(on[k])).length; }
+  if (n) toast(`✓ ${n} detail${n === 1 ? '' : 's'} filled in`);
+};
+// Which copy this is: its picture, line and year, and what's known about it.
+function _fillHead(q) {
+  const f = figById(q.id) || {}, cps = S.coll[q.id]?.copies || [], cp = _quickHolder(q.id, q.kind, q.copyId) || {}, pic = _figPic(f);
+  const which = [ln(f.line), f.year, cps.length > 1 ? `Copy ${cps.indexOf(cp) + 1} of ${cps.length}` : ''].filter(Boolean);
+  const known = [cp.condition, cp.variant, _str(cp.paid) && '$' + cp.paid, cp.purchasedFrom, cp.acquired && _fillWhen(cp.acquired), cp.origin].filter(Boolean);
+  return `<div class="fill-fig">
+      <span class="fill-pic">${pic ? `<img src="${esc(pic)}" alt="" data-error-action="img-letter" data-letter="${esc((f.name || '?')[0])}">` : esc((f.name || '?')[0])}</span>
+      <div><b>${esc(f.name || q.id)}</b><span>${esc(which.join(' · '))}</span>${known.length ? `<span>${esc(known.join(' · '))}</span>` : ''}</div>
+    </div>
+    <div class="fill-bar" aria-hidden="true"><i style="width:${(q.n / q.items.length * 100).toFixed(1)}%"></i></div>`;
+}
+// The year, then the month or "just" the year: for a toy from the eighties the
+// year is often all you know.
+function _fillWhenPick(q, cur, opt) {
+  const now = new Date(), Y = now.getFullYear(), f = figById(q.id), at = String(q.more || '');
+  if (/^\d{4}$/.test(at)) {
+    const months = Array.from({ length: +at === Y ? now.getMonth() + 1 : 12 }, (_, m) => String(m + 1).padStart(2, '0'));
+    return `<div class="qk-grid one">${opt(at, `Just ${at}`)}</div>
+      <div class="qk-grid three">${months.map(m => opt(`${m}/${at}`, new Date(+at, m - 1, 1).toLocaleDateString('en-US', { month: 'short' }))).join('')}</div>`;
+  }
+  const from = Math.min(+f?.year || 1982, Y), all = Array.from({ length: Y - from + 1 }, (_, i) => from + i);
+  const list = q.more ? Array.from({ length: Y - 1980 }, (_, i) => 1981 + i) : all.length > 11 ? [...all.slice(0, 5), ...all.slice(-6)] : all;
+  return `<div class="qk-grid ${q.more ? 'four' : 'three'}">${list.map(y => `<button class="qk-opt" data-action="quick-year" data-val="${y}" aria-pressed="${cur.endsWith(y)}">${y}</button>`).join('')}${
+    q.more ? '' : '<button class="qk-opt quiet" data-action="quick-more">Other years</button>'}</div>`;
+}
+
 function quickTitle() {
   const q = S._quick;
   if (!q) return '';
+  if (q.run) return 'Fill in the blanks';
   return `${esc(figById(q.id)?.name || 'This figure')} ${q.kind === 'ordered' ? 'is on the way' : q.was === 'ordered' ? 'has arrived' : 'is yours'}`;
 }
 function renderQuickSheet() {
@@ -336,32 +458,36 @@ function renderQuickSheet() {
       <button data-action="quick-next">Next</button>
     </div>`;
   let h = '';
-  const last = key === QUICK_SAME[q.kind][0] && !q.more ? _quickLast(q) : null;
+  const last = !q.run && key === QUICK_SAME[q.kind][0] && !q.more ? _quickLast(q) : null, same = q.run ? _fillSame(q) : [];
+  if (same.length) h += `<button class="qk-same" data-action="quick-same"><b>Same as last time</b><span>${esc(same.map(k => _fillSaid(k, q.last[k])).join(' · '))}</span></button>`;
   if (last) {
     const [a, b] = q.kind === 'ordered' ? [last[0], _monthName(last[1])] : last;
     h += `<button class="qk-same" data-action="quick-same"><b>Same as last time</b><span>${esc(a)} · ${esc(b)}</span></button>`;
   }
   if (key === 'condition') h += `<div class="qk-grid">${CONDITIONS.map(c => opt(c)).join('')}</div>`;
+  else if (key === 'acquired') h += _fillWhenPick(q, cur, opt);
+  else if (key === 'origin') h += `<div class="qk-grid three">${ORIGIN_COUNTRIES.map(c => opt(c)).join('')}</div>`;
   else if (key === 'orderedDate') h += `<div class="qk-grid three">${_nextMonths(12).map(m => opt(m, _monthName(m))).join('')}</div>`;
   else if (key === 'paid' || key === 'orderedPaid') {
     const r = Number(figById(q.id)?.retail), retail = r > 0 ? r.toFixed(2) : '';
     if (retail) h += `<div class="qk-grid one">${opt(retail, `Retail $${retail}`)}</div>`;
     h += type(`type="number" inputmode="decimal" step="0.01" min="0" placeholder="${retail ? 'Another price' : '0.00'}" value="${cur === retail ? '' : esc(cur)}"`, !retail);
   } else {
-    const shops = _quickShops(), top = shops.slice(0, 7);
+    const line = figById(q.id)?.line, shops = _quickShops(line), top = q.run ? _fillShops(q, line, shops, cur) : shops.slice(0, 7);
     h += q.more
-      ? type('type="text" maxlength="60" autocapitalize="words" placeholder="Type a shop"') + `<div class="qk-grid">${shops.slice(7).map(s => opt(s)).join('')}</div>`
+      ? type('type="text" maxlength="60" autocapitalize="words" placeholder="Type a shop"') + `<div class="qk-grid">${shops.filter(s => !top.includes(s)).map(s => opt(s)).join('')}</div>`
       : `<div class="qk-grid">${top.map(s => opt(s)).join('')}<button class="qk-opt quiet" data-action="quick-more">More shops</button></div>`;
   }
   const back = (history.state?.q?.d || 0) > 0;
   const not = q.plus && !q.i && !q.more && !back ? `<div class="qk-not"><span>Not yours yet?</span>
       <button data-action="quick-instead" data-status="wishlist">${icon(ICO.heart, 14)} Wishlist</button>
       <button data-action="quick-instead" data-status="ordered">${icon(ICO.box, 14)} Ordered</button></div>` : '';
-  return `<div class="qk">
-    <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : not}${list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>
-    <h3 class="qk-q" tabindex="-1">${QUICK_TEXT[key]}</h3>
+  const name = q.run ? _fillHead(q) : '', ask = key === 'acquired' && /^\d/.test(q.more || '') ? `Which month in ${q.more}?` : QUICK_TEXT[key];
+  return `<div class="qk${q.run ? ' run' : ''}">${name}
+    <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : not}${q.run ? `<span>${q.n + 1} of ${q.items.length}</span>` : list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>
+    <h3 class="qk-q" tabindex="-1"${q.run ? ` aria-label="${esc(`${figById(q.id)?.name || ''}: ${ask}`)}"` : ''}>${ask}</h3>
     ${h}
-    <button class="qk-unsure" data-action="quick-pick" data-val="">Not sure</button>
+    <div class="qk-end"><button class="qk-unsure" data-action="quick-pick" data-val="">Not sure</button>${q.run ? q.i < list.length - 1 ? '<button class="qk-unsure" data-action="quick-skip-fig">Skip this one</button>' : '<span></span>' : ''}</div>
   </div>`;
 }
 
@@ -664,7 +790,7 @@ function renderMenuSheet() {
                      label: nLoc ? `Locations (${nLoc})` : 'Locations' });
   html += _menuBtn({ action: 'menu-manage-collections',      glyph: icon(ICO.sort, 20), label: 'Manage Collections' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'missing', glyph: icon(ICO.question, 20), label: 'Missing Details',
-                     hint: 'Owned figures without condition, date, price or location' });
+                     hint: 'Fill in what’s blank, one figure after another' });
 
   html += _menuSection('Catalog &amp; Backup');   // v8.54: the catalog update is in here too
   // v8.29 (UI review #11, option A): the catalog refresh, named for what it
@@ -1308,7 +1434,7 @@ function renderBatchEditSheet() {
     </div>
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Date Acquired (optional)</div>
-      <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" value="${esc(be.acquired || '')}" placeholder="MM/YYYY${isUpdate ? '' : ' — blank: this month'}" pattern="\\d{1,2}/\\d{4}" data-input-action="batch-format-acquired">
+      <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" value="${esc(be.acquired || '')}" placeholder="MM/YYYY${isUpdate ? '' : ' — blank: this month'}" pattern="(\\d{1,2}/)?\\d{4}" title="MM/YYYY, or just the year" data-input-action="batch-format-acquired">
     </div>
     <div style="margin-bottom:12px">
       <div class="field-label text-dim text-sm">Location (optional)</div>
@@ -1365,7 +1491,7 @@ window.applyBatchEdit = () => {
   }
   // v7.90: same future-date guard as the single-copy field.
   if (be.acquired && !window.acquiredIsValid?.(be.acquired)) {
-    window.toast?.('Acquired date must be MM/YYYY and not in the future');
+    window.toast?.('Date must be MM/YYYY or just the year, and not in the future');
     return;
   }
   const extras = { variant: be.variant, paid: be.paid, notes: be.notes, status: be.status, acquired: be.acquired, location: be.location };

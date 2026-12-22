@@ -973,6 +973,7 @@ function _resumeSheet() {
   const body = document.querySelector('.sheet-body');
   const top = S._sheetTop?.[S.sheet];
   if (body && top) body.scrollTop = top;
+  window.gapLineShow?.();
   document.querySelector('#sheetOverlay .sheet-panel')?.focus({ preventScroll: true });
 }
 
@@ -1071,6 +1072,7 @@ window.addEventListener('popstate', e => {
       const under = left?.sheet === S.sheet && Array.isArray(left.under) ? left.under : [];
       const prevSheet = under[under.length - 1];
       if (prevSheet && e.state?.sheet === prevSheet) {
+        window.dropFill?.();   // v8.72: back in Missing Details
         S.sheet = prevSheet;
         render();
         _resumeSheet();
@@ -2064,10 +2066,27 @@ document.addEventListener('keydown', e => {
 // digits are stripped to MM and YYYY components and reformatted live as
 // the user types, with backspace behaving naturally because deleting a
 // digit just shifts the partial date one place left.
-window.formatAcquired = (el) => {
+window.formatAcquired = (el, e) => {
   if (!el) return;
-  const oldVal = el.value || '';
-  const oldCaret = el.selectionStart ?? oldVal.length;
+  let oldVal = el.value || '';
+  let oldCaret = el.selectionStart ?? oldVal.length;
+  // v8.72 FIX (owner): backspace stopped at the slash, because it was put straight
+  // back. The date now deletes as one line: the slash goes when it's the last
+  // thing left, and otherwise takes the digit next to it along.
+  const before = el._acqWas ?? el.defaultValue ?? '';
+  const deleting = oldVal.length < before.length;
+  if (deleting && before.includes('/') && !oldVal.includes('/') && before.replace(/\D/g, '') === oldVal) {
+    const fwd = e?.inputType === 'deleteContentForward', at = before.indexOf('/');
+    if (at > 0 && at < oldVal.length) {
+      const mm = fwd ? oldVal.slice(0, at) : oldVal.slice(0, at - 1), yy = oldVal.slice(fwd ? at + 1 : at);
+      oldVal = mm + '/' + yy;
+      oldCaret = fwd ? at + 1 : mm.length;
+      el.value = el._acqWas = oldVal;
+      try { el.setSelectionRange(oldCaret, oldCaret); } catch {}
+      return;
+    }
+  }
+  if (deleting && !oldVal.includes('/') && oldVal.length <= 2) { el._acqWas = oldVal; return; }
   // v6.101: split on the existing slash so editing one segment never cascades
   // into the other. Previously we stripped ALL non-digits and re-split at index
   // 2, so backspacing a month digit ("04/2026" → "0/2026") pulled a year digit
@@ -2085,9 +2104,11 @@ window.formatAcquired = (el) => {
     yyyy = d.slice(2);
   }
   let next;
-  if (hadSlash)           next = mm + '/' + yyyy;   // keep both segments as-is
+  if (!hadSlash && /^(19|20)\d{0,2}$/.test(oldVal)) next = oldVal;   // v8.72: just the year
+  else if (hadSlash)           next = mm + '/' + yyyy;   // keep both segments as-is
   else if (mm.length < 2) next = mm;                // still entering the month
   else                    next = mm + '/' + yyyy;   // auto-insert slash after 2 digits
+  el._acqWas = next;
   if (next === oldVal) return;
   // Keep the caret after the same number of digits the user had before it, so a
   // mid-field edit doesn't jump to the end.

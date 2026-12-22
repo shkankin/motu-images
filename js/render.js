@@ -737,7 +737,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.71</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.72</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -2275,7 +2275,7 @@ function renderCopyCard(f, cp, i, isMulti) {
     </div>` : `<div class="input-group">
       <label>Acquired</label>
       <input autocomplete="off" type="text" inputmode="numeric" maxlength="7" class="ghost-input" value="${esc(cp.acquired || '')}"
-        placeholder="MM/YYYY" pattern="\\d{1,2}/\\d{4}"
+        placeholder="MM/YYYY" pattern="(\\d{1,2}/)?\\d{4}" title="MM/YYYY, or just the year"
         data-input-action="format-acquired"
         data-change-action="update-copy-field" data-fig-id="${eId}" data-copy-id="${cid}" data-field="acquired">
     </div>

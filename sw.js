@@ -3,6 +3,23 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.72 changelog:
+//   • CACHE bumped to v8.72. No service-worker logic change.
+//   • Menu → Missing Details: "Fill these in" asks for what's blank one question
+//     at a time, copy after copy, with the figure's picture. Condition, shop,
+//     date, country (Vintage and New Adventures) and price, for all lines or one,
+//     or for a single detail. "Same as last time" answers everything but the
+//     price in one tap. What you skip or aren't sure of is remembered, and
+//     asked again only when you say so.
+//   • Missing Details counts Where Purchased and Country of Origin too. Location
+//     counts only once you use it: it was blank on every copy, so every copy was
+//     listed as missing data.
+//   • A date can be just a year (1985).
+//   • FIX: deleting a date stopped at the slash, because the slash was put
+//     straight back. The whole date now deletes as one line.
+//   • The guide after + Own lists the shops you've used most for that line first.
+//   • The spreadsheet of gaps has the shop and the country.
+//
 // v8.71 changelog:
 //   • CACHE bumped to v8.71. No service-worker logic change.
 //   • A figure's status button in a list or grid opens a small menu of the
@@ -2963,7 +2980,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.71';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.72';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
