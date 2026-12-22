@@ -3396,38 +3396,73 @@ html {
 }
 
 
-/* ── The tour (v8.76): a card above the bottom bar, see tutorial.js ─ */
+/* ── The tour (v8.76, He-Man since v8.80), see tutorial.js ─────── */
+:root { --tour-hi: #facc15; }
+[data-theme="light"] { --tour-hi: #b45309; }
 .tour-card {
-  position: fixed; left: 12px; right: 12px; z-index: 150;
-  max-width: 440px; margin: 0 auto; padding: 14px 16px 8px;
-  background: var(--bg2); color: var(--t1);
-  border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--bd)); border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(0,0,0,.45);
-  transition: bottom .2s ease; animation: tourIn .22s ease-out;
+  --who: 132px;   /* his share of the width */
+  position: fixed; z-index: 150; left: max(var(--who), calc(50% - 114px));
+  width: min(360px, calc(100% - var(--who) - 10px)); transition: bottom .2s ease;
 }
-@keyframes tourIn { from { opacity: 0; transform: translateY(10px); } }
-.tour-title { font-size: 16px; font-weight: 700; line-height: 1.35; outline: none; }
-.tour-text { margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--t2); }
-.tour-text strong { color: var(--t1); font-weight: 700; }
-.tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+/* The page's colours the other way round, so it stands out in every theme. */
+.tour-bubble {
+  position: relative; padding: 13px 15px 4px; border-radius: 20px;
+  background: var(--t1); color: var(--bg); box-shadow: 0 8px 30px rgba(0,0,0,.5);
+  transform-origin: 0 75%; animation: tourPop .45s .2s cubic-bezier(.2,1.5,.4,1) both;
+}
+.tour-bubble::before {
+  content: ''; position: absolute; left: -13px; bottom: 44px; transition: bottom .2s ease;
+  border: 10px solid transparent; border-left: 0; border-right: 14px solid var(--t1);
+}
+.lift .tour-bubble::before { bottom: 14px; }
+.tour-who {
+  position: absolute; left: -140px; width: 150px; pointer-events: none;
+  transition: bottom .2s ease; clip-path: inset(-40px -40px 0);   /* comes up from behind the bar */
+}
+.tour-who img { display: block; width: 100%; visibility: hidden; transform-origin: 50% 100%; filter: drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+.ready .tour-who img { visibility: visible; animation: tourRise .65s cubic-bezier(.2,1.5,.4,1) both, tourSway 3s .8s ease-in-out infinite; }
+.solo .tour-who, .solo .tour-bubble::before { display: none; }
+.tour-card.solo { left: max(12px, calc(50% - 180px)); width: min(360px, calc(100% - 24px)); }
+@media (max-width: 379px) {
+  .tour-card { --who: 94px; }
+  .tour-who { left: -102px; width: 112px; }
+  .tour-bubble { padding: 11px 13px 2px; }
+  .tour-bubble::before { bottom: 34px; }
+}
+@media (max-width: 379px) { .tour-card .tour-dots { gap: 3px; } .tour-card .tour-dots i { width: 6px; } .tour-card .tour-dots i.now { width: 13px; } }
+.tour-title { font-size: 17px; font-weight: 700; line-height: 1.3; outline: none; }
+.tour-text { margin-top: 3px; font-size: 15px; line-height: 1.42; color: color-mix(in srgb, var(--bg) 80%, var(--t1)); }
+.tour-text strong { color: var(--bg); font-weight: 700; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
 .tour-foot button { min-height: 44px; font-size: 14px; }
-.tour-skip { padding: 0 8px 0 0; color: var(--t3); }
-.tour-next { padding: 0 0 0 14px; color: var(--acc-ink, var(--acc)); font-weight: 700; }
-.tour-dots { display: flex; gap: 6px; }
-.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--t3) 40%, transparent); }
-.tour-dots i.past { background: color-mix(in srgb, var(--acc) 50%, transparent); }
-.tour-dots i.now { width: 18px; border-radius: 4px; background: var(--acc); }
-.tour-card.last .tour-next { padding: 0 20px; margin: 6px 0 6px auto; border-radius: 10px; background: var(--acc-fill, var(--acc)); color: var(--btn-t); }
+.tour-skip { padding: 0 6px 0 0; color: color-mix(in srgb, var(--bg) 66%, var(--t1)); }
+.tour-next { position: relative; z-index: 0; padding: 0 16px; color: var(--btn-t); font-weight: 700; }
+.tour-next::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 10px; background: var(--acc-fill, var(--acc)); }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 28%, var(--t1)); }
+.tour-dots i.past { background: color-mix(in srgb, var(--bg) 55%, var(--t1)); }
+.tour-dots i.now { width: 18px; border-radius: 4px; background: var(--bg); }
+.tour-card.last .tour-next { margin-left: auto; }
 .tour-card.last .tour-dots { display: none; }
 .qk-tour { margin: -8px 0 14px; font-size: 14px; line-height: 1.45; color: var(--t2); }
-/* what the card is talking about */
+/* what he's talking about */
 .search-wrap.tour-ring { border-radius: 12px; }
-.tour-ring { outline: 2px solid var(--acc); outline-offset: 2px; animation: tourRing 1.6s ease-in-out infinite; }
+.tour-ring { outline: 3px solid var(--tour-hi); outline-offset: 2px; }
 .bottom-nav .tour-ring, .fig-row.tour-ring { outline-offset: -3px; border-radius: 12px; }
-@keyframes tourRing { 50% { outline-color: color-mix(in srgb, var(--acc) 35%, transparent); } }
+.tour-point { position: fixed; inset: 0; z-index: 149; overflow: hidden; pointer-events: none; }
+.tour-glow { position: absolute; left: 0; top: 0; border-radius: 14px; animation: tourGlow 1.6s .6s ease-out infinite; }
+.tour-hand { position: absolute; left: 0; top: 0; width: 54px; height: 54px; }
+.tour-hand svg { display: block; width: 100%; height: 100%; fill: #fff; stroke: #171a24; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); animation: tourHand .45s .3s ease-out both, tourTap 1.6s .75s ease-in-out infinite; }
+.tour-hand.down svg { rotate: 180deg; }
+@keyframes tourPop { from { transform: scale(.6); opacity: 0; } }
+@keyframes tourRise { from { transform: translateY(110%) rotate(-10deg); } }
+@keyframes tourSway { 50% { transform: rotate(2.2deg) translateY(-3px); } }
+@keyframes tourGlow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tour-hi) 85%, transparent); } 80%, 100% { box-shadow: 0 0 0 24px transparent; } }
+@keyframes tourHand { from { opacity: 0; transform: translate(40px, 60px); } }
+@keyframes tourTap { 0%, 30%, 100% { transform: none; } 12% { transform: translateY(-7px) scale(.88); } }
 .touring .toast-container { bottom: var(--tour-top, 82px); }
-.touring #contentArea { scroll-padding-bottom: 190px; }
-@media (prefers-reduced-motion: reduce) { .tour-card, .tour-ring { animation: none; transition: none; } }
+.touring #contentArea { scroll-padding-bottom: 230px; }
+@media (prefers-reduced-motion: reduce) { .tour-card, .tour-bubble, .tour-bubble::before, .tour-who, .ready .tour-who img, .tour-glow, .tour-hand svg { animation: none; transition: none; } }
 
 /* ── v6.40: Detail swipe navigation ─────────────────────────────── */
 /* Slide transitions on #app when swiping between figures in detail. */

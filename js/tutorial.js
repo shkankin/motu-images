@@ -1,6 +1,7 @@
 // MOTU Collector — the tour (v8.76)
 // ─────────────────────────────────────────────────────────────────────
-// A small card above the bottom bar with one thing to do at a time. The app
+// He-Man, above the bottom bar, says one thing to do at a time, and a hand taps
+// the spot (v8.80, owner's pick; it was a quiet dark card). The app
 // stays fully usable: search, scroll, open anything, and the card moves on by
 // itself once the thing is done, however you got there. "Next" does it for you.
 //
@@ -13,12 +14,12 @@
 //          (motu-tutorial-seen, the older flag, is still kept up to date)
 // ─────────────────────────────────────────────────────────────────────
 
-import { S, store, esc, FILTERS } from './state.js';
+import { S, store, esc, FILTERS, IMG } from './state.js';
 import { figById } from './data.js';
 
 const KEY = 'motu-tutorial-state', OLD_KEY = 'motu-tutorial-seen';
 
-let tour = null;   // { i, had, before, fig, card, timer, said, typed, since }
+let tour = null;   // { i, had, before, fig, card, point, timer, said, typed, since }
 
 const _status = id => S.coll[id]?.status || '';
 const _name = () => esc(figById(tour.fig)?.name || '');
@@ -33,6 +34,7 @@ const _row = id => id && document.querySelector(`.fig-row[data-fig-id="${CSS.esc
 // done         true once it has been done
 // next         what "Next" does before moving on
 // ring         the element to point at
+// hand         where in it the hand taps, if not in the middle; null for no hand
 // enter        done once, as the step begins
 const STEPS = [
   // v8.78: a name to type, then one to add. "Add a figure you own" left you to
@@ -54,11 +56,12 @@ const STEPS = [
       window.onSearch('Teela');
     },
     ring: () => S.screen === 'main' ? document.querySelector('.search-wrap') : null,
+    hand: el => S.search || document.activeElement?.id === 'searchInput' ? null : el.getBoundingClientRect(),   // typing now
   },
   {
     title: () => 'Add one to your collection',
     text: () => S.screen === 'main' && !toAdd() && document.querySelector('#contentArea [data-fig-id]') ? 'You already have all of these. Tap <strong>Next</strong> to go on.'
-      : `Tap ${S.viewMode === 'grid' ? 'the <strong>+</strong> under one' : '<strong>+ Own</strong> next to one'} you have. Don’t have any? Pick one to try it out. You can remove it at the end.`,
+      : `Tap ${S.viewMode === 'grid' ? 'the <strong>+</strong> under one' : '<strong>+ Own</strong> next to one'} you have, or try any of them. You can remove it at the end.`,
     done: () => added(),
     ring: () => S.screen === 'main' ? toAdd() : null,
     enter: () => document.getElementById('searchInput')?.blur(),   // the keyboard would cover the list
@@ -69,6 +72,11 @@ const STEPS = [
     done: () => S.screen === 'figure',
     next: () => { const id = tour.fig || document.querySelector('.fig-row[data-fig-id], .fig-card[data-fig-id]')?.dataset.figId || S.figs[0]?.id; if (id) window.openFig(id); },
     ring: () => _row(tour.fig),
+    hand: el => {
+      const r = document.createRange();
+      r.selectNodeContents(el.querySelector('.fig-name, .card-fig-name') || el);
+      return r.getBoundingClientRect();
+    },
   },
   {
     title: () => 'This is its page',
@@ -126,14 +134,49 @@ function drawCard() {
   c.classList.toggle('last', !!step.last);
 }
 
+const HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V4.5a1.5 1.5 0 0 1 3 0v5.7a1.5 1.5 0 0 1 3 .1 1.5 1.5 0 0 1 3 .6 1.5 1.5 0 0 1 3 .6V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7c-.5-.8-1.7-2.8-3.5-6a1.5 1.5 0 0 1 .55-2.05 1.87 1.87 0 0 1 2.28.28z"/></svg>';
+const LIFT = 52;   // room for the hand between the bubble and the tabs
+
+const moving = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const again = el => el.getAnimations?.({ subtree: true }).forEach(a => { a.cancel(); a.play(); });
+
+function buildPoint() {
+  const c = document.createElement('div');
+  c.className = 'tour-point';
+  c.setAttribute('aria-hidden', 'true');
+  c.innerHTML = `<div class="tour-glow"></div><div class="tour-hand">${HAND}</div>`;
+  document.body.appendChild(c);
+  return c;
+}
+
+// The glow and the hand sit over the page, so they follow it as it scrolls.
+function place() {
+  if (!tour) return;
+  const at = tour.card.hidden ? null : document.querySelector('.tour-ring'), [glow, hand] = tour.point.children;
+  const r = at?.getBoundingClientRect(), c = tour.card.getBoundingClientRect(), nav = !!at?.closest('.bottom-nav');
+  const seen = !!r?.width && r.bottom > 0 && r.top < innerHeight && (!at.closest('#contentArea')
+    || (r.top > (document.getElementById('topBar')?.getBoundingClientRect().bottom || 0) - 8 && r.bottom < c.bottom && (r.bottom < c.top || r.left > c.right || r.right < c.left)));   // not under the bubble or a bar
+  const step = STEPS[tour.i], h = !seen ? null : step.hand ? step.hand(at) : r;
+  glow.hidden = !seen;
+  hand.hidden = !h;
+  if (seen) Object.assign(glow.style, { transform: `translate(${r.left}px, ${r.top}px)`, width: r.width + 'px', height: r.height + 'px' });
+  // The fingertip is 21px in and 7px down in the 54px drawing; from above it's turned round.
+  hand.classList.toggle('down', nav);
+  if (h) hand.style.transform = nav ? `translate(${h.left + h.width / 2 - 33}px, ${h.top - 41}px)` : `translate(${h.left + h.width / 2 - 21}px, ${h.bottom - 15}px)`;
+}
+
 function buildCard() {
   const c = document.createElement('div');
   c.id = 'tourCard';
   c.className = 'tour-card';
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', 'Tour');
-  c.innerHTML = `<div aria-live="polite"><div class="tour-title" tabindex="-1"></div><div class="tour-text"></div></div>
-    <div class="tour-foot"><button type="button" class="tour-skip">Skip tour</button><span class="tour-dots"></span><button type="button" class="tour-next">Next</button></div>`;
+  c.innerHTML = `<div class="tour-who"><img alt=""></div><div class="tour-bubble"><div aria-live="polite"><div class="tour-title" tabindex="-1"></div><div class="tour-text"></div></div>
+    <div class="tour-foot"><button type="button" class="tour-skip">Skip tour</button><span class="tour-dots"></span><button type="button" class="tour-next">Next</button></div></div>`;
+  const img = c.querySelector('img');
+  img.addEventListener('load', () => c.classList.add('ready'));    // he comes up once he's there to be seen
+  img.addEventListener('error', () => c.classList.add('solo'));    // offline: just the bubble
+  img.src = `${IMG}/he-man-icon.png`;
   c.querySelector('.tour-skip').addEventListener('click', () => {
     if (!STEPS[tour.i].last) return endTutorial(false);
     const undo = removeFig();
@@ -155,6 +198,7 @@ function onNext() {
 }
 
 function showStep(i) {
+  const up = i > 0 && !tour.card.hidden;   // already standing there
   tour.i = i;
   drawCard();
   if (STEPS[i].bars && S.barsHidden) {   // the tabs may have slid away while scrolling
@@ -163,8 +207,12 @@ function showStep(i) {
   }
   STEPS[i].enter?.();
   const at = STEPS[i].ring?.(), r = at?.closest('#contentArea') && at.getBoundingClientRect();
-  if (r && (r.top < 130 || r.bottom > innerHeight - 260)) at.scrollIntoView({ block: 'center' });
+  if (r && (r.top < 130 || r.bottom > innerHeight - 290)) at.scrollIntoView({ block: 'center' });
   tick();
+  if (tour?.i !== i || tour.card.hidden || !moving()) return;
+  again(tour.card.querySelector('.tour-bubble'));
+  again(tour.point);
+  if (up) tour.card.querySelector('.tour-who img').animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotate(-3deg)', offset: .4 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
 }
 
 // Has it been done? Where should the card and the ring be? Asked a few times a
@@ -174,17 +222,23 @@ function tick() {
   // Out of the way of anything that opens on top.
   const busy = !!S.sheet || !!document.querySelector('#ctxOverlay, .sheet-overlay, .photo-viewer, .confirm-overlay') || document.body.classList.contains('unlocked') || S.selectMode;
   if (!busy && STEPS[tour.i].done?.()) return showStep(tour.i + 1);
-  if (!busy && STEPS[tour.i].title() + STEPS[tour.i].text() !== tour.said) drawCard();   // what it says follows what's on screen
+  if (!busy && STEPS[tour.i].title() + STEPS[tour.i].text() !== tour.said) {   // what it says follows what's on screen
+    drawCard();
+    if (moving()) tour.card.querySelector('.tour-bubble').animate([{ transform: 'scale(.93)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+  }
   tour.card.hidden = busy;
   const bar = [...document.querySelectorAll('.bottom-nav:not(.immersive-hide), .action-bar-bottom')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top > innerHeight / 2 && r.top < innerHeight).map(r => innerHeight - r.top);
   // Above the keyboard too: it covers the page without the page getting any smaller.
   const v = window.visualViewport, keys = v && v.scale < 1.05 ? innerHeight - v.height - v.offsetTop : 0;
-  const up = Math.max(0, keys, ...bar) + 10;
+  const at = busy ? null : STEPS[tour.i].ring?.(), lift = at?.closest('.bottom-nav') ? LIFT : 0;
+  const floor = Math.max(0, keys, ...bar), up = floor + 10 + lift, who = tour.card.querySelector('.tour-who');
   tour.card.style.bottom = up + 'px';
-  document.documentElement.style.setProperty('--tour-top', busy ? '' : `${up + tour.card.offsetHeight + 10}px`);
-  const at = busy ? null : STEPS[tour.i].ring?.();
+  who.style.bottom = -10 - lift + 'px';   // he stays on the bar when the bubble makes room for the hand
+  tour.card.classList.toggle('lift', !!lift);
+  document.documentElement.style.setProperty('--tour-top', busy ? '' : `${Math.max(up + tour.card.offsetHeight, floor + who.offsetHeight) + 10}px`);
   document.querySelectorAll('.tour-ring').forEach(el => { if (el !== at) el.classList.remove('tour-ring'); });
   at?.classList.add('tour-ring');
+  place();
 }
 
 const onKey = ev => {
@@ -195,9 +249,10 @@ const onKey = ev => {
 
 function startTutorial() {
   if (tour) return;
-  tour = { i: 0, had: new Set(_mine()), before: structuredClone(S.coll), fig: null, card: buildCard(), timer: setInterval(tick, 150) };
+  tour = { i: 0, had: new Set(_mine()), before: structuredClone(S.coll), fig: null, card: buildCard(), point: buildPoint(), timer: setInterval(tick, 150) };
   saveState({ seen: 1 });
   document.addEventListener('keydown', onKey, true);
+  document.addEventListener('scroll', place, { capture: true, passive: true });
   document.body.classList.add('touring');
   S.search = '';
   Object.assign(S, FILTERS);
@@ -227,7 +282,9 @@ function endTutorial(finished) {
   const where = _wanted() ? 'on your wishlist' : _status(tour.fig) === 'ordered' ? 'marked as ordered' : 'in your collection';
   clearInterval(tour.timer);
   document.removeEventListener('keydown', onKey, true);
+  document.removeEventListener('scroll', place, { capture: true });
   tour.card.remove();
+  tour.point.remove();
   tour = null;
   document.body.classList.remove('touring');
   document.documentElement.style.removeProperty('--tour-top');

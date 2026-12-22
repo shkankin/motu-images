@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.80 changelog:
+//   • CACHE bumped to v8.80. No service-worker logic change.
+//   • He-Man guides the tour: he comes up from behind the tabs with a speech bubble in the opposite colours of the page, so it stands out in every theme. It was a dark card that blended in.
+//   • A hand taps the spot, which also glows: the search box, + Own, the figure's name, the Collection tab. Both follow the list as it scrolls, step aside while you type, and let taps through.
+//   • With reduced motion on, all of it stands still. If his picture can't load, the bubble takes the full width.
+//
 // v8.79 changelog:
 //   • CACHE bumped to v8.79. No service-worker logic change.
 //   • Figure page: the small photo beside the title only appears if the page scrolls far enough for the real photo to leave. On shorter pages it used to stop halfway, see-through and on top of the name.
@@ -3043,7 +3049,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.79';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.80';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
