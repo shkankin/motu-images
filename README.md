@@ -40,8 +40,9 @@ No account, no sign-up, no ads. Your collection stays on your phone.
 1. Open **[motucollector.app](https://motucollector.app)** on your phone.
 2. Add it to your home screen so it opens like an app and works offline
    (see [Install it](#install-it) below).
-3. Open a line and tap **+ Own** on every figure you have. The app asks
+3. Search for a figure you own and tap **+ Own** next to it. The app asks
    for its condition, price and shop. Skip anything you don't know.
+   (New to it? **Menu → Take the tour** walks you through your first one.)
 4. Every so often, save a backup: **Menu → Backup & Restore**.
 
 ## How to
@@ -65,9 +66,10 @@ at the bottom says so. Tap it to restart into the new version.
 
 - **Lines** shows every toy line with your progress. Tap a line, then a
   subline such as *Action Figures*, to see its figures.
-- Tap **+ Own** on a figure to mark it owned.
-- Tap the button again to cycle its status: **Owned → Wishlist → Ordered →
-  For Sale → cleared**. Each change pops up an **Undo**.
+- Tap **+ Own** on a figure to mark it owned. Not yours yet? The first
+  question also offers **Wishlist** and **Ordered**.
+- Tap the button again for a small menu: change the status, open the
+  details, or remove the figure. Each change pops up an **Undo**.
 - **Swipe a row** for all the status choices at once, or **long-press** it
   for more options.
 - To do lots at once, tap **Select**, tick the figures, and set them all
@@ -82,6 +84,8 @@ at the bottom says so. Tap it to restart into the new version.
 ### Find a figure
 
 - Type in **Search** at the top. It searches every line.
+- Tap the **count above a list** ("360 figures") to show only what you're
+  missing, own, want or have on order. Each choice shows how many there are.
 - The **filter** button narrows by status, faction, or complete / incomplete
   accessories. The button next to it changes the sort order (name, year,
   wave and more).
@@ -101,6 +105,8 @@ for the condition, the price and the shop, one question at a time. For
   point, and **Back** returns to the one before.
 - **Same as last time** fills in the condition and shop of the figure you
   added before it, for when you bought several together.
+- For **Vintage** and **New Adventures** figures it also asks which country
+  the figure was made in.
 - When an order arrives, its price and shop carry over, so you're only
   asked for the condition.
 - Prefer not to be asked? Turn off **Menu → Ask for details when adding**.
@@ -121,8 +127,9 @@ for the condition, the price and the shop, one question at a time. For
 - Tap the **camera** button to add your own photos. The star chooses which
   photo shows in your lists.
 - Own two? Tap **Add another copy** to record each one separately.
-- Selling one? Under **Edit**, tick **For sale**, or use **Mark Sold…** to
-  log the sale price. Your sold history and profit are kept.
+- Selling one? In a list, tap its **Owned** button, then **For Sale**, or
+  **Sold…** to log the price. (Both are under **Edit** too.) Your sold
+  history and profit are kept.
 - If you've only ordered a figure, the bottom button says
   **Mark as received**. Tap it when the order arrives.
 
@@ -139,8 +146,11 @@ for the condition, the price and the shop, one question at a time. For
 - **Menu → Price Watch** lists the wishlist figures you've set a target
   price on, and the app tells you when one is at or below it. This uses
   market values (see [Make it yours](#make-it-yours)).
-- **Menu → Missing Details** lists figures you own or have for sale that
-  still need a condition, price, date or location.
+- **Menu → Orders** lists what's on the way.
+- **Menu → Missing Details** shows what's still blank on the figures you
+  own. **Fill these in** asks about them one after another. To give many
+  figures the same shop, country or location, tap **Select** in a list,
+  tick them and tap **Edit**.
 
 ### Share your want list
 
@@ -174,11 +184,17 @@ and saves the same collection as the app in that browser. Click
 ### Make it yours
 
 - **Menu → Theme** switches between the app's colour themes.
-- **Menu → Manage Collections** reorders your lines and hides the ones you
-  don't collect.
+<img src="docs/screenshots/reorder.jpg" width="220" align="right" alt="Lines unlocked, with a drag handle and an eye on each row">
+
+- **Reorder your lines and sublines:** tap the **lock** next to the search
+  box, then drag a row by its handle. The **eye** hides a line you don't
+  collect. Tap the lock again when you're finished. **Menu → Manage
+  Collections** opens the same thing.
 - **Menu → Market values** turns on eBay sold-price lookups. This needs a
   small pricing service you set up yourself; see
   [`backend/README.md`](backend/README.md).
+
+<br clear="right">
 
 ## Feature tour
 
@@ -192,10 +208,11 @@ and saves the same collection as the app in that browser. Click
 - **Collection** — owned, ordered and for-sale figures with spending
   totals, a strip of recent changes, list or grid view, and rich sorting
   and filtering (notes, custom photos, build-a-figures, country of origin).
-- **Lines** — progress for each line and subline; hide the lines you
-  don't collect.
+- **Lines** — progress for each line and subline; drag them into your own
+  order and hide the ones you don't collect.
 - **Quick details** — marking a figure Owned or Ordered asks for its
-  condition, price and shop, one question at a time.
+  condition, price and shop, one question at a time, and can go through
+  every figure with something still blank.
 - **Variants** — add your own variants of any figure (**More → Add a
   variant** on its page). Each has its own status, copies and photos, and
   opens out under the original in lists.
