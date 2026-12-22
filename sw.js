@@ -3,6 +3,21 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.71 changelog:
+//   • CACHE bumped to v8.71. No service-worker logic change.
+//   • A figure's status button in a list or grid opens a small menu of the
+//     statuses instead of stepping through them one by one. Stepping took an
+//     order that had arrived through For Sale and then cleared it, losing its
+//     price, shop and month before it reached Owned.
+//   • Ordered → For Sale carries the order's price and shop into the copy, as
+//     Ordered → Owned does.
+//   • + Own is still one tap. The first question then also offers Wishlist and
+//     Ordered, for a figure that isn't yours yet.
+//   • Android's Back closes a figure's menu instead of the screen behind it, and
+//     lifting the finger after holding a row can't press an item in it.
+//   • In that menu the ticked status does nothing; it used to clear the figure.
+//   • The tour's status step teaches the menu.
+//
 // v8.70 changelog:
 //   • CACHE bumped to v8.70. No service-worker logic change.
 //   • Marking a figure Owned or Ordered now asks for its details right away (owner's
@@ -2948,7 +2963,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.70';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.71';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

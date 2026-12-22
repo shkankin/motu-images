@@ -39,14 +39,14 @@ registerAll({
   'use-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, true),
   'drop-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, false),
 
-  'cycle-status': (e, el, d) => {
+  'status-menu': (e, el, d) => {   // v8.71 (was cycle-status)
     e.stopPropagation();
-    window.cycleStatus?.(e, d.figId);
+    window.openStatusMenu?.(d.figId, el);
   },
 
   'set-status-owned': (e, el, d) => {
     e.stopPropagation();
-    window.setStatus?.(d.figId, 'owned');
+    window.setStatus?.(d.figId, 'owned', true);
   },
 
   // v7.22: the pinned-open swipe action bar. 'detail' reuses open-fig's
@@ -158,6 +158,7 @@ registerAll({
   // v8.70: quick details
   'quick-pick': (e, el, d) => window.quickPick?.(d.val || ''),
   'quick-same': () => window.quickSame?.(),
+  'quick-instead': (e, el, d) => window.quickInstead?.(d.status),   // v8.71
   'quick-more': () => window.quickMore?.(),
   'quick-next': () => window.quickTyped?.(),
   'quick-toggle': () => window.quickToggle?.(),

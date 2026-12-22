@@ -1866,7 +1866,7 @@ function _dropBareCopies(id) {
 }
 
 // v8.22 (review #62): ONE status change for every path — the detail pills
-// (setStatus), the list dot (cycleStatus) and batch select (batchSetStatus).
+// (setStatus), the row menu (ctxSetStatus) and batch select (batchSetStatus).
 // The dot and batch kept their own copies of this logic; the dot's "clear"
 // left placeholder copies behind and logged no history event, so Stats →
 // activity missed it and re-owning kept a months-old acquired date.
@@ -1903,7 +1903,8 @@ function applyStatusChange(id, status) {
       S.coll[id] = { ...S.coll[id], copies: [{ id: 1 }] };
     }
     // Ordered → owned carries the order details into the copy.
-    if (wasStatus === 'ordered' && status === 'owned') migrateOrderedToOwned(id);
+    // (v8.71: and straight to For Sale, which also means it's here.)
+    if (wasStatus === 'ordered' && (status === 'owned' || status === 'for-sale')) migrateOrderedToOwned(id);
     // v6.39: auto-stamp 'acquired' (MM/YYYY) on copy 1 when the figure first
     // becomes owned. Never overwrites an existing date.
     if (status === 'owned' && wasStatus !== 'owned') {
@@ -1920,7 +1921,7 @@ function applyStatusChange(id, status) {
   return { wasStatus, newStatus };
 }
 
-function setStatus(id, status) {
+function setStatus(id, status, plus) {   // `plus`: from a list's + Own button (v8.71)
   const prevColl = _clone(S.coll[id] || {}), was = S.coll[id]?.status;
   // Tapping the active status toggles it off.
   applyStatusChange(id, S.coll[id]?.status === status ? '' : status);
@@ -1952,7 +1953,7 @@ function setStatus(id, status) {
   }
   // Check completion celebrations (kept on detail too — confetti is the reward)
   if (newStatus === 'owned' && fig) checkCompletion(fig);
-  if (asks) window.openQuick(id, was, prevColl);
+  if (asks) window.openQuick(id, was, prevColl, plus);
 }
 
 // v7.28: removed updateColl() + updateCollDebounced() + their half of

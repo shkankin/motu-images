@@ -1,5 +1,4 @@
 // ── Lazy shims for window-only handlers (resolve at call time) ──
-const cycleStatus = (...a) => window.cycleStatus?.(...a);
 const enterSelectMode = (...a) => window.enterSelectMode?.(...a);
 const exitSelectMode = (...a) => window.exitSelectMode?.(...a);
 const goToFiltered = (...a) => window.goToFiltered?.(...a);
@@ -256,11 +255,11 @@ function appPromptText(message, {placeholder = '', ok = 'OK', cancel = 'Cancel',
 // a quiet dashed "+ Own". With a status: icon + name on a wash of the status
 // colour. Every chip is the same size whatever it says. It keeps the
 // quick-own class, so the long-press guard, the pulse and the tour still find
-// it; the tap behaviour is unchanged (one tap owns, tapping a status cycles).
+// it. One tap owns; tapping a status opens a menu of them (v8.71).
 function statusChip(id, st) {
   if (!st) return `<button class="quick-own own-chip st-none" data-action="set-status-owned" data-fig-id="${id}" title="Mark owned" aria-label="Mark owned">${icon(ICO.plus, 13, 2.4)}<span>Own</span></button>`;
   const ico = { owned: ICO.check, wishlist: ICO.heart, ordered: ICO.box || ICO.check, 'for-sale': ICO.tag || ICO.check }[st] || ICO.check;
-  return `<button class="quick-own own-chip st-${st}" data-action="cycle-status" data-fig-id="${id}" style="--st:${STATUS_HEX[st]}" title="Tap to change status" aria-label="Status: ${STATUS_LABEL[st]}. Tap to change">${icon(ico, 13, 2.4)}<span>${STATUS_LABEL[st]}</span></button>`;
+  return `<button class="quick-own own-chip st-${st}" data-action="status-menu" aria-haspopup="menu" data-fig-id="${id}" style="--st:${STATUS_HEX[st]}" title="Change status" aria-label="Status: ${STATUS_LABEL[st]}. Tap to change">${icon(ico, 13, 2.4)}<span>${STATUS_LABEL[st]}</span></button>`;
 }
 
 // ─── Status Pulse Animation ──────────────────────────────────────
@@ -503,7 +502,7 @@ function patchFigRow(id) {
       // view the commonest action did the opposite of what it says. The
       // list view rebuilt its button with the right data-action, which is
       // why only grid was affected. Every patch also logged a CSP violation.
-      badge.dataset.action = c.status ? 'cycle-status' : 'set-status-owned';
+      badge.dataset.action = c.status ? 'status-menu' : 'set-status-owned';
       badge.dataset.figId = id;   // raw id: dataset assignment needs no HTML escaping
       badge.innerHTML = c.status
         ? `<div class="fig-status-dot ${statusCls}"></div>`
@@ -738,7 +737,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.70</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.71</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1703,7 +1702,7 @@ function renderFigCard(f, standalone = false) {
   const imgSrc = (hasCustom && photoStore.get(f.id)) || f.image;
   const showImg = imgSrc && !S.imgErrors[imgSrc];
   const eId = esc(f.id);
-  const badgeAction = c.status ? 'cycle-status' : 'set-status-owned';
+  const badgeAction = c.status ? 'status-menu' : 'set-status-owned';
   const isSelected = S.selectMode && S.selected.has(f.id);
   const cardAction = S.selectMode ? 'select-toggle' : 'open-fig';
   const checkSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`;
@@ -1733,7 +1732,7 @@ function renderFigCard(f, standalone = false) {
         <div class="card-fig-name">${esc(f.name)}</div>
         <div class="card-fig-meta"><span class="card-meta-text">${S.search ? esc(ln(f.line)) + (f.year ? ' · ' : '') : ''}${f.year ? esc(f.year) : ''}</span>${cardNameBadges(f, c)}</div>   <!-- v8.32 (UI review #9): year only — three tiles a row leave no room for the group -->
       </div>
-      ${S.selectMode ? '' : `<button class="card-status-btn ${statusCls}" data-action="${badgeAction}" data-fig-id="${eId}" title="Cycle status">${statusDot}</button>`}
+      ${S.selectMode ? '' : `<button class="card-status-btn ${statusCls}" data-action="${badgeAction}" data-fig-id="${eId}" title="${c.status ? 'Change status' : 'Mark owned'}">${statusDot}</button>`}
     </div>
   </div>`;
 }

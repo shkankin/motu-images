@@ -32,7 +32,7 @@ import {
   renderAccessoryPickerSheet, SETTINGS_KEYS,
   _derived, clearOverrides, backupDue, getBackupMeta,
   getPacks,   // v7.82: Edit Pack sheet
-  getAllVendors, collSavesSuspended,   // v8.70: quick details
+  getAllVendors, collSavesSuspended, saveColl, saveRecent, applyStatusChange,   // v8.70: quick details
 } from './data.js';
 import {
   renderKidsCoreAdminSheet,
@@ -165,7 +165,7 @@ function renderSheet() {
 // question at a time. Every answer is saved as it's tapped, so it can be closed
 // at any point. Only what's blank is asked: an order that arrives has its price
 // and shop, so it asks for the condition alone.
-// S._quick: { id, kind, copyId, steps, i, more, same, at, prev, acc }.
+// S._quick: { id, kind, copyId, steps, i, more, same, at, prev, plus, acc }.
 const QUICK_ASK = {
   owned: ['condition', 'paid', 'purchasedFrom'],
   ordered: ['orderedPaid', 'orderedFrom', 'orderedDate'],
@@ -195,23 +195,13 @@ function _quickSteps(id, was) {
 }
 window.quickWants = (id, was) => _quickSteps(id, was).length > 0;
 
-window.openQuick = (id, was, prev) => {
+window.openQuick = (id, was, prev, plus) => {
   const steps = _quickSteps(id, was);
   if (!steps.length) return;
   const kind = S.coll[id].status, on = _quickHolder(id, kind);
-  S._quick = { id, kind, was, prev, steps, i: 0, more: false, same: false, at: performance.now(),
+  S._quick = { id, kind, was, prev, plus: !!plus && !was, steps, i: 0, more: false, same: false, at: performance.now(),
     copyId: kind === 'owned' ? on.id : null, acc: kind === 'owned' ? on.accessories : null };
   window.openSheet('quick');
-};
-// The list's status dot steps through the statuses, so it waits until the taps
-// stop, and anything else touched meanwhile calls it off.
-let _cycleT = 0;
-window.quickAfterCycle = (id, prev) => {
-  clearTimeout(_cycleT);
-  if (!window.quickWants(id, prev.status)) return;
-  const off = () => { clearTimeout(_cycleT); document.removeEventListener('pointerdown', off, true); };
-  document.addEventListener('pointerdown', off, true);
-  _cycleT = setTimeout(() => { off(); if (S.screen === 'main') window.openQuick(id, prev.status, prev); }, 900);
 };
 window.quickBusy = () => S.sheet === 'quick' && !!S._quick && performance.now() - S._quick.at < 350;
 
@@ -285,6 +275,21 @@ window.quickSame = () => {
   haptic();
   _quickNext(q);
 };
+// v8.71: + Own is a list's only button, so the first question also offers the
+// other two. Everything since the tap is taken back first.
+window.quickInstead = status => {
+  const q = _quickReady();
+  if (!q?.plus) return;
+  if (Object.keys(q.prev || {}).length) S.coll[q.id] = _clone(q.prev); else delete S.coll[q.id];
+  applyStatusChange(q.id, status);
+  saveColl(); saveRecent(); haptic();
+  const steps = (QUICK_ASK[status] || []).filter(k => !_str(S.coll[q.id][k]));
+  Object.assign(q, { kind: status, steps, i: 0, more: false, same: false, plus: false, copyId: null, acc: null, at: performance.now() });
+  if (!steps.length) { q.done = true; return window.closeSheet(); }
+  const t = document.getElementById('sheetTitle');
+  if (t) t.innerHTML = quickTitle();
+  _quickDraw();
+};
 window.quickMore = () => { const q = _quickReady(); if (q) _quickGo(q, q.i, true); };
 // What's typed is saved when the field is left, however that happens.
 window.quickKeep = (key, val) => {
@@ -349,8 +354,11 @@ function renderQuickSheet() {
       : `<div class="qk-grid">${top.map(s => opt(s)).join('')}<button class="qk-opt quiet" data-action="quick-more">More shops</button></div>`;
   }
   const back = (history.state?.q?.d || 0) > 0;
+  const not = q.plus && !q.i && !q.more && !back ? `<div class="qk-not"><span>Not yours yet?</span>
+      <button data-action="quick-instead" data-status="wishlist">${icon(ICO.heart, 14)} Wishlist</button>
+      <button data-action="quick-instead" data-status="ordered">${icon(ICO.box, 14)} Ordered</button></div>` : '';
   return `<div class="qk">
-    <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : ''}${list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>
+    <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : not}${list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>
     <h3 class="qk-q" tabindex="-1">${QUICK_TEXT[key]}</h3>
     ${h}
     <button class="qk-unsure" data-action="quick-pick" data-val="">Not sure</button>

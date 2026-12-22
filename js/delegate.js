@@ -9,11 +9,11 @@
 //
 // Usage from any render function:
 //
-//   `<button data-action="cycle-status" data-fig-id="${esc(id)}">…</button>`
+//   `<button data-action="status-menu" data-fig-id="${esc(id)}">…</button>`
 //
 // instead of:
 //
-//   `<button onclick="cycleStatus(event,${jsArg(id)})">…</button>`
+//   `<button onclick="openStatusMenu(${jsArg(id)})">…</button>`
 //
 // data-* attributes are always HTML-escaped (esc(...) is enough — the
 // browser parses them as plain text, never as code), and the delegated
@@ -44,7 +44,7 @@ const _registry = {
 };
 
 // Register handler. type defaults to 'click'.
-//   register('cycle-status', (e, el, data) => {...})
+//   register('status-menu', (e, el, data) => {...})
 //   register('save-label', (e, el, data) => {...}, 'blur')
 export function register(action, handler, type = 'click') {
   if (!_registry[type]) throw new Error('Unknown event type: ' + type);
@@ -137,7 +137,7 @@ export function bootDelegation(root = document) {
 // ── Helper for the migration ────────────────────────────────────────
 // Build the data-* attribute string for a render template. Passes values
 // through esc() so single quotes can't break the attribute. Use as:
-//   <button ${dataAttrs({action: 'cycle-status', figId: id})}>
+//   <button ${dataAttrs({action: 'status-menu', figId: id})}>
 import { esc } from './state.js';
 
 export function dataAttrs(map) {

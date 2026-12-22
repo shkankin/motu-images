@@ -47,15 +47,15 @@ const TUTORIAL_VERSION = 'v7';
 const STORAGE_KEY = 'motu-tutorial-state';
 const LEGACY_KEY  = 'motu-tutorial-seen';
 
-// Cycle order matches handlers.js STATUS_CYCLE: owned → wishlist
-// → ordered → for-sale → cleared. Colors live in CSS (.cycle-dot.s-*).
+// The same order as the status button's menu (v8.71; it used to step through
+// them). Colors live in CSS (.cycle-dot.s-*).
 const CYCLE_ORDER = ['owned', 'wishlist', 'ordered', 'for-sale', ''];
-const CYCLE_LABEL = { ...STATUS_LABEL, '': 'Cleared' };
+const CYCLE_LABEL = { ...STATUS_LABEL, '': 'Removed' };
 
 // Min unique states the user must visit for the cycle demo to unlock
 // the Next button. The button is always visible (just disabled until
 // threshold met) so the step is never a dead-end.
-const CYCLE_MIN_STATES = 3;
+const CYCLE_MIN_STATES = 2;
 
 // Centralized selectors. Each entry is an array of candidates; the
 // first match wins. Stable data-tour attributes are tried first so a
@@ -108,7 +108,7 @@ const STEPS = [
     instruction: 'Tap any figure name to open its details.',
     target: 'figRow',
     // The whole row is the spotlight, but the .quick-own status circle
-    // inside the row is excluded — tapping it would cycle status (mutating
+    // inside the row is excluded — tapping it would change its status (mutating
     // the user's data) instead of navigating to detail. The click trap
     // blocks .quick-own clicks during this step.
     excludeClicks: '.quick-own',
@@ -196,7 +196,7 @@ const STEPS = [
     id: 'cycle-demo',
     title: 'Track ownership',
     body: '', // built dynamically from CYCLE_ORDER in renderCycleProgress
-    instruction: 'Tap the highlighted status button to cycle through statuses.',
+    instruction: 'Tap the highlighted button, then tap it again to pick another status.',
     target: 'statusCircle',
     tooltipAnchor: 'row',
     placement: 'top',
@@ -743,7 +743,7 @@ function setupCycleDemo(step, target) {
     // clicks elsewhere on the row (figure-name link, etc.).
     const rowOfClick = ev.target.closest('[data-fig-id]');
     if (!rowOfClick || rowOfClick.dataset.figId !== figId) return;
-    if (!ev.target.closest('.quick-own')) return;
+    if (!ev.target.closest('.quick-own, .ctx-menu-item')) return;   // v8.71: or its menu
 
     // Read status after the click handler runs and re-render commits.
     // Use rAF rather than microtask because handlers.cycleStatus calls
@@ -760,7 +760,7 @@ function setupCycleDemo(step, target) {
     });
   };
   document.addEventListener('click', onClick, true);
-  addCleanup(() => document.removeEventListener('click', onClick, true));
+  addCleanup(() => { document.removeEventListener('click', onClick, true); window.dismissContextMenu?.(); });
 }
 
 // ── Rendering ────────────────────────────────────────────────────────
@@ -969,7 +969,7 @@ function renderActions(tip, step) {
       next.disabled = !ready;
       if (!ready) {
         next.setAttribute('aria-disabled', 'true');
-        next.title = `Cycle through at least ${CYCLE_MIN_STATES} statuses to continue`;
+        next.title = 'Pick another status to continue';
       }
     }
 
@@ -1080,13 +1080,13 @@ function renderCycleProgress(seenSet, ready) {
     const seen = seenSet.size;
     if (seen >= total) {
       headline.className = 'cycle-headline tutorial-cycle-done';
-      headline.textContent = '✓ Full cycle complete.';
+      headline.textContent = '✓ That’s all of them.';
     } else if (ready) {
       headline.className = 'cycle-headline tutorial-cycle-progress';
-      headline.textContent = 'Got the hang of it. Keep cycling or move on.';
+      headline.textContent = 'Got the hang of it. Try another or move on.';
     } else {
       headline.className = 'cycle-headline';
-      headline.innerHTML = '<strong>Tap the highlighted button</strong> to cycle through statuses.';   // v8.44: it's the "+ Own" chip now, not a circle
+      headline.innerHTML = seen ? '<strong>Tap it again</strong> and pick another status.' : '<strong>Tap + Own</strong> to mark a figure yours.';   // v8.71
     }
   }
 
@@ -1368,6 +1368,7 @@ function installClickTrap() {
     const tip = document.getElementById('tutorialTooltip');
     if (tip && tip.contains(evTarget)) return true;
     const step = STEPS[tour.stepIdx];
+    if (step?.advance?.type === 'cycle-demo' && evTarget.closest('#ctxOverlay')) return true;   // v8.71: the button's menu
     if (!step || !step.target) return false;
     const t = querySelectors(step.target);
     if (!t) return false;

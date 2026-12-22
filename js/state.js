@@ -331,7 +331,7 @@ const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replac
 // letting a value like `evil');alert(1);//` break out. `jsArg()` JSON-encodes
 // (which produces a valid JS string literal with embedded quotes) and then
 // HTML-escapes the result so it survives the attribute layer too. Use as:
-//   `<button onclick="cycleStatus(event,${jsArg(figId)})">…</button>`
+//   `<button onclick="openStatusMenu(${jsArg(figId)})">…</button>`
 // Note: NO surrounding quotes — JSON.stringify already adds them.
 const jsArg = s => esc(JSON.stringify(s == null ? '' : String(s)));
 const isSelecting = () => !!S.selectMode;

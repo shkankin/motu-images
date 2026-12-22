@@ -232,7 +232,7 @@ function _announceRoute(text) {
   setTimeout(() => { el.textContent = text; }, 50);
 }
 
-// § CONTEXT-MENU ── initLongPress, showContextMenu, dismissContextMenu, ctxSetStatus ──
+// § CONTEXT-MENU ── initLongPress, showContextMenu, openStatusMenu, dismissContextMenu, ctxSetStatus ──
 let _lpTimer = null;
 let _lpFigId = null;
 let _lpMoved = false;
@@ -272,7 +272,11 @@ window.cancelLongPress = () => {
   if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; }
   _lpGesture++;   // v8.08: any timer that escaped clearTimeout is now stale too
 };
-const _lpTouchEnd = () => { _lpDown = false; window.cancelLongPress(); };
+let _lpHeld = false;   // v8.71: the finger that opened the menu is still down
+const _lpTouchEnd = e => {
+  _lpDown = false; window.cancelLongPress();
+  if (_lpHeld) { _lpHeld = false; if (e.type === 'touchend') _ctxUntil = performance.now() + 100; }
+};
 document.addEventListener('touchend', _lpTouchEnd, { capture: true, passive: true });
 document.addEventListener('touchcancel', _lpTouchEnd, { capture: true, passive: true });
 // v8.08: scroll events don't bubble, but a capture listener on document sees
@@ -387,7 +391,7 @@ function initLongPress(el, figId) {
       // v8.08: the row must still be under the finger.
       const hit = document.elementFromPoint?.(lx, ly);
       if (hit && !el.contains(hit)) return;
-      _lpFired = true;
+      _lpFired = _lpHeld = true;
       haptic(25);
       showContextMenu(figId, lx, ly);
     }, 500);
@@ -750,7 +754,13 @@ document.addEventListener('click', e => {
 }, { capture: true });
 window._closeSwipeRow = _closeSwipeRow;
 
-function showContextMenu(figId, x, y) {
+// v8.71: tapping a figure's status button opens this menu with the statuses
+// alone, beside the button. It used to step through them all in turn, so an
+// order that arrived went to For Sale and was then cleared, losing its price,
+// shop and month, before it reached Owned.
+window.openStatusMenu = (id, btn) => showContextMenu(id, 0, 0, btn);
+
+function showContextMenu(figId, x, y, btn) {
   // Prevent the regular tap from firing
   const fig = figById(figId);
   if (!fig) return;
@@ -766,8 +776,10 @@ function showContextMenu(figId, x, y) {
   // ID source (import, manual edit) could carry a quote and break out.
   const eFigId = esc(figId);
   const overlay = document.createElement('div');
-  overlay.className = 'ctx-menu-overlay';
+  overlay.className = 'ctx-menu-overlay' + (btn ? ' light' : '');
   overlay.id = 'ctxOverlay';
+  _ctxUntil = btn ? performance.now() + 280 : 0;
+  overlay.addEventListener('click', e => { if (_ctxTooSoon()) { e.stopPropagation(); e.preventDefault(); } }, true);
   overlay.onclick = e => { if (e.target === overlay) dismissContextMenu(); };
 
   const menu = document.createElement('div');
@@ -790,16 +802,18 @@ function showContextMenu(figId, x, y) {
   STATUSES.forEach(s => {
     const active = c.status === s;
     const dotColor = STATUS_HEX[s];
-    items += `<button role="menuitem" class="ctx-menu-item ${active ? 'active' : ''}" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="${s}">
+    const label = btn && s === 'owned' && (c.status === 'ordered' || c.status === 'wishlist') ? 'Got it (Owned)' : STATUS_LABEL[s];
+    items += `<button ${btn ? `role="menuitemradio" aria-checked="${active}"` : 'role="menuitem"'} class="ctx-menu-item ${active ? 'active' : ''}" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="${s}">
       <span class="ctx-dot" style="background:${dotColor}"></span>
-      ${active ? '✓ ' : ''}${STATUS_LABEL[s]}
+      ${active ? '✓ ' : ''}${label}
     </button>`;
   });
   if (c.status) {
     items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-set-status" data-fig-id="${eFigId}" data-status="clear" style="color:var(--t3)">
-      <span class="ctx-dot" style="background:var(--bd)"></span>Clear status
+      <span class="ctx-dot" style="background:var(--bd)"></span>${btn ? 'Remove' : 'Clear status'}
     </button>`;
   }
+  if (!btn) {
   items += '<div class="ctx-menu-sep"></div>';
   // Quick "Add copy" shortcut for figures that already have at least one copy.
   // Skips opening the detail screen for power users adding multiples in bulk.
@@ -830,6 +844,7 @@ function showContextMenu(figId, x, y) {
   items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-select" data-fig-id="${eFigId}">
     ${icon(ICO.check, 16)} Select
   </button>`;
+  }
   menu.innerHTML = items;
   // Provisional position — will be corrected after measurement below.
   menu.style.left = '0';
@@ -859,6 +874,13 @@ function showContextMenu(figId, x, y) {
   // If the menu doesn't fit below the touch, flip it above.
   if (top + mh > availBottom) top = y - mh + 20;
 
+  // v8.71: the status button's menu lines up with the button, below or above it.
+  if (btn) {
+    const r = btn.getBoundingClientRect();
+    left = r.right - mw;
+    top = r.bottom + 6 + mh > availBottom ? r.top - mh - 6 : r.bottom + 6;
+  }
+
   // Final clamp to viewport, reserving space for the bottom nav.
   left = Math.max(margin, Math.min(left, vpW - mw - margin));
   top = Math.max(margin, Math.min(top, availBottom - mh));
@@ -875,12 +897,23 @@ function showContextMenu(figId, x, y) {
   menu.style.top = top + 'px';
   _ctxOpener = document.activeElement;   // v8.56 (audit)
   menu.querySelector('.ctx-menu-item')?.focus({ preventScroll: true });
+  // v8.71: Android's Back closes the menu, not the screen behind it. (Browsers
+  // without CloseWatcher: see popstate.)
+  try {
+    if (window.CloseWatcher) { _ctxWatch = new CloseWatcher(); _ctxWatch.onclose = () => dismissContextMenu(); }
+  } catch { _ctxWatch = null; }
 }
-let _ctxOpener = null;
+let _ctxOpener = null, _ctxWatch = null, _ctxUntil = 0;
+// Not picks: the second tap of a double tap on the button, and the finger that
+// was holding the row being lifted over the menu (_lpTouchEnd).
+const _ctxTooSoon = () => performance.now() < _ctxUntil;
 
 function dismissContextMenu() {
   const el = document.getElementById('ctxOverlay');
   if (el) el.remove();
+  const watch = _ctxWatch;
+  _ctxWatch = null;
+  watch?.destroy();
   // v6.26: clear the long-press fired flag. Without this, if the user opened
   // the context menu via long-press and then dismissed it by tapping the
   // backdrop (rather than choosing an item), the next legitimate tap on
@@ -891,6 +924,7 @@ function dismissContextMenu() {
 
 window.ctxSetStatus = (id, status) => {
   dismissContextMenu();
+  if (status === S.coll[id]?.status) return;   // v8.71: the ticked one is a no-op, not a clear
   if (status === 'clear') {
     const prevColl = _clone(S.coll[id] || {});
     // v8.54 (audit): the same clear the status pills use — it also removes the
@@ -988,6 +1022,13 @@ window.addEventListener('popstate', e => {
   const left = _navCur;   // v8.54: the history entry Back is leaving
   _navCur = e.state;
   try {
+    // v8.71: Back with a figure's menu open closes the menu and stays put.
+    if (document.getElementById('ctxOverlay')) {
+      dismissContextMenu();
+      history.pushState(left || navState(), '');
+      _navCur = history.state;
+      return;
+    }
     // Always restore bars on back navigation.
     // v6.71 BUG FIX: resetting the flags alone isn't enough. The root-level
     // "press back again to exit" path below doesn't call render(), so the
@@ -1590,7 +1631,7 @@ if (typeof MutationObserver !== 'undefined') {
 // Initial attach (in case the observer misses the very first render).
 _reattachSwipeAfterRender();
 
-// § BATCH-SELECT ── enterSelectMode, toggleSelect, batchSetStatus, batchAddCopy, cycleStatus ──
+// § BATCH-SELECT ── enterSelectMode, toggleSelect, batchSetStatus, batchAddCopy ──
 window.enterSelectMode = () => {
   S.selectMode = true;
   S.selected = new Set();
@@ -1875,38 +1916,6 @@ window.batchDeletePhotos = async () => {
   haptic && haptic(25);
   toast(`✓ Removed ${totalPhotos} photos`);
   render();
-};
-
-// Long-press status cycle: owned → wishlist → ordered → for-sale → clear
-// SPECIAL CASE: from 'ordered', next is 'owned' (not 'for-sale'). Rationale:
-// the dominant user intent when cycling a dot off 'ordered' is "I received
-// my order" — the full roundabout (ordered→for-sale→clear→owned) loses the
-// orderedFrom/orderedPaid migration data along the way. Jumping directly
-// to 'owned' both matches intent and preserves the data.
-const STATUS_CYCLE = ['owned','wishlist','ordered','for-sale', ''];
-window.cycleStatus = (e, id) => {
-  e.stopPropagation();
-  const prevColl = _clone(S.coll[id] || {});
-  const cur = S.coll[id]?.status || '';
-  // v6.01: all 4 statuses cycle (owned → wishlist → ordered → for-sale →
-  // cleared). v8.22 (review #62): the change itself is applyStatusChange —
-  // the same one the detail pills use (copies, order details, acquired
-  // date, history event, bare-copy cleanup on clear).
-  const idx = STATUS_CYCLE.indexOf(cur);
-  const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
-  applyStatusChange(id, next);
-  saveColl(); haptic();
-  saveRecent();
-  const fig = figById(id);
-  const name = fig ? fig.name : id;
-  const newStatus = S.coll[id]?.status;
-  if (newStatus) toastUndo(`✓ ${name} → ${STATUS_LABEL[newStatus]}`, id, prevColl);
-  else toastUndo(`✗ ${name} cleared`, id, prevColl);
-  triggerPulse(id, newStatus);
-  if (!patchFigRow(id)) render();
-  // Check completion when marking as owned
-  if (newStatus === 'owned' && fig) checkCompletion(fig);
-  window.quickAfterCycle?.(id, prevColl);   // v8.70
 };
 
 // § KIDS-CORE-ADMIN ── saveKidsCoreAdminFig, deleteKidsCoreAdminFig ──────────

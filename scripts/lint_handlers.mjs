@@ -130,6 +130,7 @@ const windowOrphans = new Map();   // name -> [file:line]  (check 3, v1.1)
 // Browser-provided window properties that legitimately have no in-repo
 // assignment. Add here (with a comment) if a new platform API is adopted.
 const WINDOW_BUILTINS = new Set([
+  'CloseWatcher',
   // navigation / environment
   'location', 'history', 'navigator', 'origin', 'name', 'parent', 'top',
   'self', 'opener', 'frames', 'document', 'console', 'screen',
