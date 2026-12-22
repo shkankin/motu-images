@@ -35,6 +35,9 @@ registerAll({
   // Each row carries data-fig-id; the row is the click target unless a
   // child element (e.g. status button) intercepts.
   'open-fig': (e, el, d) => window.openFig?.(d.figId),
+  'toggle-variants': (e, el, d) => { e.stopPropagation(); window.toggleVariants?.(d.figId, el); },   // v8.68
+  'use-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, true),
+  'drop-original-photo': (e, el, d) => window.useOriginalPhoto?.(d.figId, false),
 
   'cycle-status': (e, el, d) => {
     e.stopPropagation();

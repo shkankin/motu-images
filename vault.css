@@ -1000,7 +1000,7 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
    back up jumped the list): a row is 76px + 1px divider, a heading 39px. */
 .fig-block {
   content-visibility: auto;
-  contain-intrinsic-size: auto calc(var(--rows) * 77px + var(--heads) * 39px);
+  contain-intrinsic-size: auto calc(var(--rows) * 77px + var(--heads) * 39px + var(--subs, 0) * 53px);
 }
 
 .fig-row, .fig-card { scroll-margin: 140px 0 90px; }   /* v8.65: brought into view clear of the two bars */
@@ -1478,13 +1478,14 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   background: var(--bg3);
   border-bottom: 1px solid var(--bd);
 }
-.hero-empty {
-  width: 100%; height: 100%;
-  display: flex; align-items: center; justify-content: center;
-}
-.hero-empty .initial-large {
-  font-family: 'Cinzel', serif;
-  font-size: 96px; color: var(--t3); font-weight: 900;
+/* v8.68: no photo yet — a short strip, not 252px of one letter. */
+.hero-image.hero-none { height: auto; padding: max(16px, var(--safe-top)) 16px 14px; }
+.no-photo-title { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--t2); }
+.no-photo-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.no-photo-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 13px;
+  border-radius: 999px; border: 1px solid var(--bd); background: var(--bg2); color: var(--t1);
+  font: 600 13px/1 'Outfit', sans-serif; white-space: nowrap; cursor: pointer;
 }
 .back-fab {
   position: absolute;
@@ -1603,6 +1604,7 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   z-index: 7;
 }
 
+.photo-controls[hidden] { display: none; }
 .photo-labels-details { margin-top: 0; margin-bottom: 20px; }
 .photo-labels {
   display: flex; flex-direction: column; gap: 12px;
@@ -3169,6 +3171,7 @@ summary {
    they're given above — they came out 37–39px tall. */
 .copy-count-inline,
 .miss-btn,   /* v8.65: its ::after makes the touch area bigger */
+.var-btn,    /* v8.68: likewise */
 .new-badge,
 .new-count-badge {
   min-height: 0;
@@ -3768,45 +3771,59 @@ html {
   -webkit-touch-callout: none;
 }
 
-/* ── v6.75: variant chips on parent row ─────────────────────────────
-   Replaces the old separate nested variant rows. Inline pills under the
-   figure metadata; each lights up when that specific variant is owned. */
-.variant-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 5px;            /* v6.76: breathing room above chips */
+/* ── v8.68: variants in the lists (render.js varBadge) ─────────────
+   "2 vars ●●▾" in the row's second line; tapping it opens a line per variant
+   under the row, hanging off a rail that starts at the row's picture. */
+.meta-parts { display: flex; gap: 6px; min-width: 0; }
+.meta-parts > * { flex-shrink: 0; white-space: nowrap; }
+.meta-parts > .group-name { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* One line, always: the row stays as tall as the rest. Short of room, the
+   subline goes first, then whatever else doesn't fit; never the badge. */
+.fig-meta.has-vars { flex-wrap: nowrap; align-items: center; container-type: inline-size; }
+.has-vars > .meta-parts { flex: 0 1 auto; overflow: hidden; }
+.has-vars > .var-badge { flex-shrink: 0; }
+@container (max-width: 190px) { .meta-parts > .group-name:not(:last-child), .meta-parts > .group-name:not(:last-child) + span { display: none; } }
+@container (max-width: 130px) { .many > .meta-parts { display: none; } }
+.has-vars.many > .meta-parts > .group-name:not(:last-child), .has-vars.many > .meta-parts > .group-name:not(:last-child) + span { display: none; }
+.var-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 600 11px/1 'Outfit', sans-serif; color: var(--t2); white-space: nowrap;
 }
-.variant-chip-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;             /* v6.77: even tighter */
-  border-radius: 999px;
-  font-size: 10px;            /* v6.77: down from 11px */
-  font-weight: 600;
-  font-family: 'Outfit', sans-serif;
-  line-height: 1.5;
-  letter-spacing: 0.2px;
-  background: #2a2a2a;
-  color: var(--t3);
-  border: 1px solid color-mix(in srgb, var(--bd) 80%, transparent);
-  cursor: pointer;
-  transition: background 0.2s ease-in-out, border-color 0.2s ease-in-out,
-              color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+.var-btn {
+  position: relative; height: 20px; padding: 0 7px; border-radius: 999px;
+  border: 1px solid var(--bd); background: var(--bg3); cursor: pointer;
 }
-.variant-chip-pill.owned {
-  background: color-mix(in srgb, var(--gn) 15%, transparent);
-  border-color: var(--gn);
-  color: color-mix(in srgb, var(--gn) 85%, white);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--gn) 30%, transparent);
+.var-btn::after { content: ''; position: absolute; inset: -7px -12px -17px; }   /* 44px to tap, mostly below: the name's own badges are above */
+.var-btn[aria-expanded="true"] { border-color: var(--acc); color: var(--t1); }
+.var-dots { display: inline-flex; gap: 3px; }
+.var-dot { width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--t3); }
+.var-dot.owned { background: var(--gn); border-color: var(--gn); }
+.var-dot.wishlist { background: var(--bl); border-color: var(--bl); }
+.var-dot.ordered { background: var(--or); border-color: var(--or); }
+.var-dot.for-sale { background: var(--rd); border-color: var(--rd); }
+.var-caret { transition: transform .18s ease; }
+.var-btn[aria-expanded="true"] .var-caret { transform: rotate(180deg); }
+.card-fig-meta .var-badge { margin-left: 5px; font-size: 10px; gap: 3px; }
+.card-fig-meta .var-dot { width: 6px; height: 6px; }
+
+.vars-open, .vars-open .fig-row { border-bottom-color: transparent; }
+.var-rows { padding: 0 4px 8px; margin-top: -2px; border-bottom: 1px solid color-mix(in srgb, var(--bd) 15%, transparent); }
+.var-rows.opening { animation: varsIn .18s ease-out; }
+@keyframes varsIn { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .var-rows.opening { animation: none; } .var-caret { transition: none; } }
+.var-row {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 4px 0 4px 44px; box-sizing: border-box; cursor: pointer;
+  scroll-margin: 140px 0 90px;
 }
-.variant-chip-pill.for-sale {
-  background: color-mix(in srgb, var(--gold) 15%, transparent);
-  border-color: var(--gold);
-  color: color-mix(in srgb, var(--gold) 88%, white);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 28%, transparent);
-}
-.variant-chip-pill:active { transform: scale(0.96); }
+.var-row::before, .var-row::after { content: ''; position: absolute; left: 27px; background: color-mix(in srgb, var(--t3) 55%, transparent); }
+.var-row::before { top: 0; bottom: 0; width: 1.5px; }
+.var-row:last-child::before { bottom: 50%; }
+.var-row::after { top: 50%; width: 12px; height: 1.5px; }
+.var-thumb { width: 36px; height: 36px; border-radius: 8px; }
+.var-thumb .initial { font-size: 15px; }
+.var-row .fig-name { font-size: 13.5px; margin-bottom: 0; }
+.var-row .fig-meta { font-size: 11px; }
 
 /* Orphan variant row (parent filtered out of view) — minimal indent. */
 .fig-row.variant-nested { margin-left: 18px; }
@@ -3895,11 +3912,13 @@ html {
 .detail-action-btn.red { color: var(--rd); border-color: color-mix(in srgb, var(--rd) 40%, transparent); }
 
 /* Detail-screen variant tour (horizontal thumbnail strip) */
-.variant-section { padding: 0 16px 12px; }
-.variant-of-line {
-  font-size: 12px; color: var(--t2); margin-bottom: 8px; cursor: pointer;
+.variant-section { padding: 0 0 12px; }   /* v8.68: in line with the name; the page has its own margin */
+/* v8.68: "‹ Variant of Evil-Lyn" above the name. 44px to tap; the name moves up into it. */
+.var-of {
+  position: relative; z-index: 21; display: flex; align-items: center; gap: 4px;
+  min-height: 44px; margin: 0 0 -24px; padding: 0 12px 0 0; max-width: 100%;
+  color: var(--acc-ink); font: 600 13px/1.2 'Outfit', sans-serif; text-align: left; cursor: pointer;
 }
-.variant-of-line span { color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .variant-strip {
   display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 6px;
   -webkit-overflow-scrolling: touch; scrollbar-width: none;
@@ -3914,7 +3933,7 @@ html {
   overflow: hidden; background: var(--bg3); border: 2px solid var(--bd);
   display: flex; align-items: center; justify-content: center;
 }
-.variant-chip.current .variant-chip-thumb { border-color: var(--gold); }
+.variant-chip.current .variant-chip-thumb { border-color: var(--t1); }   /* v8.68: neutral; gold looked like a status */
 .variant-chip-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .variant-chip-thumb span { font-family: 'Cinzel', serif; font-size: 24px; color: var(--t3); }
 .variant-chip-dot {
@@ -3926,13 +3945,18 @@ html {
   width: 16px; height: 16px; top: 3px; right: 3px; display: grid; place-items: center;
   color: var(--bg); border-width: 1.5px;
 }
+/* v8.68: a variant's status, in its colour. */
+.variant-chip-dot.chip-st {
+  width: 20px; height: 20px; top: 3px; right: 3px; display: grid; place-items: center;
+  background: var(--st); color: #0b1220; border: 1.5px solid var(--bg);
+}
 .baf-count { font-weight: 600; color: var(--t3); margin-left: 4px; text-transform: none; letter-spacing: 0; }
 .baf-count.done { color: var(--gn); }
 .variant-chip-label {
   margin-top: 4px; font-size: 10px; font-weight: 600; color: var(--t2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.variant-chip.current .variant-chip-label { color: var(--gold); }
+.variant-chip.current .variant-chip-label { color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 .variant-chip-add .variant-chip-thumb { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .variant-chip-add .variant-chip-label { color: var(--gold); }
 

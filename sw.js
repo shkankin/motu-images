@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.68 changelog:
+//   • CACHE bumped to v8.68. No service-worker logic change.
+//   • Variants in the lists (owner's pick, option C): "2 vars" with a dot per variant
+//     in its status colour. Tapping it opens a line per variant with its own status
+//     button. The grey name pills and the ⧉ symbol some phones can't draw are gone,
+//     and every row is the same height until opened.
+//   • A variant's own screen: "Variant of Evil-Lyn" above the name, each one's real
+//     status in the strip, and the current one framed in white, not gold.
+//   • No photo yet: a short strip with Camera and Gallery instead of a large letter.
+//     A variant can use its original's catalog photo.
+//   • Fix: a variant or figure you had deleted came back after restarting the app,
+//     until the next catalog update.
+//
 // v8.67 changelog:
 //   • CACHE bumped to v8.67. No service-worker logic change.
 //   • The figure screen answers first (owner's pick from a mockup): a shorter photo
@@ -2915,7 +2928,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.67';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.68';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

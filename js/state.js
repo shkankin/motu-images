@@ -492,6 +492,7 @@ const S = {
   barsHidden: false,
   titleIdx: 0,
   newFigIds: new Set(),     // IDs added since last sync
+  openVars: new Set(),      // v8.68: figures whose variants are opened out in the lists
   _recentChanges: [],       // Last changed figure IDs (most recent first)
   _justNavigated: false,
   _hiddenKey: null,         // cached join of hiddenItems for figIsHidden

@@ -268,7 +268,7 @@ function triggerPulse(id, status) {
   requestAnimationFrame(() => {
     const badge = document.querySelector(`.fig-card[data-fig-id="${CSS.escape(id)}"] .card-status-btn`) ||
                   document.querySelector(`.fig-card[data-fig-id="${CSS.escape(id)}"] .status-badge`) ||
-                  document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"] .quick-own`);
+                  document.querySelector(`:is(.fig-row, .var-row)[data-fig-id="${CSS.escape(id)}"] .quick-own`);
     if (!badge) return;
     const color = status ? STATUS_HEX[status] : 'rgba(255,255,255,.3)';
     badge.style.setProperty('--pulse-color', color + '66');
@@ -442,6 +442,9 @@ function patchFigRow(id) {
     metaEl.insertAdjacentHTML('beforeend', cardNameBadges(fig, c));
   };
 
+  // v8.68: a variant's line under its original, and the dots on the original.
+  const nested = _patchVariant(fig, c);
+
   // Try list view row
   const row = document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"]`);
   if (row) {
@@ -510,7 +513,8 @@ function patchFigRow(id) {
     return true;
   }
 
-  return false;
+  if (nested) updateNavBadge();
+  return nested;
 }
 
 // v8.28 (UI review #1): after a status change made in place (row dot, detail
@@ -734,7 +738,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.67</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.68</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -860,6 +864,8 @@ function renderMain() {
           // inset box-shadow so an opaque child can never mask it again.
           const figEl = ca.querySelector(`.fig-row[data-fig-id="${CSS.escape(figId)}"]`)
                      || ca.querySelector(`.fig-card[data-fig-id="${CSS.escape(figId)}"]`)
+                     || ca.querySelector(`.var-row[data-fig-id="${CSS.escape(figId)}"]`)
+                     || ca.querySelector(`:is(.fig-row, .fig-card)[data-fig-id="${CSS.escape(figById(figId)?.variantOf || '')}"]`)   // v8.68
                      || ca.querySelector(`[data-fig-id="${CSS.escape(figId)}"]`)?.querySelector('.fig-row, .fig-card')
                      || ca.querySelector(`[data-fig-id="${CSS.escape(figId)}"]`);
           if (!figEl) return;
@@ -1464,7 +1470,7 @@ function cardMissingAcc(f, c) {
 }
 
 // ── Name badges (v8.36: one builder per view, shared by render + patchFigRow)
-// After the name: ×N copies, ⧉N variants, the loadout state, and a note icon.
+// After the name: ×N copies, the loadout state, and a note icon.
 const NOTE_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 2h12v8l-4 4H2z" fill="currentColor"/><path d="M14 10h-4v4" fill="none" stroke="var(--bg)" stroke-width="1.3" stroke-linejoin="round" opacity=".55"/><path d="M4.5 5.5h7M4.5 8h5" stroke="var(--bg)" stroke-width="1.1" stroke-linecap="round" opacity=".45"/></svg>';
 function noteBadge(c) {
   return figHasNote(c) ? ` <span class="note-inline" title="Has a note" role="img" aria-label="Has a note">${NOTE_SVG}</span>` : '';
@@ -1490,15 +1496,83 @@ function copyBadge(c) {
   return n > 1 ? ` <span class="copy-count-inline" title="${n} copies">×${n}</span>` : '';
 }
 function rowNameBadges(f, c) {
-  // v6.70: variant rows carry no extra chip — the connector + name (which
-  // already includes the variant) say it all. Parents keep ⧉N.
-  const n = f.variantOf ? 0 : figVariants(f.id).length;
-  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + rowLoadoutTick(f, c) + noteBadge(c) + extraBadges(f, c);
+  return copyBadge(c) + rowLoadoutTick(f, c) + noteBadge(c) + extraBadges(f, c);
 }
 function cardNameBadges(f, c) {
-  const n = figVariants(f.id).length;
-  return copyBadge(c) + (n ? ` <span class="variant-count-inline" title="${n} variant${n===1?'':'s'}">⧉${n}</span>` : '') + cardMissingAcc(f, c) + noteBadge(c) + extraBadges(f, c);
+  return copyBadge(c) + varBadge(f, true) + cardMissingAcc(f, c) + noteBadge(c) + extraBadges(f, c);
 }
+
+// ── Variants in the lists (v8.68, owner's pick) ──────────────────────
+// "2 vars ●●" on the original, a dot per variant in its status colour. Tapping
+// it opens a line per variant under the row. Before, the names sat in tall grey
+// pills that made the row up to 175px high and said nothing about wishlist or
+// ordered, next to a ⧉ that many phones can't draw.
+const _knownStatus = id => { const s = S.coll[id]?.status; return Object.hasOwn(STATUS_LABEL, s || '') ? s : ''; };
+const MAX_DOTS = 5;
+function varBadge(f, plain) {
+  const vars = f.variantOf ? [] : figVariants(f.id);
+  if (!vars.length) return '';
+  const n = vars.length;
+  const sts = vars.map(v => _knownStatus(v.id));
+  const dots = (n > MAX_DOTS ? [...sts].sort((a, b) => !a - !b).slice(0, MAX_DOTS) : sts).map(s => `<i class="var-dot ${s}"></i>`).join('');
+  const inner = `${n} var${n === 1 ? '' : 's'}<span class="var-dots" aria-hidden="true">${dots}</span>`;
+  const label = `${n} variant${n === 1 ? '' : 's'}: ` + vars.map((v, i) => `${v.variantName || v.name}, ${sts[i] ? STATUS_LABEL[sts[i]] : 'not in collection'}`).join('; ');
+  if (plain || S.selectMode) return ` <span class="var-badge" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`;
+  const open = S.openVars.has(f.id);
+  return `<button class="var-badge var-btn" data-action="toggle-variants" data-fig-id="${esc(f.id)}" aria-expanded="${open}" aria-label="${esc(label)}">${inner}<svg class="var-caret" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+}
+const _varsShown = f => !S.selectMode && !f.variantOf && S.openVars.has(f.id) ? figVariants(f.id) : [];
+function renderVarRows(f) {
+  const vars = _varsShown(f);
+  return vars.length ? `<div class="var-rows" data-of="${esc(f.id)}">${vars.map(renderVarRow).join('')}</div>` : '';
+}
+function renderVarRow(v) {
+  const c = S.coll[v.id] || {}, st = _knownStatus(v.id), eId = esc(v.id);
+  const img = (S.customPhotos[v.id] && photoStore.get(v.id)) || (!S.imgErrors[v.image] && v.image) || '';
+  const nm = v.variantName || v.name;
+  return `<div class="var-row" data-fig-id="${eId}" data-action="open-fig" role="button" tabindex="0" aria-label="${figA11yLabel(v, c)}">
+    <div class="fig-thumb var-thumb ${st}">${img ? `<img src="${esc(img)}" alt="" loading="lazy" data-error-action="img-error" data-load-action="img-loaded" data-fig-id="${eId}">` : `<span class="initial">${esc((nm || '?')[0])}</span>`}</div>
+    <div class="fig-text"><div class="fig-name"><span class="fig-name-text">${esc(nm)}</span>${rowNameBadges(v, c)}</div><div class="fig-meta">Variant</div></div>
+    <div class="fig-actions">${statusChip(eId, st)}</div>
+  </div>`;
+}
+// A variant's status changed: its line, and the dots on its original.
+function _patchVariant(v, c) {
+  if (!v?.variantOf) return false;
+  let hit = false;
+  const line = document.querySelector(`.var-row[data-fig-id="${CSS.escape(v.id)}"]`);
+  if (line) {
+    const st = _knownStatus(v.id);
+    line.querySelector('.fig-thumb').className = `fig-thumb var-thumb ${st}`;
+    line.querySelector('.fig-name').innerHTML = `<span class="fig-name-text">${esc(v.variantName || v.name)}</span>${rowNameBadges(v, c)}`;
+    line.querySelector('.fig-actions').innerHTML = statusChip(esc(v.id), st);
+    line.setAttribute('aria-label', [v.name, st ? STATUS_LABEL[st] : 'not in collection'].join(', ') + '. Open details');
+    hit = true;
+  }
+  const orig = figById(v.variantOf), of = CSS.escape(v.variantOf);
+  document.querySelectorAll(`.fig-row[data-fig-id="${of}"] .var-badge, .fig-card[data-fig-id="${of}"] .var-badge`).forEach(b => {
+    if (orig) b.outerHTML = varBadge(orig, !!b.closest('.fig-card'));
+    hit = true;
+  });
+  return hit;
+}
+window.toggleVariants = (id, btn) => {
+  const f = figById(id), row = btn?.closest('.fig-row');
+  if (!f || !row) return;
+  const open = !S.openVars.has(id);
+  if (open) S.openVars.add(id); else S.openVars.delete(id);
+  const wrap = row.closest('.fig-row-wrap') || row;
+  btn.setAttribute('aria-expanded', open);
+  wrap.classList.toggle('vars-open', open);
+  if (wrap.nextElementSibling?.classList.contains('var-rows')) wrap.nextElementSibling.remove();
+  if (!open) return;
+  wrap.insertAdjacentHTML('afterend', renderVarRows(f));
+  const box = wrap.nextElementSibling;
+  box.classList.add('opening');
+  box.querySelectorAll('.var-row').forEach(el => { el._lpBound = true; initLongPress(el, el.dataset.figId); });
+  // Opened at the foot of the screen, they would sit behind the bottom bar.
+  box.children[Math.min(2, box.childElementCount - 1)].scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
 
 function renderFigRow(f, standalone = false) {
   const c = S.coll[f.id] || {};
@@ -1523,6 +1597,7 @@ function renderFigRow(f, standalone = false) {
   // v7.22: swipe-to-action. Off for select mode (own interaction model),
   // standalone (reused in non-list contexts), and variant-nested rows.
   const swipeEnabled = !S.selectMode && !standalone && !f.variantOf;
+  const nVars = f.variantOf ? 0 : figVariants(f.id).length;
   const rowHtml = `<div class="fig-row${isSelected ? ' selected' : ''}${f.variantOf && !standalone ? ' variant-nested' : ''}" data-fig-id="${eId}" data-action="${rowAction}" role="button" tabindex="0" aria-label="${figA11yLabel(f, c)}"${S.selectMode ? ` aria-pressed="${isSelected ? 'true' : 'false'}"` : ''}>
     ${S.selectMode ? `<div class="select-checkbox ${isSelected ? 'checked' : ''}">${checkSvg}</div>` : ''}
     <div class="fig-thumb ${statusCls}${copyN > 1 ? ' has-stack' : ''}">
@@ -1531,40 +1606,26 @@ function renderFigRow(f, standalone = false) {
     </div>
     <div class="fig-text">
       <div class="fig-name"><span class="fig-name-text">${esc(f.name)}</span>${rowNameBadges(f, c)}</div>
-      <div class="fig-meta">
-        ${(() => {
+      <div class="fig-meta${nVars && !orderDue(c) ? ' has-vars' + (nVars > 1 ? ' many' : '') : ''}">
+        ${nVars ? '<span class="meta-parts">' : ''}${(() => {
           // v8.28 (UI review #20): inside a subline every row repeated its
           // name ("Action Figures"); the breadcrumb already says it.
           const inSub = !S.search && S.activeLine && S.activeSubline && S.activeSubline !== '__all__'
             && (SUBLINES[S.activeLine] || []).some(sl => sl.key === S.activeSubline && sl.groups.includes(f.group));
           const parts = [];
           if (S.search) parts.push(`<span class="line-name">${esc(ln(f.line))}</span>`);
-          if (f.group && !inSub) parts.push(`<span>${esc(f.group)}</span>`);
+          if (f.group && !inSub) parts.push(`<span class="group-name">${esc(f.group)}</span>`);
           if (f.wave) parts.push(`<span>W${esc(f.wave)}</span>`);
           if (f.year) parts.push(`<span>${esc(f.year)}</span>`);
           return parts.join('<span> · </span>');
-        })()}
+        })()}${nVars ? '</span>' : ''}
         ${(() => {
           // v8.04: an Ordered figure's expected month, right in the row.
           const due = orderDue(c);
           return due ? `<span class="due-chip${due.overdue ? ' overdue' : ''}">${due.overdue ? 'Overdue · ' : 'Due '}${due.label}</span>` : '';
         })()}
+        ${varBadge(f)}
       </div>
-      ${(() => {
-        // v6.77: variant chips list ONLY the variants — the "Standard" pill
-        // was redundant with the parent row itself and its right-side dot.
-        // The parent keeps its normal circular status toggle (restored
-        // below); chips are pure secondary tags for the sub-variants.
-        if (f.variantOf) return '';  // variants don't render as their own rows
-        const vars = figVariants(f.id);
-        if (!vars.length) return '';
-        const chip = (m) => {
-          const st = S.coll[m.id]?.status;
-          const cls = st === 'owned' ? ' owned' : st === 'for-sale' ? ' for-sale' : '';
-          return `<button class="variant-chip-pill${cls}" data-action="open-fig" data-fig-id="${esc(m.id)}" title="${esc(m.name)}">${esc(m.variantName || m.name)}</button>`;
-        };
-        return `<div class="variant-chip-row">${vars.map(chip).join('')}</div>`;
-      })()}
     </div>
     ${S.selectMode ? '' : `<div class="fig-actions">
       ${isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : ''}
@@ -1573,7 +1634,8 @@ function renderFigRow(f, standalone = false) {
     </div>`}
   </div>`;
 
-  if (!swipeEnabled) return rowHtml;
+  const varRows = renderVarRows(f), varCls = varRows ? ' vars-open' : '';
+  if (!swipeEnabled) return (varRows ? rowHtml.replace('class="fig-row', 'class="fig-row vars-open') : rowHtml) + varRows;
 
   // v7.25: panel starts EMPTY — buttons are built lazily by
   // swipePanelButtonsHtml() (below) the first time a row is actually
@@ -1582,10 +1644,10 @@ function renderFigRow(f, standalone = false) {
   // 99.9% of rows at any given time (only one can ever be open) — across
   // 1000+ figures on the All tab that was ~1.8MB of pure waste, and a
   // real contributor to the tab feeling slow to open.
-  return `<div class="fig-row-wrap" data-fig-id="${eId}">
+  return `<div class="fig-row-wrap${varCls}" data-fig-id="${eId}">
     <div class="fig-swipe-panel" data-swipe-panel="${eId}"></div>
     ${rowHtml}
-  </div>`;
+  </div>${varRows}`;
 }
 
 // v7.31: reordered — the old order (for-sale, ordered, detail, wishlist,
@@ -1704,7 +1766,7 @@ function renderFigsWithHeaders(figs, renderFn, prev) {
   // browser measure the full list laid out 1,300+ rows one at a time.
   for (let i = 0; i < figs.length; i += ROWS_PER_BLOCK) {
     const part = figs.slice(i, i + ROWS_PER_BLOCK);
-    let rows = '', heads = 0;
+    let rows = '', heads = 0, subs = 0;
     part.forEach(f => {
       const key = keyOf(f);
       if (key !== lastKey) {
@@ -1713,8 +1775,9 @@ function renderFigsWithHeaders(figs, renderFn, prev) {
         heads++;
       }
       rows += renderFn(f);
+      if (S.viewMode === 'list' && S.openVars.size) subs += _varsShown(f).length;
     });
-    html += `<div class="fig-block" style="--rows:${part.length};--heads:${heads}">${rows}</div>`;
+    html += `<div class="fig-block" style="--rows:${part.length};--heads:${heads};--subs:${subs}">${rows}</div>`;
   }
   return html;
 }
@@ -2339,6 +2402,9 @@ function relatedChip(m, label, sl, mark) {
   </div>`;
 }
 
+// v8.68: a variant showing the picture of the figure it's a variant of.
+function usesOriginalPhoto(f) { return !!f.variantOf && f.source === 'custom-local' && !!f.image && figById(f.variantOf)?.image === f.image; }
+
 function renderDetailActionBar(f, c) {
   const eId = esc(f.id);
     const supportsVariants = f.line !== 'kids-core' && f.line !== 'custom';
@@ -2350,6 +2416,7 @@ function renderDetailActionBar(f, c) {
       items.push(item('add-variant', 'Add a variant', ICO.plus));
     }
     items.push(item('print-figure', 'Print this figure', ICO.printer));   // v8.65
+    if (usesOriginalPhoto(f)) items.push(item('drop-original-photo', 'Stop using Original’s photo', ICO.img));   // v8.68
     if (f.source === 'custom-local') items.push(item('delete-custom-fig', f.variantOf ? 'Delete this variant' : 'Delete this figure', ICO.trash, ' danger'));   // v8.67: variants too, was a bin on the Owned card
     // v8.33 (owner): a figure you don't own yet gets a real main button too —
     // "More" on its own looked unfinished. An order becomes "Mark as
@@ -2473,9 +2540,12 @@ function renderFamilyStrip(f) {
     const cur = m.id === f.id;
     const mImg = (S.customPhotos[m.id] && photoStore.get(m.id)) || (!S.imgErrors[m.image] && m.image) || '';  // v7.81: URL-keyed
     const label = m.id === root.id ? 'Original' : (m.variantName || m.name);
-    const owned = ['owned', 'for-sale'].includes(S.coll[m.id]?.status);   // v8.58: For Sale is still yours
-    return `<div class="variant-chip${cur ? ' current' : ''}" ${cur ? 'aria-current="true"' : `data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${esc(label)}"`}>
-      <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(m.name[0])}">` : `<span>${esc(m.name[0])}</span>`}${owned ? '<div class="variant-chip-dot"></div>' : ''}</div>
+    // v8.68: each one's real status; it was one green dot, for owned only.
+    const st = _knownStatus(m.id);
+    const mark = st ? `<div class="variant-chip-dot chip-st" style="--st:${STATUS_HEX[st]}">${icon({ owned: ICO.check, wishlist: ICO.heart, ordered: ICO.box, 'for-sale': ICO.tag }[st], 11, 2.8)}</div>` : '';
+    const said = esc(label + ', ' + (st ? STATUS_LABEL[st] : 'not in collection'));
+    return `<div class="variant-chip${cur ? ' current' : ''}" ${cur ? `aria-current="true" role="img" aria-label="${said}"` : `data-action="open-fig" data-fig-id="${esc(m.id)}" role="button" tabindex="0" aria-label="Open ${said}"`}>
+      <div class="variant-chip-thumb">${mImg ? `<img src="${esc(mImg)}" alt="" loading="lazy" data-error-action="img-letter" data-letter="${esc(m.name[0])}">` : `<span>${esc(m.name[0])}</span>`}${mark}</div>
       <div class="variant-chip-label">${esc(label)}</div>
     </div>`;
   };
@@ -2557,7 +2627,9 @@ function renderDetail() {
   // Build slides: user photos + stock image at end (if exists)
   const slides = [];
   userPhotos.forEach(p => slides.push({...p, stock: false}));
-  if (stockImg) slides.push({n: -1, url: stockImg, label: 'Catalog photo', stock: true});
+  const orig = f.variantOf ? figById(f.variantOf) : null;
+  const borrowed = usesOriginalPhoto(f);
+  if (stockImg) slides.push({n: -1, url: stockImg, label: borrowed ? `${orig.name}’s photo` : 'Catalog photo', stock: true});
 
   // v8.65: once the photo has scrolled away, a small one sits at the right of the title.
   const dockSrc = (slides.find(s => s.n === defaultN) || slides[0])?.url || '';
@@ -2570,8 +2642,16 @@ function renderDetail() {
   // camera/gallery (bottom-right). v8.60: the star on each photo says "Main
   // photo" itself; the separate "Default" badge stayed up over every photo you
   // swiped to. With one photo there is nothing to choose, so no star.
-  const heroInner = slides.length === 0
-    ? `<div class="hero-empty"><span class="initial-large">${esc(f.name[0])}</span></div>`
+  // v8.68: without a photo, a short strip that says so and offers the ways to
+  // add one. It was the full height with one big letter in it.
+  const none = !slides.length;
+  const canBorrow = none && f.source === 'custom-local' && orig?.image && !S.imgErrors[orig.image];
+  const heroInner = none
+    ? `<div class="no-photo"><div class="no-photo-title">No photo yet</div><div class="no-photo-btns">
+        <button class="no-photo-btn" data-action="trigger-camera">${icon(ICO.camera, 16)}<span>Camera</span></button>
+        <button class="no-photo-btn" data-action="trigger-gallery">${icon(ICO.img, 16)}<span>Gallery</span></button>
+        ${canBorrow ? `<button class="no-photo-btn" data-action="use-original-photo" data-fig-id="${eId}"><span>Use Original’s photo</span></button>` : ''}
+      </div></div>`
     : `<div class="photo-carousel" id="photoCarousel">
         ${slides.map((s, si) => {
           const isDef = s.n === defaultN;
@@ -2580,7 +2660,7 @@ function renderDetail() {
           <div class="photo-slide${star ? '' : ' no-star'}" data-action="open-slide-viewer" data-fig-id="${eId}" data-slide-idx="${si}" role="button" tabindex="0" aria-label="Open photo ${si + 1}">
             <span class="photo-blur" aria-hidden="true"><img src="${esc(s.url)}" alt=""></span>
             <img src="${esc(s.url)}" alt="${esc(s.label || f.name)}" ${s.stock ? `data-error-action="img-error" data-fig-id="${eId}"` : ''}>
-            ${s.label && !s.stock ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
+            ${s.label && (!s.stock || borrowed) ? `<div class="photo-slide-label">${esc(s.label)}</div>` : ''}
             ${!s.stock ? `<button class="photo-slide-remove" data-action="remove-photo" data-fig-id="${eId}" data-photo-n="${s.n}" aria-label="Remove photo" title="Remove photo">${icon(ICO.x,14)}</button>` : ''}
             ${star ? `<button class="photo-slide-default${isDef ? ' active' : ''}" data-action="set-default-photo" data-fig-id="${eId}" data-photo-n="${s.n}" title="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}" aria-label="${isDef ? 'Main photo (shown in lists)' : 'Make this the main photo'}">${icon(ICO.star,16)}${isDef ? '<span>Main photo</span>' : ''}</button>` : ''}
           </div>`;
@@ -2590,11 +2670,11 @@ function renderDetail() {
 
   let html = `
   <div class="detail-scroll" data-shows="${eId}">
-    <div class="hero-image">
+    <div class="hero-image${none ? ' hero-none' : ''}">
       <button class="back-fab" data-action="close-detail" title="Back" aria-label="Back">${icon(ICO.back,24,2.5)}</button>
       <button class="back-fab share-fab" data-action="share-figure" data-fig-id="${eId}" title="Share" aria-label="Share ${esc(f.name)}">${icon(ICO.share,20,2.2)}</button>
       ${heroInner}
-      <div class="photo-controls">
+      <div class="photo-controls"${none ? ' hidden' : ''}>
         ${canAddMore ? `<button class="icon-fab" data-action="trigger-camera" title="Camera" aria-label="Take photo">${icon(ICO.camera,20)}</button>
         <button class="icon-fab" data-action="trigger-gallery" title="Gallery${userPhotos.length > 0 ? ` — ${userPhotos.length}/${MAX_PHOTOS}` : ''}" aria-label="Choose from gallery">${icon(ICO.img,20)}</button>`
         : `<button class="icon-fab" data-action="photo-limit" data-max="${MAX_PHOTOS}" style="opacity:0.5" title="Photo limit reached" aria-label="Photo limit reached (${MAX_PHOTOS})">${icon(ICO.img,20)}</button>`}
@@ -2604,6 +2684,7 @@ function renderDetail() {
     </div>
 
     <div class="detail-body">
+    ${orig ? `<button class="var-of" data-action="open-fig" data-fig-id="${esc(orig.id)}"><span aria-hidden="true">‹</span> Variant of ${esc(orig.name)}</button>` : ''}
     <div class="sticky-title-bar${dockSrc ? ' has-dock' : ''}">
       <div class="detail-title">${esc(f.name)}</div>
       ${subLines.length ? `<div class="detail-subtitle">${subLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}

@@ -81,6 +81,19 @@ window.addVariant = async (parentId) => {
   window.openFig?.(id);
 };
 
+// v8.68: a variant can show the catalog picture of the figure it's a variant of.
+window.useOriginalPhoto = (figId, on) => {
+  const f = figById(figId), orig = f?.variantOf ? figById(f.variantOf) : null;
+  const arr = store.get(CUSTOM_FIGS_KEY) || [];
+  const entry = arr.find(x => x.id === figId || 'custom-' + x.id === figId);
+  if (!entry || (on && !orig?.image)) return;
+  if (on) entry.image = orig.image; else delete entry.image;
+  store.set(CUSTOM_FIGS_KEY, arr);
+  f.image = on ? orig.image : '';
+  render();
+  window.toastAction(on ? `✓ Using ${orig.name}’s photo` : '✓ Original’s photo removed', 'Undo', () => window.useOriginalPhoto(figId, !on));
+};
+
 // ── v6.67: mark a copy sold ─────────────────────────────────────────
 // Completes the for-sale lifecycle: prompts for the sale price (prefilled
 // from the copy's asking price), records the transaction in the sold log

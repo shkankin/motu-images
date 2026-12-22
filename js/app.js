@@ -238,7 +238,10 @@ async function init() {
     // vanishes until the next successful sync (its photo survived because
     // photos live in their own store — exactly the symptom reported).
     // Re-merge the custom store over the cached rows here, every boot.
-    const cachedRows = cached.rows.map(f => ({...f, image: f.image || (f.slug ? `${IMG}/${f.slug}.jpg` : '')}));
+    // v8.68 FIX: the cached rows hold copies of them too, as they were at the last
+    // sync. Those won, so a figure you had deleted was back after a restart and
+    // one you had changed was the old one. The store is what counts.
+    const cachedRows = cached.rows.filter(f => f.source !== 'custom-local').map(f => ({...f, image: f.image || (f.slug ? `${IMG}/${f.slug}.jpg` : '')}));
     const cachedIds = new Set(cachedRows.map(f => f.id));
     const localCustom = (store.get('motu-custom-figs') || []).map(f => ({
       ...f,
