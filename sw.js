@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.78 changelog:
+//   • CACHE bumped to v8.78. No service-worker logic change.
+//   • The tour opens with "Let's find Teela": tap the search box, then type the name, one line at a time. Next types it for you. Another name works too.
+//   • Then it points at + Own on the first Teela you don't have. Its last card can take that figure out again (Remove, with Undo), and so can the message shown when you skip halfway.
+//   • The questions after + Own say what they are during the tour.
+//   • The tour's card follows what's on screen, stays above the keyboard, and in grid view talks about the + under the picture.
+//
 // v8.77 changelog:
 //   • CACHE bumped to v8.77. No service-worker logic change.
 //   • Sold… is in the menu of a figure's Owned or For Sale button: type the
@@ -3031,7 +3038,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.77';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.78';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

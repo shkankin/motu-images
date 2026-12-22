@@ -3407,9 +3407,9 @@ html {
 .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--t3) 40%, transparent); }
 .tour-dots i.past { background: color-mix(in srgb, var(--acc) 50%, transparent); }
 .tour-dots i.now { width: 18px; border-radius: 4px; background: var(--acc); }
-.tour-card.last .tour-foot { justify-content: flex-end; }
-.tour-card.last .tour-next { padding: 0 20px; margin: 6px 0; border-radius: 10px; background: var(--acc-fill, var(--acc)); color: var(--btn-t); }
+.tour-card.last .tour-next { padding: 0 20px; margin: 6px 0 6px auto; border-radius: 10px; background: var(--acc-fill, var(--acc)); color: var(--btn-t); }
 .tour-card.last .tour-dots { display: none; }
+.qk-tour { margin: -8px 0 14px; font-size: 14px; line-height: 1.45; color: var(--t2); }
 /* what the card is talking about */
 .search-wrap.tour-ring { border-radius: 12px; }
 .tour-ring { outline: 2px solid var(--acc); outline-offset: 2px; animation: tourRing 1.6s ease-in-out infinite; }
