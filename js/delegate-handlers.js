@@ -560,6 +560,7 @@ registerAll({
     window.S.activeLine = null;
     window.S.activeSubline = null;
     window.S.search = '';   // v8.96: opened from results, those stayed
+    window.dropStatus();    // v8.99
     // v8.96 FIX: at the top, where importing packs is (v8.90 scrolled the page, which isn't what scrolls)
     window.S.savedScroll = 0;
     window.S.barsHidden = window.S.searchBarHidden = false;

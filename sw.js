@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.99 changelog:
+//   • CACHE bumped to v8.99. Service worker: desktop.html and js/desktop.js are stored with the app (SHELL), so the table view opens offline and always matches the app's version.
+//   • FIX (owner): a status picked above a list no longer follows you to other lines and sublines. Back brings it back on the list it was picked for.
+//   • The table view uses the catalog the app saved on the device when there is no connection, or after 4 seconds on a slow one.
+//   • FIX (owner): Android's Back at the top closed the app without asking, right after opening it. It says "Press back again to exit", and the second Back closes it.
+//
 // v8.98 changelog:
 //   • CACHE bumped to v8.98. No service-worker logic change.
 //   • FIX: importing an ActionFigure411 file with "Replace existing entries" off replaced For Sale, Ordered and Wishlist figures: other copies, asking prices, order details and notes went. Off leaves every figure you track alone, as it says.
@@ -3193,7 +3199,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.98';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.99';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -3341,6 +3347,8 @@ function _revalidateImage(request) {
 const SHELL = [
   'motu-vault.html',
   'index.html',            // v7.29: root forwarder (motucollector.app/ → app)
+  'desktop.html',          // v8.99: the table view opens offline too
+  'js/desktop.js',
   'js/route.js',           // v7.30: desktop router (external — page CSP blocks inline scripts)
   'manifest.json',
   'images/masters_logo.png',   // v7.87 BUG-07: was 'masters_logo.png'; the file has always lived in images/, so this SHELL entry 404'd on every install and the error was swallowed — the logo was missing offline until first viewed online.

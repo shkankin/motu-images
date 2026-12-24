@@ -19,6 +19,7 @@ import * as St from './state.js';
 // v8.93 FIX: this page always comes fresh, but while an update waits for "tap to
 // restart" state.js is still the older version's. Naming something it doesn't have
 // yet in an import stops the whole page, so what's new is asked for this way.
+// (v8.99: the page now comes with the app's version, from the same cache.)
 const { SUBLINES } = St, figPicURL = St.figPicURL || (f => `${IMG}/${f.slug}.jpg`);
 
 // ── Constants (mirror state.js) ──────────────────────────────────────
@@ -457,6 +458,21 @@ function sharedCardHTML(f, owned, note, targetPrice){
   </div>`;
 }
 
+// v8.99: offline, or on a connection too slow to wait for, the catalog the app
+// saved on this device is used.
+async function getCatalog(){
+  const net = (async () => {
+    const r = await fetch(FIGS_URL + '?v=' + Date.now(), { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  })();
+  net.catch(() => {});
+  let saved = null;
+  try { await hydrate(['motu-figs-cache'], { migrate:false }); saved = bigGet('motu-figs-cache')?.rows; } catch {}
+  if (!Array.isArray(saved) || !saved.length) return net;
+  return Promise.race([net.catch(() => saved), new Promise(res => setTimeout(() => res(saved), 4000))]);
+}
+
 async function initSharedView(ids){
   // v1.13: the v1.12 mobile→app handoff is REVERTED (user verdict after
   // real use: this page's shared view is simply better — bigger cards,
@@ -470,11 +486,7 @@ async function initSharedView(ids){
   sv.innerHTML = `<div class="shared-head"><div class="brand"><b>MOTU</b> COLLECTOR</div><h2>Loading want list…</h2></div>`;
 
   let figs;
-  try {
-    const r = await fetch(FIGS_URL + '?v=' + Date.now(), { cache:'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    figs = await r.json();
-  } catch (err) {
+  try { figs = await getCatalog(); } catch (err) {
     sv.innerHTML = `<div class="shared-head"><div class="brand"><b>MOTU</b> COLLECTOR</div></div><div class="state"><h2>Couldn't load this want list</h2><div>${esc(err.message)} — check your connection and reload.</div></div>`;
     return;
   }
@@ -617,11 +629,7 @@ async function initSharedView(ids){
     ? '<b>Storage:</b> IndexedDB (shared with the app)'
     : '<b>Storage:</b> localStorage fallback';
   let figs;
-  try {
-    const r = await fetch(FIGS_URL + '?v=' + Date.now(), { cache:'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    figs = await r.json();
-  } catch (err){
+  try { figs = await getCatalog(); } catch (err){
     $('state').innerHTML = `<h2>Couldn’t load the catalog</h2><div>${esc(err.message)} — check your connection and reload.</div>`;
     return;
   }

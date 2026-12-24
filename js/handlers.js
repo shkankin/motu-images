@@ -1041,7 +1041,7 @@ function _ctxPlace(overlay, menu, items, x, y, btn) {
   // v8.71: Android's Back closes the menu, not the screen behind it. (Browsers
   // without CloseWatcher: see popstate.)
   try {
-    if (window.CloseWatcher) { _ctxWatch = new CloseWatcher(); _ctxWatch.onclose = () => dismissContextMenu(); }
+    if (window.CloseWatcher) { _dropExitWatch(); _ctxWatch = new CloseWatcher(); _ctxWatch.onclose = () => dismissContextMenu(); }
   } catch { _ctxWatch = null; }
 }
 let _ctxOpener = null, _ctxWatch = null, _ctxUntil = 0;
@@ -1055,6 +1055,7 @@ function dismissContextMenu() {
   const watch = _ctxWatch;
   _ctxWatch = null;
   watch?.destroy();
+  if (watch) _guardExit();   // v8.99
   // v6.26: clear the long-press fired flag. Without this, if the user opened
   // the context menu via long-press and then dismissed it by tapping the
   // backdrop (rather than choosing an item), the next legitimate tap on
@@ -1130,6 +1131,7 @@ function navState() {
 let _navCur = null;
 function pushNav(extra, swap) {
   if (_skipPush) return;
+  S._lastBackAtRoot = 0;   // v8.99
   if (swap) _navSwap = true;
   history[_navSwap ? 'replaceState' : 'pushState']({ ...navState(), ...(extra || {}) }, '');
   _navSwap = false;
@@ -1145,6 +1147,18 @@ function leaveUnlocked(swap) {
   if (swap && !S.sheet) _navSwap = true;
 }
 window.leaveUnlocked = leaveUnlocked;
+// v8.99 (owner): a status picked above a list belongs to that list. Opening
+// another one drops it; the step being left remembers it, so Back brings it back.
+window.dropStatus = () => {
+  if (!_skipPush && !S.sheet && S.filterStatus !== (history.state?.filterStatus || '')) { history.replaceState({ ...history.state, filterStatus: S.filterStatus }, ''); _navCur = history.state; }
+  if (S.filterStatus) { S.filterStatus = ''; _derived.invalidate(); }
+};
+// Back has just moved to another list: the status that one had.
+function _backStatus(st) {
+  const same = st && !st.sheet && st.tab === S.tab && (st.activeLine || null) === S.activeLine && (st.activeSubline || null) === S.activeSubline;
+  const was = same ? st.filterStatus || '' : '';
+  if (S.filterStatus !== was) { S.filterStatus = was; _derived.invalidate(); }
+}
 // The sheet Back just returned to, scrolled to where it was.
 function _resumeSheet() {
   const body = document.querySelector('.sheet-body');
@@ -1194,8 +1208,58 @@ function _navlog(label) {
 // leave _skipPush stuck true. A stuck _skipPush would silently break every
 // future navigation push — symptoms exactly match the user's "back button
 // does nothing then exits app" report.
-window.addEventListener('popstate', e => {
+// v8.99 (owner): Back at the top closed the app without asking. Right after
+// opening there is no step behind it, so no popstate ever came; and after the
+// question, the second Back landed on a step of ours instead of closing. Android's
+// Back goes to a CloseWatcher first: one waits whenever nothing is behind this
+// step. The question puts the app on its first step with none waiting, so the next
+// Back closes it; 2.5 s later one waits again.
+const _canAsk = /Android/i.test(navigator.userAgent) && !!window.CloseWatcher && !!window.navigation?.entries;
+let _exitWatch = null, _toFirst = false;
+function _firstStep() {
+  const all = navigation.entries();
+  let i = navigation.currentEntry?.index ?? 0;
+  while (i > 0 && all[i - 1]?.sameDocument) i--;
+  return i;
+}
+function _dropExitWatch() { const x = _exitWatch; _exitWatch = null; x?.destroy(); }
+function _guardExit() {
+  if (!_canAsk) return;
+  const want = !_ctxWatch && navigation.currentEntry?.index === _firstStep() && !(Date.now() - (S._lastBackAtRoot || 0) < 2500);
+  if (!want) { _dropExitWatch(); return; }
+  if (_exitWatch) return;
+  try {
+    const x = _exitWatch = new CloseWatcher();
+    x.onclose = () => {
+      if (_exitWatch !== x) return;
+      _exitWatch = null;
+      if (!window.cancelDialog()) {
+        _onBack({ state: history.state });
+        history.replaceState(navState(), '');
+        _navCur = history.state;
+      }
+      _guardExit();
+    };
+  } catch { _exitWatch = null; }
+}
+function _askExit() {
+  S._lastBackAtRoot = Date.now();
+  _dropExitWatch();
+  const back = navigation.currentEntry.index - _firstStep();
+  if (back > 0) { _toFirst = true; history.go(-back); }
+  setTimeout(_guardExit, 2550);
+  toast('Press back again to exit', { large: true, duration: 2500 });
+}
+if (_canAsk) navigation.addEventListener('currententrychange', _guardExit);
+
+function _onBack(e) {
   _navlog('popstate-in');
+  if (_toFirst) {   // v8.99: only _askExit's own move
+    _toFirst = false;
+    history.replaceState(navState(), '');
+    _navCur = history.state;
+    return;
+  }
   _skipPush = true;
   const left = _navCur;   // v8.54: the history entry Back is leaving
   const endSelect = _endSelect;
@@ -1360,6 +1424,7 @@ window.addEventListener('popstate', e => {
     // If viewing a subline, go back to line
     if (S.activeSubline) {
       S.activeSubline = null;
+      _backStatus(e.state);
       render();
       return;
     }
@@ -1369,6 +1434,7 @@ window.addEventListener('popstate', e => {
       S.activeLine = null;
       S.activeSubline = null;
       S.tab = 'lines';
+      _backStatus(e.state);
       render();
       return;
     }
@@ -1413,6 +1479,7 @@ window.addEventListener('popstate', e => {
     // New approach: on the FIRST back at root, just toast and re-push ONE
     // absorber. On the SECOND back within 2.5s, let the browser actually
     // navigate away (default popstate behavior — we don't intercept).
+    if (_canAsk) { _askExit(); return; }   // v8.99; the rest is for other browsers
     const now = Date.now();
     if (S._lastBackAtRoot && now - S._lastBackAtRoot < 2500) {
       // Don't intercept — browser will navigate away from the page,
@@ -1432,11 +1499,13 @@ window.addEventListener('popstate', e => {
     _skipPush = false;
     _navlog('popstate-out');
   }
-});
+}
+window.addEventListener('popstate', _onBack);
 
 // Seed the initial history entry so we always have something to pop
 history.replaceState(navState(), '');
 _navCur = history.state;
+_guardExit();
 
 
 
@@ -1533,15 +1602,16 @@ window.navTo = (key, opts = {}) => {
 window.goToLine = id => {
   // v8.73: with Lines unlocked, a line opens its sublines unlocked too.
   if (S.editingOrder && !S.sheet && getOrderedSublines(id).length > 1) {
+    window.dropStatus();   // v8.99
     S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S._justNavigated = true;
     S._manageDepth++;
     pushNav(); render();
     return;
   }
   leaveUnlocked(true);
-  const from = window.listFrom(); S.sheet = null; S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(from); render(); };
+  const from = window.listFrom(); window.dropStatus(); S.sheet = null; S.activeLine = id; S.activeSubline = null; S.tab = 'all'; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(from); render(); };
 window.goBack = () => { history.back(); };
-window.goHome = () => { leaveUnlocked(true); S.tab = 'lines'; S.activeLine = null; S.activeSubline = null; S.search = ''; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
+window.goHome = () => { leaveUnlocked(true); window.dropStatus(); S.tab = 'lines'; S.activeLine = null; S.activeSubline = null; S.search = ''; S.savedScroll = 0; S.searchBarHidden = false; S.barsHidden = false; S._justNavigated = true; pushNav(); render(); };
 // Home/theme icon tap — always navigates home. Easter eggs are title-tap only.
 window.homeIconClick = () => { goHome(); };
 
