@@ -283,6 +283,7 @@ registerAll({
     window.imgErr?.(d.figId, el.currentSrc || el.getAttribute('src') || '');
     if (d.pic) window.imgErr?.(null, d.pic);
   },
+  'img-older': (e, el) => { _olderPic(el); },   // v8.97: the photo viewer
   'img-hide':  (e, el) => { if (!_olderPic(el)) el.style.display = 'none'; },
   // v8.58: small pictures (Locations, Price Watch, variant chips) fall back to
   // the figure's letter; they showed the browser's broken-picture icon.

@@ -591,7 +591,9 @@ function _renderStats() {
     html += months.filter(m => m.count).map(m => `<div ${_rowPanel('act_' + m.key, 'padding:10px 0 4px')}>
       <div class="kpi-sub" style="margin-bottom:6px">${m.label} ${m.year}: ${m.count} added${m.spend > 0 ? ` · ${_usd(m.spend)} spent` : ''}</div>
       ${m.items.map(it => `<button class="wave-missing-chip plain" data-action="open-fig" data-fig-id="${esc(it.id)}">${esc(nm(it.id))}</button>`).join('')}</div>`).join('');
-    if (undated.n) html += `<div class="st-note" style="margin-top:8px">${copiesN(undated.n)} with no date ${undated.n === 1 ? 'isn’t' : 'aren’t'} shown.</div>`;
+    // v8.97: a copy dated with just this year or last has no month to stand in.
+    const yearOnly = [...new Set([months[0].year, months[11].year])].reduce((n, y) => n + (buckets[y]?.count || 0), 0), left = undated.n + yearOnly;
+    if (left) html += `<div class="st-note" style="margin-top:8px">${copiesN(left)} with ${!yearOnly ? 'no date' : !undated.n ? 'just a year' : 'no date, or just a year,'} ${left === 1 ? 'isn’t' : 'aren’t'} shown.</div>`;
     sections.push(['activity', 'Activity', `${totalAdded} added in 12 months`, html]);
     html = '';
     }

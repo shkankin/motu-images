@@ -2808,12 +2808,21 @@ function _computeSortedFigs() {
   return _sortFigs(list, sb);
 }
 // v8.75: how many of the figures listed now, status filter aside, have each status.
+// v8.97 FIX: each number is the length of the list you get by picking it. They were
+// counted off the whole list, where a variant is folded into its original: "Owned 5"
+// opened a list of 6.
 function statusCounts() {
-  const was = S.filterStatus, n = { all: 0 };
-  S.filterStatus = '';
-  for (const f of _computeSortedFigs()) { const s = S.coll[f.id]?.status || 'unowned'; n.all++; n[s] = (n[s] || 0) + 1; }
+  const was = S.filterStatus, n = {}, len = s => { S.filterStatus = s; return _computeSortedFigs(); };
+  const all = len('');
+  n.all = all.length;
+  for (const s of new Set(withFolded(all).map(f => S.coll[f.id]?.status || 'unowned'))) n[s] = len(s).length;
   S.filterStatus = was;
   return n;
+}
+// v8.97: a list with the variants that are folded into their originals. For what is
+// added up or printed: those were left out.
+function withFolded(list) {
+  return list._folded ? list.flatMap(f => [f, ...(list._folded.get(f.id) || [])]) : list;
 }
 // v8.64: the copies behind an Owned or For Sale figure. Other statuses can
 // still hold copies from before, but the app doesn't show those.
@@ -3019,7 +3028,7 @@ function _sortFigs(list, sb) {
   // is filtered out (or hidden) stays in place and renders standalone —
   // filters and search apply to variants as individual figures.
   if (_variantsByParent.size) {
-    const idsIn = new Set(list.map(f => f.id));
+    const idsIn = new Set(list.map(f => f.id)), folded = new Map();
     const out = [];
     for (const f of list) {
       // v6.75: variants whose parent is visible are NO LONGER emitted as
@@ -3027,10 +3036,11 @@ function _sortFigs(list, sb) {
       // variant only appears standalone when its parent is filtered out of
       // the current view (so it isn't silently hidden). Stats still count
       // variants individually because getStats walks S.coll, not this list.
-      if (f.variantOf && idsIn.has(f.variantOf)) continue;
+      if (f.variantOf && idsIn.has(f.variantOf)) { (folded.get(f.variantOf) || folded.set(f.variantOf, []).get(f.variantOf)).push(f); continue; }
       out.push(f);
     }
     list = out;
+    list._folded = folded;   // v8.97: see withFolded
   }
   return list;
 }
@@ -4523,6 +4533,6 @@ function bafPieceName(f) {
 export {
   HAS_FILTERS, filtersSet, figHasNote, copyOrigins, originGroups, originHeading,
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
-  VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
+  withFolded, VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
   parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, statusCounts, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, gapCopies, fillQueue, fillAskAgain, setFillSkip, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

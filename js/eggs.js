@@ -732,6 +732,7 @@ window.openSheet = (name, drawn) => {   // v8.83: `drawn`: already on screen (th
     if (st?.sheet === cur) under = [...(Array.isArray(st.under) ? st.under : []), cur];
   }
   if (S._sheetTop) S._sheetTop[name] = 0;   // opened fresh: starts at the top
+  if (name === 'offline' && cur !== name) S._offlineCount = null;   // v8.97: counted when opened, not once per session
   S.sheet = name;
   if (cur !== name) pushNav(under ? { under } : null);
   if (!drawn) window.showSheet();   // v8.65: over the screen as it is

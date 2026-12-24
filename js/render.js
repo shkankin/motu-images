@@ -43,7 +43,7 @@ import {
   getStats, getSortedFigs, searchSuggestion, getLineStats, ownedPct, hasFilters, filtersSet, figHasNote, originHeading, progressRing,
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
-  getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
+  getLoadout, getCopyCompleteness, getAllVendors, getVendorOf, withFolded,
   buildFigIndexes, SETTINGS_KEYS,
   isMigrated, saveColl, fetchFigs,
   getSoldLog, backupDue, orderDue,
@@ -468,13 +468,22 @@ function patchFigRow(id) {
       thumb.className = cls.trim();
     }
     updateRowName(row.querySelector('.fig-name'));
+    // v8.97 FIX: "Overdue" stayed on a row after its order had arrived.
+    const meta = row.querySelector('.fig-meta'), due = dueChip(c), nVars = fig && !fig.variantOf ? figVariants(id).length : 0;
+    if (meta) {
+      meta.querySelector('.due-chip')?.remove();
+      const vb = meta.querySelector('.var-badge');
+      if (vb) vb.insertAdjacentHTML('beforebegin', due); else meta.insertAdjacentHTML('beforeend', due);
+      meta.classList.toggle('has-vars', !!nVars && !due);
+      meta.classList.toggle('many', nVars > 1 && !due);
+    }
     const actions = row.querySelector('.fig-actions');
     if (actions) {
       const isNew = S.newFigIds.has(id);
       // v6.70: VAR badge retired — variant info now lives in the nested
       // row/strip presentation, not a per-copy free-text flag.
       actions.innerHTML =
-        (isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : '') +
+        (isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : '') + (fig ? dealBadge(fig) : '') +   // v8.97: DEAL went at the first change
         statusChip(esc(id), c.status || '');   // v8.30; v8.94: escaped, like everywhere else
     }
     // v7.22: keep the swipe panel's active-button highlight in sync too —
@@ -751,7 +760,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.96</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.97</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -991,7 +1000,7 @@ function renderMain() {
 
     // Long-press context menu on figure rows and cards
     requestAnimationFrame(() => {
-      document.querySelectorAll('.fig-row[data-fig-id], .fig-card[data-fig-id]').forEach(el => {
+      document.querySelectorAll('.fig-row[data-fig-id], .fig-card[data-fig-id], .var-row[data-fig-id]').forEach(el => {   // v8.97: and opened-out variants
         if (el._lpBound) return;
         el._lpBound = true;
         initLongPress(el, el.dataset.figId);
@@ -1541,6 +1550,12 @@ window.toggleVariants = (id, btn) => {
   box.children[Math.min(2, box.childElementCount - 1)].scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 };
 
+// v8.04: an Ordered figure's expected month, right in the row.
+function dueChip(c) {
+  const due = orderDue(c);
+  return due ? `<span class="due-chip${due.overdue ? ' overdue' : ''}">${due.overdue ? 'Overdue · ' : 'Due '}${due.label}</span>` : '';
+}
+const dealBadge = f => isWishDeal(f) ? '<div class="fig-deal-badge" title="At or below your target price">DEAL</div>' : '';
 function renderFigRow(f, standalone = false) {
   const c = S.coll[f.id] || {};
   const statusCls = Object.hasOwn(STATUS_LABEL, c.status || '') ? c.status : '';   // v8.23 (#8): a class attribute — known values only
@@ -1586,17 +1601,13 @@ function renderFigRow(f, standalone = false) {
           if (f.year) parts.push(`<span>${esc(f.year)}</span>`);
           return parts.join('<span> · </span>');
         })()}${nVars ? '</span>' : ''}
-        ${(() => {
-          // v8.04: an Ordered figure's expected month, right in the row.
-          const due = orderDue(c);
-          return due ? `<span class="due-chip${due.overdue ? ' overdue' : ''}">${due.overdue ? 'Overdue · ' : 'Due '}${due.label}</span>` : '';
-        })()}
+        ${dueChip(c)}
         ${varBadge(f)}
       </div>
     </div>
     ${S.selectMode ? '' : `<div class="fig-actions">
       ${isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : ''}
-      ${isWishDeal(f) ? '<div class="fig-deal-badge" title="At or below your target price">DEAL</div>' : ''}
+      ${dealBadge(f)}
       ${statusChip(eId, c.status || '')}
     </div>`}
   </div>`;
@@ -1776,7 +1787,7 @@ function renderFigList() {
   let html = '<div class="fig-list">';
   // Money spent, on the Collection tab. (v8.75: the average is in Stats; here it was cut off.)
   let spent = 0;
-  if (S.tab === 'collection') figs.forEach(f => {
+  if (S.tab === 'collection') withFolded(figs).forEach(f => {   // v8.97: folded variants cost money too
     const c = S.coll[f.id];
     if (c) for (const cp of isMigrated(c) ? c.copies : [c]) spent += Math.max(0, parseFloat(cp.paid) || 0);
   });
@@ -2762,7 +2773,7 @@ function renderPhotoViewer() {
     <button class="photo-viewer-close" data-action="close-photo-viewer" aria-label="Close photo">${icon(ICO.x,28)}</button>
     ${multi ? `<button class="photo-viewer-nav prev" data-action="photo-viewer-nav" data-dir="-1" aria-label="Previous photo">${icon(ICO.back,28)}</button>` : ''}
     <div class="photo-viewer-img-wrap" data-action="photo-viewer-noop">
-      <img src="${esc(p.url)}" alt="${esc(p.label || figById(v.figId)?.name || 'Photo')}">
+      <img src="${esc(p.url)}" alt="${esc(p.label || figById(v.figId)?.name || 'Photo')}" data-error-action="img-older">
       ${p.label ? `<div class="photo-viewer-label">${esc(p.label)}</div>` : ''}
       ${multi ? `<div class="photo-viewer-counter">${v.idx + 1} / ${v.photos.length}</div>` : ''}
       ${showSetDefault ? `<button class="photo-viewer-default" data-action="set-default-photo" data-fig-id="${esc(figId)}" data-photo-n="${p.n}" title="Use this as the list/grid thumbnail">★ Make main photo</button>` : ''}
@@ -2788,7 +2799,7 @@ window.appConfirm = appConfirm;
 // and the Lines screen prints progress per line.
 function printChecklist() {
   if (S.tab === 'lines' && !S.activeLine && !S.search) { printLines(); return; }
-  const figs = getSortedFigs();
+  const figs = withFolded(getSortedFigs());   // v8.97: paper can't fold variants out
   if (!figs.length) { toast('Nothing on this screen to print'); return; }
   const groups = [];
   const lineScope = S.activeLine && !S.search;
@@ -2871,7 +2882,7 @@ function printFigure(figId) {
   const copyHtml = copies.map((cp, i) => {
     const comp = getCopyCompleteness(f.id, cp);
     return `<section class="pc-copy"><h2>${copies.length > 1 ? `Copy ${i + 1}` : 'My copy'}</h2>${dl([
-      ['Condition', cp.condition], ['Paid', money(cp.paid)], ['Acquired', cp.acquired], ['Bought from', getVendorOf(cp)],
+      ['Condition', cp.condition], ['Paid', money(cp.paid)], ['Acquired', cp.acquired], ['Bought from', i ? cp.purchasedFrom : getVendorOf(c)],   // v8.97 FIX: was never there
       ['Location', cp.location], ['Made in', cp.origin], ['Accessories', (cp.accessories || []).join(', ')],
       ['Missing', comp ? comp.missingRequired.join(', ') : ''], ['Notes', cp.notes]])}</section>`;
   }).join('');
@@ -2896,7 +2907,10 @@ async function _printHtml(html) {
   window.addEventListener('afterprint', done, { once: true });
   // The photo has to be decoded first, or the page prints without it.
   const img = area.querySelector('img');
-  if (img) await Promise.race([img.decode().catch(() => img.remove()), new Promise(res => setTimeout(res, 2500))]);
+  // v8.97: without a signal, the picture this one replaced (see _olderPic).
+  const older = img && img.src.replace(/\.jpg\?v=[0-9a-z]+$/, '.jpg');
+  const ready = () => img.decode().catch(() => { if (img.src === older) return img.remove(); img.src = older; return ready(); });
+  if (img) await Promise.race([ready(), new Promise(res => setTimeout(res, 2500))]);
   if (!area.isConnected) return;   // another page was asked for meanwhile
   try { window.print(); } catch { done(); toast('Printing is not available on this device'); }
   setTimeout(free, 1000);

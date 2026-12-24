@@ -603,9 +603,15 @@ const _ebayWords = t => String(t || '').replace(/\(([^)]*)\)/g, ' $1 ').replace(
 // code that no listing says ("man at arms mw1iy0kt").
 // 89 figures share their name with one of another subline (Origins He-Man and
 // the Sketchbook one); theirs comes with the subline, so a listing must say it.
+// v8.97 FIX: "(MC Exclusive)" is ours: sellers don't write it, and asking for it hid
+// their listings of 26 figures. "Exclusive" stays where another has the same name.
+function _saidName(f) {
+  const n = String(f?.name || ''), plain = n.replace(/\s*\(MC Exclusive\)/i, '');
+  return plain !== n && S.figs.some(g => g.line === f.line && g.name === plain) ? plain + ' exclusive' : plain;
+}
 function _ebayName(f) {
   const sub = ebaySubline(f), twin = sub && S.figs.some(g => g.line === f.line && g.name === f.name && ebaySubline(g) !== sub);
-  return _ebayWords(`${twin ? sub : ''} ${f?.name || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toLowerCase().replace(/[^a-z0-9 .'-]/g, '').slice(0, 80).trim();
+  return _ebayWords(`${twin ? sub : ''} ${_saidName(f)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toLowerCase().replace(/[^a-z0-9 .'-]/g, '').slice(0, 80).trim();
 }
 export function ebaySubline(f) {
   const g = String(f?.group || '').trim().toLowerCase();
@@ -615,7 +621,7 @@ export function ebaySubline(f) {
 }
 export function ebayQuery(f) {
   const sub = ebaySubline(f);   // v8.91: few NECA sellers also write "200x" (Hordak: 267 listings without it, 15 with)
-  return ['motu', sub === 'neca' ? '' : EBAY_LINE[f?.line] || '', sub, _ebayWords(f?.name)].filter(Boolean).join(' ');
+  return ['motu', sub === 'neca' ? '' : EBAY_LINE[f?.line] || '', sub, _ebayWords(_saidName(f))].filter(Boolean).join(' ');
 }
 const EBAY_KIND = { sealed: ' (moc,carded,sealed,mib)', loose: ' loose' };
 function _ebaySearchUrl(f, kind) {
@@ -888,7 +894,7 @@ function _recordHistory(figId, raw, line) {
   const pt = { d: day, p: price }, both = b => [_mid(b.sealed), _mid(b.loose)];
   if (_askingOf(raw)) pt.a = both(_askingOf(raw));
   if (_soldOf(raw)) pt.s = both(_soldOf(raw));
-  if (last && last.d === day) arr[arr.length - 1] = pt;
+  if (last && last.d === day) arr[arr.length - 1] = { ...last, ...pt };   // v8.97: a second look without sold prices dropped the first one's
   else arr.push(pt);
   if (arr.length > HISTORY_CAP) arr.splice(0, arr.length - HISTORY_CAP);
   _schedulePriceSave(HISTORY_KEY);   // v8.25 (#65): coalesced (v7.44: IDB-backed)

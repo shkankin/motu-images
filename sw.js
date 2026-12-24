@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.97 changelog:
+//   • CACHE bumped to v8.97. No service-worker logic change.
+//   • FIX: the numbers in the menu above a list are the lengths of the lists they open. A variant you own of a figure you don't was missing from them.
+//   • FIX: "$ spent" on the Collection and the printed checklist left out owned variants that are folded into their original.
+//   • FIX: a printed figure never said where a copy was bought.
+//   • FIX: "Overdue" stayed on a row after the order had arrived, and DEAL went away at the first change.
+//   • FIX: opened-out variants lost their long press when the list was redrawn.
+//   • FIX: Activity says how many copies it can't place because they have just a year. Menu → Orders leaves out hidden lines. Offline Images counts anew each time it's opened.
+//   • FIX: eBay searches no longer ask for "MC Exclusive": sellers don't write it, so 26 Origins figures found next to nothing.
+//   • FIX: a second price check on the same day without sold prices dropped that day's sold price from the trend.
+//   • FIX: a replaced picture that can't be fetched without a signal falls back to the older one in the photo viewer and on paper too.
+//   • FIX: She-Ra's drag handles were dark on dark. On an iPhone's home screen the figure's name stuck behind the clock.
+//
 // v8.96 changelog:
 //   • CACHE bumped to v8.96. No service-worker logic change.
 //   • FIX: Back right after a search closed the app, when the search was the first thing done after opening it. A search is a step of its own now: Back closes it and returns to where it began, inside a line too. Clearing it no longer adds steps.
@@ -3170,7 +3183,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.96';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.97';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

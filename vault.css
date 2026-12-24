@@ -920,6 +920,7 @@ body:not(.unlocked) .when-unlocked, .unlocked .when-locked, .ro.is-hidden { disp
 /* over a line's art */
 body:not(.no-line-art) .ro > .line-row.has-art ~ .ro-hide svg { box-sizing: content-box; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 72%, transparent); }
 body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); filter: drop-shadow(0 0 3px var(--bg)) drop-shadow(0 0 6px var(--bg)); }
+[data-theme="light"] body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: #fff; filter: drop-shadow(0 0 3px rgba(62,10,40,.8)); }   /* v8.97: on her plum shade it was dark on dark */
 .rearranging .ro { transition: transform 0.2s cubic-bezier(.2,0,0,1); }
 .rearranging .ro.dragging { z-index: 5; transition: none; will-change: transform; }
 .rearranging .ro.settling { transition: transform 0.2s cubic-bezier(.2,0,0,1); }
@@ -1448,16 +1449,16 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
   top: 0;
   z-index: 20;
   background: var(--bg);   /* v8.65: was a blur over the moving page */
-  padding: 16px 0;
+  padding: max(16px, var(--safe-top)) 0 16px;   /* v8.97: on an iPhone's home screen it stuck behind the clock */
   margin-bottom: 20px;
   border-bottom: 1px solid transparent;
 }
 /* v8.65 (owner): the photo shrinks into the title's right corner as it scrolls
    away. Driven by the scroll itself, so it needs no script; browsers without
    scroll-driven animations fade it in instead (.docked, render.js). */
-.sticky-title-bar.has-dock { padding-right: 72px; min-height: 88px; }
+.sticky-title-bar.has-dock { padding-right: 72px; min-height: calc(72px + max(16px, var(--safe-top))); }
 .photo-dock {
-  position: absolute; top: 14px; right: 0;
+  position: absolute; top: calc(max(16px, var(--safe-top)) - 2px); right: 0;
   width: 60px; height: 60px; padding: 0;
   border-radius: 10px; border: 1px solid var(--bd); background: var(--bg3);
   overflow: hidden; transform-origin: 100% 100%;
