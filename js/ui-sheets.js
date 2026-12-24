@@ -13,7 +13,7 @@ const refreshEditSheet = (...a) => window.refreshEditSheet?.(...a);
 // ════════════════════════════════════════════════════════════════════
 
 import {
-  S, store, ICO, icon, IMG, THEMES, LINES, FACTIONS, STATUSES,
+  S, store, ICO, icon, DISCORD_URL, IMG, THEMES, LINES, FACTIONS, STATUSES,
   STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, OPTIONAL_ACCESSORIES, CONDITIONS,
   SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS, ORIGIN_COUNTRIES, ORIGIN_LINES,
   ln, normalize, esc, jsArg, _clone, getThemeTitles,
@@ -585,13 +585,13 @@ window.patchLocSheet = (loc) => {
 //   • Share Want List + Viewed Wishlists → one "Want List".
 //   • Data completeness moved out of Stats → "Missing Details".
 //   • Pricing Backend demoted under Settings → Advanced (one-time setup).
-function _menuBtn({ action, sheet, glyph, label, hint, badge, on }) {   // `on`: true/false makes it a switch
+function _menuBtn({ action, sheet, glyph, label, hint, badge, on, href }) {   // `on`: true/false makes it a switch; `href`: a link out of the app
   return `
-    <button data-action="${esc(action)}" ${on == null ? '' : `role="switch" aria-checked="${on}"`} ${sheet ? `data-sheet="${esc(sheet)}"` : ''} class="menu-row">
+    <${href ? `a href="${esc(href)}" target="_blank" rel="noopener noreferrer"` : `button data-action="${esc(action)}"`} ${on == null ? '' : `role="switch" aria-checked="${on}"`} ${sheet ? `data-sheet="${esc(sheet)}"` : ''} class="menu-row">
       <span class="menu-ico" aria-hidden="true">${glyph}</span>
       <span class="menu-label">${label}${hint ? `<span class="menu-hint">${hint}</span>` : ''}</span>
-      ${badge || ''}${on == null ? '' : `<span class="menu-badge quiet${on ? ' on' : ''}" aria-hidden="true">${on ? 'On' : 'Off'}</span>`}
-    </button>`;
+      ${badge || ''}${on == null ? '' : `<span class="menu-badge quiet${on ? ' on' : ''}" aria-hidden="true">${on ? 'On' : 'Off'}</span>`}${href ? '<span class="menu-out" aria-hidden="true">↗</span>' : ''}
+    </${href ? 'a' : 'button'}>`;
 }
 function _menuSection(title, first) {
   return `${first ? '' : '<div style="height:1px;background:var(--bd);margin:10px 12px 14px"></div>'}
@@ -826,6 +826,8 @@ function renderMenuSheet() {
   html += _menuBtn({ action: 'menu-start-tutorial',          glyph: icon(ICO.play, 20),
                      label: tState.seen ? 'Take the tour again' : 'Take the tour',
                      hint: 'Add a figure and find your way around' });
+  html += _menuBtn({ href: DISCORD_URL,                      glyph: icon(ICO.chat, 20), label: 'Join the Discord',   // v8.86
+                     hint: 'Get more lines, ask for figures, report bugs' });
   html += _menuBtn({ action: 'open-sheet', sheet: 'about',   glyph: icon(ICO.info, 20), label: 'About MOTU Collector' });
   return html;
 }

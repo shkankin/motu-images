@@ -4382,3 +4382,8 @@ body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; to
 .pack-row { flex-wrap: wrap; }
 .pack-row > div { flex: 1 1 100% !important; }
 .pack-row > button { flex: 1; }
+
+/* v8.86: links out to Discord */
+.menu-row { text-decoration: none; }
+.menu-out { color: var(--t3); }
+.pack-get { display: inline-block; padding: 10px 0 4px; font-size: 14px; color: var(--acc); text-decoration: none; }

@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.86 changelog:
+//   • CACHE bumped to v8.86. No service-worker logic change.
+//   • Menu → Help has a new row, Join the Discord. It opens the MOTU Collector Discord outside the app.
+//   • Manage Collections → Community Packs has a Get packs on Discord link where you import packs.
+//
 // v8.85 changelog:
 //   • CACHE bumped to v8.85. No service-worker logic change.
 //   • Pictures that come with a line pack are now that pack's catalog pictures. They used to be saved as your own photos: a camera badge on every figure, a place in every backup, and no way for a newer pack to replace them.
@@ -3087,7 +3092,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.85';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.86';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
