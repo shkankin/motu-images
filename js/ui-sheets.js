@@ -1724,7 +1724,7 @@ const THEME_BLURB = {
   eternia:  'Dark · violet and cobalt',
   skeletor: 'Dark · purple and gold',
   heman:    'Dark · warm brown and orange',
-  light:    'Light · sky blue and orange',
+  light:    'Light · pearl, gold and rose',
 };
 function renderThemeSheet() {
   // v7.62: Line Art controls, graduated from the art-preview sandbox on

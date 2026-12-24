@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.82 changelog:
+//   • CACHE bumped to v8.82. No service-worker logic change.
+//   • The light theme is now She-Ra (was Eternia): pearl, gold and rose, with a winged tiara as its icon. If you had Eternia chosen, you have She-Ra now.
+//   • She-Ra: pictures sit in a double inset frame, the names in the grid are plates set into the card, and the pills and counts carry the same trim. Status colours are unchanged.
+//   • She-Ra: the line pictures are shaded in plum instead of washed out, so their names are easy to read.
+//   • Grid: the + on a figure you don’t have was drawn in faint white and could hardly be seen on a light card. It now uses the text colour in every theme.
+//   • Orko (tap the title in Grayskull): he no longer takes Cringer’s place in the header. He blows a bubble that floats up to the corner and closes around Cringer, who slowly turns in it until you close the app or change the theme.
+//
 // v8.81 changelog:
 //   • CACHE bumped to v8.81. No service-worker logic change.
 //   • iPhone (owner-reported): the right edge of the screen was cut off after using the search box. iPhones zoom the page in when a field with text under 16px is tapped, and stay zoomed. On iPhones all fields now use 16px text.
@@ -3058,7 +3066,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.81';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.82';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

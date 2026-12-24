@@ -14,6 +14,7 @@
   --acc: #a855f7;       /* Serpent violet */
   --acc-ink: #c084fc;   /* v8.27: accent as TEXT on the dark bg (#a855f7 is 4.2:1 there; this is ≥ 6:1) */
   --gold:#3b82f6;       /* Cobalt highlight (the "gold" accent slot) */
+  --gold-foil: var(--gold);   /* v8.82: trim, and gold text on a dark photo */
   --note:#f5c842;       /* v8.36: post-it yellow for the note icon (dark themes) */
   --t1:  #f8fafc;
   --t2:  #94a3b8;
@@ -52,33 +53,30 @@
      --t1: #f0fdf4; --t2: #86a693; --t3: #5b7a67; --btn-t: #022c22;
    }
 */
-/* v6.97: "Eternia" — a LIGHT theme themed after the Filmation Sorceress of
-   Grayskull (sky/falcon blue + falcon orange). Key is still "light"; only the
-   display name changed (see THEMES in state.js). Palette from sorcespreview.html.
-   The whole palette is token-driven (~480 var(--…) refs), so flipping the
-   surface/text tokens inverts the app cleanly. Hardcoded white-alpha values
-   elsewhere sit on figure-photo / line-card image overlays (dark by nature) and
-   are intentionally left white. Accent/status colors are chosen to clear WCAG
-   AA on the light surfaces (--t3 #64748b on #ffffff ≈ 5.0:1, --t2 #334155 ≈
-   9.7:1, sky --acc #0284c7 ≈ 4.6:1). */
+/* v8.82 (owner): "She-Ra", the light theme (was "Eternia": sky blue and
+   falcon orange). Pearl and rose with gold trim. The key is still "light", so
+   saved choices carry over; the name lives in THEMES (state.js). Text colours
+   clear WCAG AA on --bg and --bg3. --gold is a dark gold because it is used for
+   text; --gold-foil is the bright one, for trim and for text on dark photos. */
 [data-theme="light"] {
-  --bg:  #f0f6fc;       /* pale sky — the Sorceress's domain */
-  --bg2: #ffffff;       /* cards pop bright white */
-  --bg3: #f1f5f9;       /* inputs / elevated */
-  --bd:  #cbd5e1;       /* light slate borders */
-  --acc: #0284c7;       /* sky-600 — Sorceress falcon blue */
-  --acc-ink: #0369a1;   /* v8.27: sky-700 — accent as TEXT (4.1:1 → ≥ 5.5:1 on the pale panels) */
-  --acc-fill: #0369a1;  /* v8.27: accent behind light text (tour button: 3.8:1 → ≥ 5.5:1) */
-  --note:#a16207;       /* v8.36: yellow-700 — post-it on light panels (5.0:1) */
-  --gold:#c2410c;       /* orange-700 — falcon plumage accent (the "gold" slot). v8.19: was #ea580c (3.6:1 on white), now 5.2:1 */
-  --t1:  #0f172a;       /* slate-900 primary text */
-  --t2:  #334155;       /* slate-700 secondary */
-  --t3:  #566579;       /* v8.19: was slate-500 #64748b (4.4:1 on bg — just under AA), now 5.5:1 */
-  --btn-t:#ffffff;      /* white on the sky-blue primary */
-  --gn:  #15803d;       /* green-700 */
-  --rd:  #b91c1c;       /* red-700 */
-  --bl:  #2563eb;       /* blue-600 */
-  --or:  #ea580c;       /* orange-600 (matches gold) */
+  --bg:  #fdf6f4;       /* pearl */
+  --bg2: #ffffff;
+  --bg3: #f7ecea;
+  --bd:  #e2c9c5;
+  --acc: #9b1c63;       /* her cape */
+  --acc-ink: #841454;
+  --acc-fill: #9b1c63;
+  --note:#92400e;
+  --gold:#8a6200;
+  --gold-foil:#d4a22c;
+  --t1:  #241421;
+  --t2:  #4e3547;
+  --t3:  #6f5364;
+  --btn-t:#ffffff;
+  --gn:  #15803d;
+  --rd:  #b91c1c;
+  --bl:  #1d4ed8;
+  --or:  #c2410c;
   --bad-ink: var(--rd); --warn-ink: color-mix(in srgb, var(--or) 75%, #000);
 }
 
@@ -321,6 +319,26 @@ button:active { opacity: 0.7; transform: scale(0.97); }
   border-radius: 8px;
   object-fit: cover;
 }
+/* v8.82: after Orko's visit the icon floats in a soap bubble until the app is
+   closed or the theme changes. --spin keeps the turn going across redraws. */
+.logo-wrap { position: relative; flex: 0 0 36px; width: 36px; height: 36px; line-height: 0; }
+.logo-wrap.bubbled .logo-icon { border-radius: 50%; transform-origin: 50% 50%; scale: .8; animation: bubbleTurn 18s linear var(--spin, 0s) infinite; }
+.logo-wrap.bubbled::after, .egg-bubble {
+  border-radius: 50%; pointer-events: none;
+  background:
+    radial-gradient(ellipse 26% 17% at 31% 22%, rgba(255,255,255,.95), rgba(255,255,255,0) 100%),
+    radial-gradient(circle at 74% 80%, rgba(255,255,255,.55) 0 3%, rgba(255,255,255,0) 9%),
+    radial-gradient(circle at 50% 50%, rgba(160,215,255,.04) 52%, rgba(150,205,255,.30) 82%, rgba(240,190,255,.62) 100%);
+  box-shadow: inset 0 0 0 1px rgba(214,240,255,.85), inset 3px -3px 7px rgba(255,150,225,.38), inset -3px 3px 7px rgba(120,225,255,.42), 0 0 8px rgba(150,205,255,.35);
+}
+.logo-wrap.bubbled::after { content: ''; position: absolute; inset: -3px; animation: bubbleWobble 5s ease-in-out var(--spin, 0s) infinite; }
+.logo-wrap.caught { animation: bubbleCatch .6s ease-out; }
+@keyframes bubbleTurn { to { transform: rotate(360deg); } }
+@keyframes bubbleWobble { 0%, 100% { transform: scale(1.02, .98); } 50% { transform: scale(.98, 1.02); } }
+@keyframes bubbleCatch { 0% { transform: scale(1); } 30% { transform: scale(1.18, .9); } 60% { transform: scale(.93, 1.08); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .logo-wrap.bubbled .logo-icon, .logo-wrap.bubbled::after, .logo-wrap.caught { animation: none; } }
+/* the bubble on its way from Orko (moved by eggs.js) */
+.egg-bubble { position: absolute; left: 0; top: 0; width: 120px; height: 120px; z-index: 4; opacity: 0; will-change: transform; }
 .logo-title {
   font-size: 16px;
   letter-spacing: 0.5px;
@@ -1340,7 +1358,7 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
   min-width: 0;
 }
 .card-status-btn {
-  flex-shrink: 0;
+  flex-shrink: 0; color: var(--t2);
   width: 28px; height: 28px;
   border-radius: 8px;
   border: 1px solid var(--bd);
@@ -1600,9 +1618,9 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
   z-index: 6;
 }
 .photo-slide-default.active {
-  color: var(--gold);
-  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
-  text-shadow: 0 0 8px var(--gold);
+  color: var(--gold-foil);
+  border-color: color-mix(in srgb, var(--gold-foil) 50%, transparent);
+  text-shadow: 0 0 8px var(--gold-foil);
   /* v8.60: says what the star means */
   width: auto; border-radius: 999px; padding: 0 14px 0 11px; gap: 6px; background: rgba(0,0,0,.7);
 }
@@ -1618,7 +1636,7 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
   background: rgba(255,255,255,.35);
   transition: all 0.2s;
 }
-.photo-dot.active { background: var(--gold); width: 18px; border-radius: 3px; }
+.photo-dot.active { background: var(--gold-foil); width: 18px; border-radius: 3px; }
 
 .photo-controls {
   position: absolute; bottom: 12px; right: 12px;
@@ -1699,7 +1717,7 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
   position: absolute; top: 16px; left: 16px;
   padding: 7px 12px; border-radius: 999px;
   background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.18);
-  color: var(--gold); font-size: 12px; font-weight: 700;
+  color: var(--gold-foil); font-size: 12px; font-weight: 700;
   backdrop-filter: blur(6px); cursor: pointer;
   z-index: 5;
 }
@@ -1707,7 +1725,7 @@ body:not(.no-line-art) .ro:has(> .has-art) .reorder-handle { color: var(--t1); f
 .photo-viewer-default-badge {
   position: absolute; top: 16px; left: 16px;
   padding: 6px 12px; border-radius: 999px;
-  background: rgba(0,0,0,.45); color: var(--gold);
+  background: rgba(0,0,0,.45); color: var(--gold-foil);
   font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
   backdrop-filter: blur(6px);
   z-index: 5;
@@ -3404,7 +3422,7 @@ html {
 
 /* ── The tour (v8.76, He-Man since v8.80), see tutorial.js ─────── */
 :root { --tour-hi: #facc15; }
-[data-theme="light"] { --tour-hi: #b45309; }
+[data-theme="light"] { --tour-hi: #9b1c63; }
 .tour-card {
   --who: 132px;   /* his share of the width */
   position: fixed; z-index: 150; left: max(var(--who), calc(50% - 114px));
@@ -4275,3 +4293,56 @@ button.kpi:active { border-color: var(--acc); }
 .menu-badge.quiet.on { border-color: var(--gn); color: var(--ok-ink); }
 /* A message still up from the figure before would cover the answers. */
 body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; top: calc(12px + var(--safe-top)); }
+
+/* ── v8.82: She-Ra trim ─────────────────────────────────────────────
+   Pictures sit in a double inset frame (a white line and a gold one), the names
+   under the grid's pictures are plates set into the card, and the pills and
+   counts carry the same two lines so they read as a set. Status colours stay
+   what they are everywhere else. #app outranks the has-stack rules. */
+[data-theme="light"] { --foil-line: color-mix(in srgb, var(--gold-foil) 80%, #8a6200); --plate: linear-gradient(180deg, #f8ecd3, #fffaf0 60%, #fdf3df); }
+[data-theme="light"] :is(.logo-title, .sheet-title) { color: var(--acc-ink); }
+/* frames */
+[data-theme="light"] #app .fig-thumb::after {
+  content: ''; position: absolute; inset: 2px; z-index: 1; transform: none; opacity: 1; background: none; pointer-events: none;
+  border: 1px solid var(--gold-foil); border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+}
+[data-theme="light"] #app .fig-thumb.has-stack-3plus::before { box-shadow: 5px 5px 0 -2px var(--bg3), 5px 5px 0 0 var(--bd); }
+[data-theme="light"] .fig-card { background: var(--bg2); border-color: var(--bd); box-shadow: 0 3px 10px -4px rgba(120,60,80,.35); }
+[data-theme="light"] .fig-card .card-image-wrap { margin: 3px 3px 0; border-radius: calc(var(--radius) - 4px) calc(var(--radius) - 4px) 0 0; }
+[data-theme="light"] .fig-card .card-image-wrap::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  border: 1px solid var(--gold-foil); box-shadow: inset 0 0 0 2px rgba(255,255,255,.85), inset 0 0 0 3px color-mix(in srgb, var(--gold-foil) 60%, transparent);
+}
+[data-theme="light"] .fig-card .card-image-wrap > .select-checkbox, [data-theme="light"] .fig-card .card-image-wrap > .new-badge { z-index: 2; }
+/* plates */
+[data-theme="light"] .fig-card .card-strip {
+  flex: 1; gap: 4px; margin: 3px; padding: 6px 5px; background: var(--plate);
+  border: 1px solid var(--gold-foil); border-top-width: 2px; border-radius: 4px 4px calc(var(--radius) - 4px) calc(var(--radius) - 4px);
+  box-shadow: inset 0 1px 3px rgba(138,98,0,.28), inset 0 -1px 0 #fff;
+}
+[data-theme="light"] .fig-card.owned .card-strip { border-top-color: var(--gn); }
+[data-theme="light"] .fig-card.wishlist .card-strip { border-top-color: var(--bl); }
+[data-theme="light"] .fig-card.ordered .card-strip { border-top-color: var(--or); }
+[data-theme="light"] .fig-card.for-sale .card-strip { border-top-color: var(--rd); }
+/* the lines on the first screen */
+[data-theme="light"] .line-row.has-art { border-color: var(--foil-line); }
+[data-theme="light"] .line-row.has-art::after {
+  content: ''; position: absolute; inset: 3px; z-index: 1; pointer-events: none; border-radius: 9px;
+  border: 1px solid var(--gold-foil); box-shadow: 0 0 0 1px rgba(255,255,255,.7);
+}
+/* the shade behind a line's name is plum: pearl washed the art out and its text is white */
+[data-theme="light"] .line-scrim { background: linear-gradient(90deg, rgba(62,10,40,.86) 0%, rgba(62,10,40,.58) 42%, rgba(62,10,40,.06) 78%); }
+[data-theme="light"] .line-row.has-art .line-row-progress { background: rgba(255,255,255,.34); }
+[data-theme="light"] .line-row.has-art .line-row-progress-fill:not(.complete) { background: linear-gradient(90deg, var(--gold-foil), #f3d27a); }
+[data-theme="light"] .line-row.has-art .line-row-progress-fill.complete { background: #34c26a; }
+/* the photo on a figure's page */
+[data-theme="light"] .hero-image .photo-slide > img { padding: 4px; background: #fff; border: 1px solid var(--gold-foil); outline: 1px solid color-mix(in srgb, var(--gold-foil) 70%, transparent); outline-offset: -5px; box-sizing: border-box; }
+[data-theme="light"] :is(.fig-loadout-tick:not(.incomplete), .badge-complete, .mark-sold-btn) { color: #0f6130; opacity: 1; }
+/* pills and counts */
+[data-theme="light"] .quick-own.own-chip:not(.st-none), [data-theme="light"] .status-pill.active { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px color-mix(in srgb, var(--gold-foil) 75%, transparent); }
+[data-theme="light"] .card-status-btn:is(.owned, .wishlist, .ordered, .for-sale) { box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px color-mix(in srgb, var(--gold-foil) 75%, transparent); }
+[data-theme="light"] .card-status-btn:not(.owned, .wishlist, .ordered, .for-sale) { background: #fff; border-color: var(--foil-line); color: var(--acc-ink); }
+[data-theme="light"] .quick-own.own-chip.st-none { border-color: var(--foil-line); color: var(--acc-ink); }
+[data-theme="light"] :is(.bottom-nav .badge, .copy-count-badge, .copy-count-inline, .var-btn, .menu-badge.quiet) { background: #fdf3df; border-color: color-mix(in srgb, var(--gold-foil) 70%, transparent); }
+[data-theme="light"] :is(.bottom-nav button.active .badge, .new-count-badge, .menu-badge:not(.quiet)) { background: var(--acc-fill); color: #fff; border: 1px solid var(--gold-foil); }
+[data-theme="light"] .card-image-wrap .new-badge { background: var(--acc-fill); color: #fff; box-shadow: 0 0 0 1px var(--gold-foil); }

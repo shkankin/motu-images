@@ -509,7 +509,7 @@ function patchFigRow(id) {
       badge.dataset.figId = id;   // raw id: dataset assignment needs no HTML escaping
       badge.innerHTML = c.status
         ? `<div class="fig-status-dot ${statusCls}"></div>`
-        : `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+        : `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
     }
     updateNavBadge();
     return true;
@@ -738,10 +738,10 @@ function renderMain() {
   <div class="top-bar" id="topBar">
     <div class="header-row">
       <div class="logo-group">
-        <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
+        <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.81</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.82</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1662,7 +1662,7 @@ function renderFigCard(f, standalone = false) {
 
   const statusDot = c.status
     ? `<div class="fig-status-dot ${statusCls}"></div>`
-    : `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+    : `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
 
   // All multi-copy: standard 2-layer stack only (no 3plus variant on cards)
   const stackCls = copyN > 1 ? ' has-stack' : '';

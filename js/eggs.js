@@ -98,9 +98,8 @@ function getThemeSounds() {
   return (THEMES[S.theme]?.sounds || [null]).map(s => s ? ROOT + s : null);
 }
 function getThemeIcon() {
-  if (S.iconOverride) return IMG + '/' + S.iconOverride;
-  const icons = THEMES[S.theme]?.icons || ['eternia1-icon.png'];
-  return IMG + '/' + icons[0];
+  const ic = (THEMES[S.theme]?.icons || ['eternia1-icon.png'])[0];
+  return ic.startsWith('data:') ? ic : IMG + '/' + ic;
 }
 function playTitleSound(idx) {
   const sounds = getThemeSounds();
@@ -259,8 +258,10 @@ window.triggerHeManEgg = () => {
 // portal); swapping it for a Snake-Mountain-specific visual would be a separate
 // art change.
 // Trigger: title tap (Grayskull theme, key `eternia`). Unstable portal zaps open,
-// Orko materialises — hovers, looks around confused, portal collapses.
-// Second flash fires at 3.1s. Icon swaps to Orko for session. ~4s total.
+// Orko materialises — hovers, looks around confused. v8.82 (owner): he no longer
+// takes Cringer's place in the header. He blows a bubble; as he vanishes in the
+// second flash it drifts up to the corner and closes around Cringer, who slowly
+// turns in it for the rest of the session. ~8.5s in all; a tap ends it early.
 window.triggerEterniaEgg = () => {
   if (document.querySelector('.egg-overlay')) return;
   haptic && haptic(25);
@@ -274,22 +275,45 @@ window.triggerEterniaEgg = () => {
     </div>
     <div class="egg-orko-flash"></div>
     <div class="egg-orko-flash2"></div>
+    <div class="egg-bubble"></div>
   `;
   document.body.appendChild(overlay);
+  const bubble = overlay.querySelector('.egg-bubble');
+  const timers = [];
+  let caught = false;
+  const close = () => { timers.forEach(clearTimeout); overlay.remove(); };
+  const at = (x, y, s, sy = s) => `translate(${x - 60}px, ${y - 60}px) scale(${s}, ${sy})`;   // the bubble is 120px
+  const from = { x: innerWidth / 2, y: innerHeight / 2 + Math.min(innerWidth * .33, 150) };   // just under his hands
 
-  // Swap session icon to Orko at flash2 start (6.2s) — icon change fires with the flash
-  const iconTimer = setTimeout(() => {
-    S.iconOverride = 'eternia2-icon.png';
-    const logoIcon = document.querySelector('.logo-icon');
-    if (logoIcon) logoIcon.src = IMG + '/eternia2-icon.png';
-  }, 6200);
-
-  const removeTimer = setTimeout(() => { overlay.remove(); }, 6900);
-  overlay.addEventListener('click', () => {
-    clearTimeout(iconTimer);
-    clearTimeout(removeTimer);
-    overlay.remove();
-  }, {once: true});
+  const wrap = () => {   // it closes around Cringer
+    if (caught) return;
+    caught = true;
+    S.iconBubble = true;
+    const w = document.querySelector('.logo-wrap');
+    if (w) {
+      w.style.setProperty('--spin', `-${(performance.now() / 1000 % 90).toFixed(2)}s`);
+      w.classList.add('bubbled', 'caught');
+      setTimeout(() => w.classList.remove('caught'), 700);
+    }
+    haptic && haptic(12);
+  };
+  timers.push(setTimeout(() => {   // he blows it
+    bubble.animate([
+      { transform: at(from.x, from.y, .05), opacity: 0 },
+      { transform: at(from.x, from.y, .95, .8), opacity: 1, offset: .55 },
+      { transform: at(from.x, from.y - 6, .86, 1), opacity: 1, offset: .75 },
+      { transform: at(from.x, from.y - 10, .95), opacity: 1 },
+    ], { duration: 1200, easing: 'ease-out', fill: 'forwards' });
+  }, 4900));
+  timers.push(setTimeout(() => {   // and off it floats
+    const r = document.querySelector('.logo-wrap')?.getBoundingClientRect();
+    if (!r?.width) return close();   // the header isn't on screen
+    const to = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, dx = to.x - from.x, dy = to.y - from.y + 10;
+    const p = (x, y, s, sy) => ({ transform: at(from.x + dx * x, from.y - 10 + dy * y, s, sy), opacity: 1 });
+    bubble.animate([p(0, 0, .95), p(-.12, .3, .84, .8), p(.16, .62, .64, .68), p(.62, .88, .46, .44), p(1, 1, .35)],
+      { duration: 1900, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => { wrap(); close(); };
+  }, 6350));
+  overlay.addEventListener('click', close, { once: true });
 };
 // AF411 URL: /masters-of-the-universe/{line}/{group-slug}/{figure-slug}.php
 // Group slugs are mostly kebab(group) except a few confirmed exceptions.
@@ -720,7 +744,7 @@ window.closeSheet = () => {
   const under = !S._quick?.run && S.sheet && st?.sheet === S.sheet && Array.isArray(st.under) ? st.under.length : 0;   // v8.72: fill in the blanks goes back to Missing Details
   history.go(-(under + 1 + (st?.q?.d || 0)));   // v8.70: and one for each question answered
 };
-window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconOverride = null; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); window.closeSheet(); };
+window.setTheme = t => { S.theme = t; S.titleIdx = 0; S.iconBubble = false; store.set('motu-theme', t); document.documentElement.setAttribute('data-theme', t); _syncThemeColor(t); window.closeSheet(); };
 // v6.94: keep <meta name="theme-color"> aligned with the active theme so the
 // mobile browser chrome matches — most noticeable for the light theme, where a
 // stale dark status bar over a light app looks broken. Exported so boot can
