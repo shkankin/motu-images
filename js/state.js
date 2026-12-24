@@ -455,6 +455,15 @@ const store = {
 // v8.06: also dropped from SETTINGS_KEYS, so settings backups stop carrying it.
 
 // § STATE ── Global S object, DEFAULT_TITLE ────────────────────────
+// The line order you saved. v8.94 FIX: a pack's line keeps its place. Packs join
+// LINES later (data.js applyPacks), so their ids were thrown out here as lines that
+// no longer exist, and the pack went back to the bottom at every start.
+function savedLineOrder() {
+  const stored = store.get('motu-line-order'), allIds = LINES.map(l => l.id);
+  if (!Array.isArray(stored)) return allIds;
+  const known = new Set(stored);
+  return [...stored.filter(id => allIds.includes(id) || String(id).startsWith('pack-')), ...allIds.filter(id => !known.has(id))];
+}
 const S = {
   figs: [],
   coll: {},
@@ -485,16 +494,7 @@ const S = {
   // by the render fallback but it wasn't actually IN lineOrder, so the
   // up/down arrows in Manage Collection couldn't move it. New ids are pushed
   // to the end so existing user ordering is preserved.
-  lineOrder: (() => {
-    const stored = store.get('motu-line-order');
-    const allIds = LINES.map(l => l.id);
-    if (!Array.isArray(stored)) return allIds;
-    const known = new Set(stored);
-    const missing = allIds.filter(id => !known.has(id));
-    // Also strip any stored ids that no longer exist in LINES (line renames/removals).
-    const validStored = stored.filter(id => allIds.includes(id));
-    return missing.length ? [...validStored, ...missing] : validStored;
-  })(),
+  lineOrder: savedLineOrder(),
   hiddenItems: store.get('motu-hidden') || [],
   sheet: null,
   loaded: false,
@@ -558,5 +558,5 @@ window.getThemeTitles = getThemeTitles;
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  ICO, icon, DISCORD_URL, PACK_HEADERS, ROOT, IMG, figPicURL, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, DEFAULT_TITLE, getThemeTitles
+  ICO, icon, DISCORD_URL, PACK_HEADERS, ROOT, IMG, figPicURL, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, savedLineOrder, DEFAULT_TITLE, getThemeTitles
 };

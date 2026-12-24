@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.94 changelog:
+//   • CACHE bumped to v8.94. No service-worker logic change.
+//   • FIX: a restored backup's lists (hidden lines, main photos, line and subline order, recent changes, celebrations) were kept in storage only, while the app went on with the ones it had read at launch. The next tap that saved one of them wrote the old list back over the restored one. They're read again right after a restore.
+//   • FIX: a main photo follows its photo when a restore gives it another number. Merging adds the backup's main photos to yours; it skipped them all if you had chosen one.
+//   • FIX: adding a pack again, or a newer version, keeps the figures you added to it and any you own or photographed. They were dropped without a word, and what you own of them was left without a figure.
+//   • FIX: a pack figure's id that already names its pack is kept whole. Ids over 60 characters were cut each time the pack was read, so a restored backup no longer matched them.
+//   • FIX: a pack's line keeps the place you gave it on Lines after a restart (state.js read the order before packs were added, and threw their ids out).
+//   • FIX: restoring a backup from before v8.85 doesn't add a pack's pictures again as your own photos.
+//   • FIX: a photo of yours that's the same picture as the pack's stays yours when the pack is added again (only packs from before v8.85 are tidied).
+//   • FIX: the spreadsheet import finds the figures of packs. Sharing a pack no longer changes how many pictures the installed one says it came with. One file that can't be read doesn't stop the other packs. A variant showing a pack's picture has it right after a restore. A figure moved to a hidden line is hidden at once.
+//   • Backups now carry the "ask for the details" switch and your "not sure" answers.
+//   • Security: a figure id is escaped in a list row's status button, like everywhere else.
+//
 // v8.93 changelog:
 //   • CACHE bumped to v8.93. No service-worker logic change.
 //   • FIX: Fill in the blanks wrote a price (or a typed shop) confirmed with the keyboard's own Next key on the next figure as well, over what that one had. The field reports its change late, once it's taken away, and by then the next figure's question is up. A field now says whose it is (data-whose), and only that copy is written.
@@ -3131,7 +3144,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.93';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.94';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

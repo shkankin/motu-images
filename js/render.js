@@ -44,7 +44,7 @@ import {
   isLineFullyHidden, isSublineHidden, getOrderedSublines, getAllLocations,
   getOverrideField, getAccAvail,
   getLoadout, getCopyCompleteness, getAllVendors, getVendorOf,
-  buildFigIndexes, LINE_ID_MAP, SETTINGS_KEYS,
+  buildFigIndexes, SETTINGS_KEYS,
   isMigrated, saveColl, fetchFigs,
   getSoldLog, backupDue, orderDue,
   getPacks, vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
@@ -463,8 +463,7 @@ function patchFigRow(id) {
       // row/strip presentation, not a per-copy free-text flag.
       actions.innerHTML =
         (isNew ? '<div style="font-size:var(--fs-badge);font-weight:700;color:var(--acc);letter-spacing:0.5px">NEW</div>' : '') +
-        (c.status
-          ? statusChip(id, c.status) : statusChip(id, ''));   // v8.30
+        statusChip(esc(id), c.status || '');   // v8.30; v8.94: escaped, like everywhere else
     }
     // v7.22: keep the swipe panel's active-button highlight in sync too —
     // otherwise reopening it after a quick tier-1/2 swipe commit (which
@@ -740,7 +739,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.93</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.94</span></div>
         </div>
       </div>
       <div class="header-actions">

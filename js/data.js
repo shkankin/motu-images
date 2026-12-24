@@ -28,7 +28,7 @@ import {
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX,
   THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP,
   ln, normalize, esc, jsArg, isSelecting, _clone,
-  SEALED_CONDITIONS,
+  SEALED_CONDITIONS, savedLineOrder,
 } from './state.js';
 import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journalWrite, journalClearOwn } from './idb-store.js';
 import {
@@ -39,7 +39,7 @@ import {
   getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap,
 } from './photos.js';
 import { render, renderBackground, toast, haptic, appConfirm, patchFigRow, patchDetailStatus, triggerPulse, toastUndo } from './render.js';
-import { checkCompletion } from './eggs.js';
+import { checkCompletion, readCelebrated } from './eggs.js';
 
 // v6.40: merge custom subline arrays into SUBLINES without clobbering existing
 // entries. Object.assign would replace a whole line's array (e.g. 'origins')
@@ -104,8 +104,13 @@ function getPacks() {
   return (p && typeof p === 'object' && !Array.isArray(p)) ? p : {};
 }
 
-function _packSlug(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const _packSlug = (s, max = 60) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max);
+// v8.94 FIX: an id that already names its pack stays as it is. It was cut to 60
+// characters every time the pack was read, so a figure with a long name got another
+// id when a backup was restored, and what you own of it no longer belonged to it.
+function _packId(s, lineId) {
+  const v = _packSlug(s, 120);
+  return !v || v.startsWith(lineId + '-') ? v : lineId + '-' + v.slice(0, 60);
 }
 
 // Validate + sanitize a raw pack object into the stored shape.
@@ -192,9 +197,8 @@ function sanitizePack(raw) {
   const seenIds = new Set();
   for (const f of raw.figures) {
     if (!f || typeof f !== 'object' || !f.name) continue;
-    let fid = _packSlug(f.id || f.name);
-    if (!fid || _PACK_RESERVED.has(fid)) continue;
-    if (!fid.startsWith(lineId + '-')) fid = lineId + '-' + fid;
+    const fid = _packId(f.id || f.name, lineId);
+    if (!fid) continue;
     if (seenIds.has(fid)) continue;   // dupe inside the file — first wins
     seenIds.add(fid);
     const out = { id: fid, name: String(f.name).slice(0, 120), line: lineId };
@@ -215,8 +219,7 @@ function sanitizePack(raw) {
     // normal img-error fallback — the same state as any catalog figure
     // whose art hasn't been uploaded yet.
     if (f.slug) {
-      let sg = _packSlug(f.slug);
-      if (sg && !sg.startsWith(lineId + '-')) sg = lineId + '-' + sg;
+      const sg = _packId(f.slug, lineId);
       if (sg) out.slug = sg;
     }
     // NOTE — no variantOf here, deliberately (v7.80). "Variant" in this
@@ -227,6 +230,7 @@ function sanitizePack(raw) {
     // releases — repaints, colorways, deluxe editions — are standalone
     // catalog entries in the pack, never variant links.
     if (f.notes) out.notes = String(f.notes).slice(0, 300);
+    if (f.mine === true) out.mine = true;   // v8.94: one you added to the pack yourself
     figures.push(out);
   }
   if (!figures.length) return null;
@@ -236,7 +240,7 @@ function sanitizePack(raw) {
     author: String(raw.author || '').slice(0, 60),
     updated: String(raw.updated || '').slice(0, 20),
     notes: String(raw.notes || '').slice(0, 400),
-    pics: Math.min(2000, Math.max(0, Math.floor(Number(raw.pics) || 0))),   // v8.85: how many figures came with a picture
+    ...(raw.pics != null && { pics: Math.min(2000, Math.max(0, Math.floor(Number(raw.pics) || 0))) }),   // v8.85: how many figures came with a picture. v8.94: absent = added before v8.85
     line, sublines, figures,
   };
 }
@@ -342,7 +346,7 @@ function _checkPack(raw, entries) {
     pics.set(id, main);
     if (rest.length) more.set(id, rest);
   }
-  if (pics.size) pack.pics = pics.size;
+  pack.pics = pics.size || pack.pics || 0;
   const art = {};
   for (const name of Object.keys(entries || {})) {
     const k = name.match(PACK_ART_RE)?.[1].toLowerCase(), b = entries[name];
@@ -390,9 +394,20 @@ async function _installPacks(list, ask = true, skipped = []) {
   const updated = list.length === 1 && !!was(list[0].pack.packId);
   let saved = 0, lost = 0;
   for (const { pack, pics, more, art } of list) {
-    const ids = new Set(pack.figures.map(f => f.id));
-    for (const f of was(pack.packId)?.figures || []) if (!ids.has(f.id)) await dropPackArt(f.id);
-    for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label)) saved++;
+    const ids = new Set(pack.figures.map(f => f.id)), old = was(pack.packId);
+    // v8.94 FIX: figures you added to the pack, and any you own or photographed,
+    // stay when the file doesn't have them. They went without a word, and what you
+    // own of them was left without a figure.
+    const stay = (old?.figures || []).filter(f => !ids.has(f.id) && (f.mine || (old._edited && old.version === pack.version) || S.coll[f.id] || S.customPhotos[f.id]?.length));
+    if (stay.length) {
+      const has = new Set(pack.sublines.flatMap(s => s.groups)), keys = new Set(pack.sublines.map(s => s.key));
+      pack.sublines = [...pack.sublines, ...(old.sublines || []).filter(s => !keys.has(s.key) && stay.some(f => f.group && !has.has(f.group) && s.groups.includes(f.group)))];
+      pack.figures = [...pack.figures, ...stay];
+      pack._edited = true;
+      stay.forEach(f => ids.add(f.id));
+    }
+    for (const f of old?.figures || []) if (!ids.has(f.id)) await dropPackArt(f.id);
+    for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label, old?.pics === undefined)) saved++;
     // Any further pictures go with your photos, as before: only where you have none.
     for (const [id, rest] of more || []) {
       if (S.customPhotos[id]?.length) continue;
@@ -441,9 +456,10 @@ async function importPackFiles(files) {
     if (!file || file.size > Math.min(ZIP_MAX_BYTES, left)) x = { err: 'That file is too large to be a pack' };
     else {
       left -= file.size;
-      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-      if (head[0] === 0x50 && head[1] === 0x4b) x = await _openPack(await file.arrayBuffer());   // 'PK'
-      else try { x = _checkPack(JSON.parse(await file.text())); } catch { x = { err: 'Not a valid line pack file' }; }
+      try {   // v8.94 FIX: a file the phone can't read (one that's still in the cloud, say) stopped the others too
+        const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+        x = head[0] === 0x50 && head[1] === 0x4b ? await _openPack(await file.arrayBuffer()) : _checkPack(JSON.parse(await file.text()));   // 'PK'
+      } catch (e) { x = { err: e instanceof SyntaxError ? 'Not a valid line pack file' : 'That file could not be read' }; }
     }
     if (x.err) { bad.push({ name: String(file?.name || 'A file').slice(0, 60), err: x.err }); continue; }
     const same = got.get(x.pack.packId);   // two versions of one pack: the newer
@@ -638,7 +654,7 @@ async function exportPackBundle(packId) {
   bigSet(PACKS_KEY, packs);
   if (changed) applyPacks();
   toast('Packaging…');
-  const entries = [{ name: 'pack.json', blob: new Blob([JSON.stringify(baked, null, 2)], { type: 'application/json' }) }];
+  const entries = [{ name: 'pack.json', blob: null }];
   const labels = {}, defaults = {};
   // v7.84: `unreadable` counts photos that ARE indexed but whose bytes we
   // could not read back. Previously this loop just skipped them and the
@@ -674,14 +690,16 @@ async function exportPackBundle(packId) {
     const b = await packArtBlob(k + baked.line.id);
     if (b) entries.push({ name: `${name}.${b.type === 'image/png' ? 'png' : b.type === 'image/jpeg' ? 'jpg' : 'webp'}`, blob: b });
   }
-  baked.pics = withPic;   // read again when it's added, or restored without them
-  entries[0].blob = new Blob([JSON.stringify(baked, null, 2)], { type: 'application/json' });
+  // `pics` is read again when it's added, or restored without them. v8.94 FIX: in the
+  // file only. Sharing a pack whose pictures aren't on this phone took away the hint to import it again.
+  const out = { ...baked, pics: withPic || baked.pics || 0, figures: baked.figures.map(({ mine, ...f }) => f) };
+  entries[0].blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
   if (Object.keys(labels).length || Object.keys(defaults).length) {
     entries.push({ name: 'photos.json', blob: new Blob([JSON.stringify({ labels, defaults })], { type: 'application/json' }) });
   }
   // v8.20: no photos → offer the share sheet first (Discord); otherwise,
   // or if the device refuses, the bundle downloads as before.
-  if (entries.length === 1 && await _sharePackFile(baked)) return;
+  if (entries.length === 1 && await _sharePackFile(out)) return;
   const zip = await buildZip(entries);
   _downloadBlobSafe(zip, `motu-pack-${baked.packId}-v${baked.version}-bundle.zip`);
   const nPhotos = entries.filter(e => e.name.startsWith('photos/')).length;
@@ -751,7 +769,7 @@ async function packAddFigure(packId) {
   let fid = base, k = 2;
   const existing = new Set(pack.figures.map(f => f.id));
   while (existing.has(fid) || figById(fid)) fid = base + '-' + (k++);
-  pack.figures = [...pack.figures, { id: fid, name: name.trim().slice(0, 120), line: lineId }];
+  pack.figures = [...pack.figures, { id: fid, name: name.trim().slice(0, 120), line: lineId, mine: true }];
   _savePack(packId, pack);
   toast('✓ Added — use Edit Info for year, group, and the rest');
 }
@@ -1477,6 +1495,7 @@ let _variantsByParent = new Map(); // v6.65: parentId → [variant figs]
 function rebuildFigIndex() {
   // Apply any local field overrides before indexing so figById reflects them.
   applyOverrides();
+  _hidCacheKey = null;   // v8.94 FIX: a figure moved to another line kept its old hidden or shown until a restart
   _figById = new Map();
   _variantsByParent = new Map();
   for (const f of S.figs) _figById.set(f.id, f);
@@ -3439,6 +3458,7 @@ const BACKUP_PREF_KEYS = [
   // preferences
   'motu-theme', 'motu-sort', 'motu-view', 'motu-lines-view', 'motu-line-h', 'motu-line-art', 'motu-art-scrim',
   'motu-search-scope', 'motu-share-extras', 'motu-onboarded', 'motu-celebrated', 'motu-tutorial-seen',
+  'motu-quick-details', 'motu-fill-skip',   // v8.94: left out until now
 ];
 async function _buildBackupBlob() {
   const prefs = {};
@@ -3604,7 +3624,7 @@ async function applyImportedBackup(backup) {
         const photoArr = typeof val === 'string'
           ? [{label: '', dataUrl: val}]
           : (Array.isArray(val) ? val : []);
-        const res = await photoStore.importPhotos(id, photoArr);
+        const res = await photoStore.importPhotos(id, photoArr, backup.photoCopy?.[id]);
         photos += res.count;
         photoNMaps[id] = res.nMap;
       }
@@ -3714,6 +3734,7 @@ async function applyImportedBackup(backup) {
         applyPacks();
       }
     }
+    if (customsRestored) applyPacks();   // v8.94 FIX: a variant that shows a pack's picture had none until the next start
     // v6.82: restore durable catalog-add timestamps (Recently Added sort).
     // Merge without clobbering — if a figure already has a local add-date,
     // keep the earlier of the two so its "added" position stays stable.
@@ -3749,10 +3770,32 @@ async function applyImportedBackup(backup) {
             v = [...cur, ...v.filter(e => !seen.has(`${e.t}|${e.id}`))].sort((a, b) => a.t - b.t).slice(-EVENTS_CAP);
           }
           _events = null;
+        } else if (k === 'motu-default-photo' || k === FILL_SKIP_KEY) {
+          if (typeof v !== 'object' || Array.isArray(v)) continue;
+          // v8.94 FIX: a photo can have another number here, and then another photo
+          // was the main one. -1 = the catalog's (or the pack's) own picture.
+          v = Object.fromEntries(Object.entries(v).map(([id, n]) => {
+            if (RESERVED_KEYS.has(id)) return [id];
+            if (k === FILL_SKIP_KEY) return [id, Array.isArray(n) ? n.filter(x => typeof x === 'string') : undefined];
+            const m = n >= 0 && photoNMaps[id] ? photoNMaps[id][n] : n;
+            return [id, m === null ? (S.customPhotos[id]?.length ? -1 : undefined) : Number.isInteger(m) ? m : undefined];
+          }).filter(e => e[1] !== undefined));
+          if (!overwrite && cur) v = { ...v, ...cur };
         } else if (!overwrite && cur != null) continue;
         if (store.set(k, v)) prefsRestored++;
         if (k === ACC_AVAIL_KEY) _accAvail = null;   // v8.25: reload the in-memory copy
       }
+      // v8.94 FIX: and these. The app went on with the ones it had read at launch,
+      // so the next tap (hiding a line, choosing a main photo, moving a line) wrote
+      // those back over everything the backup had just brought.
+      const kept = (k, d) => { const v = store.get(k); return v && typeof v === 'object' && Array.isArray(v) === Array.isArray(d) ? v : d; };
+      S.hiddenItems = kept('motu-hidden', []); S._hiddenKey = null;
+      S.defaultPhoto = kept('motu-default-photo', {});
+      S._localSublineOrder = kept('motu-subline-order', {});
+      S._recentChanges = kept('motu-recent', []);
+      S.lineOrder = savedLineOrder();
+      readCelebrated();
+      _derived.invalidate();
     }
     if (backup.corrupt && typeof backup.corrupt === 'object') {
       for (const [k, raw] of Object.entries(backup.corrupt)) {
@@ -4074,8 +4117,6 @@ function doImport(csvText, overwrite = false) {
   return doImportAF411(csvText, overwrite);
 }
 
-// Reverse map: line name → line id
-const LINE_ID_MAP = Object.fromEntries(LINES.map(l => [l.name, l.id]));
 
 function buildFigIndexes() {
   const idx4 = {}, idx3 = {}, idx2 = {};
@@ -4117,6 +4158,7 @@ function doImportVault(csvText, overwrite) {
   const iAsk = col('Asking Price'), iDue = col('Expected Date'), iTarget = col('Target Price');   // v8.58
 
   const {idx4, idx3, idx2} = buildFigIndexes();
+  const lineIds = Object.fromEntries(LINES.map(l => [l.name, l.id]));   // v8.94 FIX: now, with the packs' lines in it
 
   const matchedIds = new Set();
   let skipped = 0; const unmatched = [];
@@ -4128,7 +4170,7 @@ function doImportVault(csvText, overwrite) {
     // CSVs may legitimately carry only the ID + the fields being filled.
     if (!name && !(rowId && figById(rowId))) return;
     const lineName = c[iLine]?.trim() || '';
-    const lineId = LINE_ID_MAP[lineName] || lineName.toLowerCase().replace(/\s+/g,'-');
+    const lineId = lineIds[lineName] || lineName.toLowerCase().replace(/\s+/g,'-');
     const group = c[iGroup]?.trim() || '';
     const wave = c[iWave]?.trim() || '';
     const cond = c[iCond]?.trim() || '';
@@ -4466,5 +4508,5 @@ export {
   HAS_FILTERS, filtersSet, figHasNote, copyOrigins, originGroups, originHeading,
   vintageOriginalOf, originsVersionsOf, bafEntryOf, bafPartsOf, bafBaseName, bafPieceName,
   VENDOR_PRESETS, getVendorOf, getAllVendors, autofillCopyAccessories,
-  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, statusCounts, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, gapCopies, fillQueue, fillAskAgain, setFillSkip, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, LINE_ID_MAP, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
+  parseCSV, parseCSVRows, fetchFigs, saveColl, flushSaveColl, flushAllPending, rebuildFigIndex, figById, figVariants, OVERRIDES_KEY, loadOverrides, saveOverrides, applyOverrides, getOverrideField, getOverridesFor, setOverrideField, clearOverrides, isMigrated, migrateEntry, migrateColl, getPrimaryCopy, copyCondition, copyPaid, copyNotes, copyVariant, entryCopyCount, toggleHidden, isLineFullyHidden, isSublineHidden, getOrderedSublines, figIsHidden, migrateOrderedToOwned, orderDue, setStatus, resetCollBaseline, adoptStoredColl, applyStatusChange, saveRecent, _isBareCopy, ownedPct, debounceSave, flushDebounced, nextCopyId, getAllLocations, moveOrderedFromNotes, renderSheetBody, renderAccessoryPickerSheet, findOrphanedEntries, cleanOrphanedEntries, ACC_AVAIL_KEY, getAccAvail, saveAccAvail, getLoadout, getCopyCompleteness, flushFieldDebounces, _derived, getStats, getSortedFigs, statusCounts, searchSuggestion, getLineStats, hasFilters, progressRing, exportCSV, crc32, buildZip, exportJSON, exportGaps, gapCopies, fillQueue, fillAskAgain, setFillSkip, importJSON, applyImportedBackup, applyImportedSettings, SETTINGS_KEYS, renderExportSheet, doImport, buildFigIndexes, doImportVault, doImportAF411, loadPersistedNewFigIds, NEW_FIG_IDS_KEY, getEvents, groupEventsByMonth, EVENTS_KEY, getBackupMeta, markBackupDone, backupDue, backupPending, getSoldLog, recordSale, deleteSale, updateSale, insertSale, getWishlistHistory, recordWishlistView, clearWishlistHistory, deleteWishlistHistoryEntry, WISHLIST_HISTORY_KEY, mergeCustomSublines, getPacks, sanitizePack, applyPacks, importPackObject, exportPack, removePack, parseZip, exportPackBundle, importPackBundle, updatePackMeta, packAddSubline, packRemoveSubline, packAddFigure, packRemoveFigure, PACK_BAKE_FIELDS
 };

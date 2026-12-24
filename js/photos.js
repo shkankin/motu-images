@@ -582,7 +582,10 @@ const photoStore = {
   // dropped the rest). Returns { count, nMap }: nMap maps the backup's slot
   // number (its `n`; array position for older backups) to the slot it now
   // occupies here, so photo→copy links can be rewritten.
-  importPhotos: async (id, photos) => {
+  // v8.94 FIX: a backup from before v8.85 has the pack's pictures among your photos.
+  // One this figure already shows as its pack's picture isn't added as yours again,
+  // unless you labelled it or it belongs to a copy (`links`). nMap: null, no photo here.
+  importPhotos: async (id, photos, links = {}) => {
     let count = 0;
     const nMap = {};
     const hashOf = async blob => {
@@ -595,12 +598,14 @@ const photoStore = {
       const h = b && await hashOf(b);
       if (h && !have.has(h)) have.set(h, n);
     }
+    const art = photos.length ? await packArtBlob(id) : null, artHash = art && await hashOf(art);
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i];
       const oldN = Number.isInteger(p && p.n) ? p.n : i;
       try {
         const blob = dataUrlToBlob(p.dataUrl);   // v7.87: no fetch()
         const h = await hashOf(blob);
+        if (h && h === artHash && !p.label && links?.[oldN] == null) { nMap[oldN] = null; continue; }
         if (h && have.has(h)) { nMap[oldN] = have.get(h); continue; }
         const n = await photoStore.add(id, blob, p.label || '');
         if (n >= 0) { count++; nMap[oldN] = n; if (h) have.set(h, n); }
@@ -639,13 +644,13 @@ async function dropPackArt(id) {
 // picture on the Lines screen) and 'badge:<lineId>' (the square shown when line art is off).
 const imageType = b => b?.[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b?.[0] === 0x89 && b[1] === 0x50 ? 'image/png'
   : b?.[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : '';   // RIFF….WE(BP)
-async function setPackArt(id, bytes, label = '') {
+async function setPackArt(id, bytes, label = '', tidy = true) {
   const blob = new Blob([bytes], { type: imageType(bytes) || 'image/jpeg' });
   if (!(await blobPut(_artKey(id), blob))) return false;
   if (_artURLs[id]) URL.revokeObjectURL(_artURLs[id]);
   _artURLs[id] = URL.createObjectURL(blob);
   const mine = S.customPhotos[id] || [], shown = S.defaultPhoto?.[id] ?? mine[0]?.n;
-  for (const p of [...mine]) {
+  for (const p of tidy ? [...mine] : []) {   // v8.94: only for a pack from before v8.85; the same picture among your photos is yours otherwise
     if ((p.label && p.label !== label) || photoCopyOf(id, p.n) != null) continue;
     const b = await readPhotoBlob(id, p.n);
     if (!b || b.size !== bytes.length) continue;

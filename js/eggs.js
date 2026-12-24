@@ -127,6 +127,8 @@ const _celebrated = store.get('motu-celebrated') || {};
 // are left in place rather than migrated away: harmless, a few bytes, and
 // deleting user-scoped history to tidy up is not worth the risk.
 
+// v8.94: a restored backup brings its list; without this the next celebration wrote the old one back.
+const readCelebrated = () => Object.assign(_celebrated, store.get('motu-celebrated') || {});
 function checkCompletion(fig) {
   // v7.85: the milestone check that used to run first here is gone. Line and
   // subline completion celebrations below are unchanged.
@@ -768,5 +770,5 @@ window.imgErr = (id, src) => { if (src) S.imgErrors[src] = true; else if (id) S.
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  SND, getAudioContext, loadAudioBuffer, preloadSound, preloadImage, playSound, getThemeSounds, getThemeIcon, playTitleSound, checkCompletion, celebrateCompletion, spawnConfetti, AF411_GROUP_SLUG
+  SND, getAudioContext, loadAudioBuffer, preloadSound, preloadImage, playSound, getThemeSounds, getThemeIcon, playTitleSound, checkCompletion, readCelebrated, celebrateCompletion, spawnConfetti, AF411_GROUP_SLUG
 };
