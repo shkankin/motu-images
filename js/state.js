@@ -171,9 +171,6 @@ const OPTIONAL_ACCESSORIES = new Set([
 //     from snake.html.
 //   • key `light`   → shown as "Eternia" until v8.82, now "She-Ra" (the light
 //     theme: pearl, gold and rose).
-// v8.82: She-Ra's crest, drawn here (a gold winged tiara on rose). To use a
-// picture like the other themes, put the file in images/ and name it below.
-const SHERA_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8327c"/><stop offset="1" stop-color="#7a1049"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#f0c14b"/><stop offset="1" stop-color="#c98f16"/></linearGradient></defs><rect x="1.5" y="1.5" width="69" height="69" rx="16" fill="url(#r)" stroke="#d4a22c" stroke-width="3"/><g fill="url(#g)" stroke="#6b0f41" stroke-width="1.4" stroke-linejoin="round"><g id="w"><path d="M32 44C22 39 13 29 9 14c9 6 18 11 24 20z"/><path d="M32 50C20 47 11 39 8 28c8 5 17 8 24 13z"/><path d="M33 56C23 56 15 50 11 41c7 4 15 5 22 7z"/></g><use href="#w" transform="matrix(-1 0 0 1 72 0)"/><path d="M36 9l8 25-8 25-8-25z"/></g><circle cx="36" cy="37" r="6" fill="#e11d48" stroke="#fff0b8" stroke-width="1.6"/><circle cx="34" cy="35" r="1.6" fill="#fff"/></svg>');
 const THEMES = {
   // v7.72: display name "Snake Mountain" -> "Grayskull" (second rename of
   // this slot; v6.97 was "Eternia" -> "Snake Mountain"). Key stays `eternia`
@@ -192,7 +189,7 @@ const THEMES = {
   // Light theme (v8.82: She-Ra). bg matches vault.css
   // [data-theme="light"] --bg so the picker preview and the dynamic
   // <meta name="theme-color"> stay accurate.
-  light:    {name:'She-Ra',        bg:'#fdf6f4', acc:'#9b1c63', gold:'#d4a22c', fg:'#241421', fg2:'#4e3547', icons:[SHERA_ICON]},
+  light:    {name:'She-Ra',        bg:'#fdf6f4', acc:'#9b1c63', gold:'#d4a22c', fg:'#241421', fg2:'#4e3547', icons:['she-ra-icon.webp']},
 };
 
 const SUBLINES = {

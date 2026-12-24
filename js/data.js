@@ -351,17 +351,22 @@ const _count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
 async function _installPacks(list, ask = true, skipped = []) {
   const packs = getPacks(), was = id => packs[id];
   const figN = list.reduce((s, x) => s + x.pack.figures.length, 0), picN = list.reduce((s, x) => s + (x.pics?.size || 0), 0);
-  const adds = _count(figN, 'figure') + (picN ? ` and ${_count(picN, 'picture')}` : '');
+  const heads = list.filter(x => x.art?.header).length, headTxt = !heads ? '' : list.length > 1 ? _count(heads, 'header') : 'a header';
+  const parts = [_count(figN, 'figure'), picN && _count(picN, 'picture'), headTxt].filter(Boolean), last = parts.at(-1);
+  const adds = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${last}` : last;
   // v8.23 (review #7): a NEW pack is confirmed too. A pack can arrive by the
   // Android share sheet (and so from a page that posts to the share target),
   // and it adds a whole line to the catalog.
   if (ask) {
     const one = list.length === 1 && list[0].pack, old = one && was(one.packId), by = one?.author ? ` by ${one.author}` : '';
-    const msg = old ? `"${old.name}" v${old.version} is already installed. Replace it with v${one.version}${by}? Your collection entries for its figures are kept.`
+    // v8.88: say when a file is the version you already have, or an older one: it was easy to pick last week's download.
+    const vs = p => { const o = was(p.packId); return !o ? '' : ` (v${p.version}, ${o.version === p.version ? 'same as you have' : `${o.version > p.version ? 'OLDER, ' : ''}replaces v${o.version}`})`; };
+    const msg = old ? (old.version === one.version ? `You already have "${old.name}" v${old.version}. Add it again${by}, with ${adds}? What you own stays as it is.`
+      : `"${old.name}" v${old.version} is already installed. Replace it with ${old.version > one.version ? 'the OLDER ' : ''}v${one.version}${by}, with ${adds}? Your collection entries for its figures are kept.`)
       : one ? `Install the pack "${one.name}" v${one.version}${by}? It adds a line with ${adds}. Only install packs from people you trust.`
-      : `Install ${list.length} packs? ${list.map(({ pack: p }) => p.name + (was(p.packId) ? ` (replaces v${was(p.packId).version})` : '')).join(', ')}. That's ${adds}. What you own stays as it is. Only install packs from people you trust.`;
+      : `Install ${list.length} packs? ${list.map(({ pack: p }) => p.name + vs(p)).join(', ')}. That's ${adds}. What you own stays as it is. Only install packs from people you trust.`;
     const skip = !skipped.length ? '' : ` Skipping ${skipped.length > 3 ? `${skipped.length} files that aren't packs` : `${skipped.join(', ')}: not ${skipped.length === 1 ? 'a pack' : 'packs'}`}.`;
-    const ok = await (window.appConfirm ? window.appConfirm(msg + skip, { ok: old ? 'Replace' : 'Install' }) : Promise.resolve(false));
+    const ok = await (window.appConfirm ? window.appConfirm(msg + skip, { ok: !old ? 'Install' : old.version === one.version ? 'Add again' : 'Replace' }) : Promise.resolve(false));
     if (!ok) return false;
   }
   if (picN > 300) toast('Adding pictures…');
@@ -386,7 +391,7 @@ async function _installPacks(list, ask = true, skipped = []) {
   bigSet(PACKS_KEY, packs);
   applyPacks();
   render();
-  const what = _count(figN, 'figure') + (saved ? `, ${_count(saved, 'picture')}` : '');
+  const what = [_count(figN, 'figure'), saved && _count(saved, 'picture'), headTxt].filter(Boolean).join(', ');
   lost += picN - saved;
   toast(lost > 0 ? `⚠ Added, but ${_count(lost, 'picture')} couldn't be saved. Your storage may be full.`
     : list.length > 1 ? `✓ Installed ${list.length} packs (${what})` : `✓ ${updated ? 'Updated' : 'Installed'} — "${list[0].pack.name}" (${what})`);

@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.87</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.88</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1230,7 +1230,7 @@ function renderLinesGrid() {
     html += `<div class="reorder-item pack-row" data-key="pack:${esc(pid)}">
       <div style="flex:1;min-width:0">
         <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(pk.name)}</div>
-        <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pics ? ` · ${pics} picture${pics === 1 ? '' : 's'}` : ''}${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
+        <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pics ? ` · ${pics} picture${pics === 1 ? '' : 's'}` : ''}${packArtURL('line:' + pk.line.id) ? ' · header' : ''}${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
         ${pk.pics && !pics ? `<div class="text-sm" style="margin-top:2px;color:var(--gold)">Its pictures aren’t on this device. Import the pack again to add them.</div>` : ''}
       </div>
       <button class="reorder-hide-btn" data-action="pack-edit" data-pack-id="${esc(pid)}" aria-label="Edit ${esc(pk.name)} pack">Edit</button>

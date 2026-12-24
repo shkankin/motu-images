@@ -99,7 +99,7 @@ function getThemeSounds() {
 }
 function getThemeIcon() {
   const ic = (THEMES[S.theme]?.icons || ['eternia1-icon.png'])[0];
-  return ic.startsWith('data:') ? ic : IMG + '/' + ic;
+  return IMG + '/' + ic;
 }
 function playTitleSound(idx) {
   const sounds = getThemeSounds();

@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.88 changelog:
+//   • CACHE bumped to v8.88. No service-worker logic change.
+//   • She-Ra's theme has its own icon now (images/she-ra-icon.webp, the owner's picture) instead of the drawn one.
+//   • Importing a pack says whether it brings a header picture, before and after, and Manage Collections shows "header" beside packs that have one. A pack imported on v8.86 or older lost its header without a word: import it again to get it.
+//   • The question also says when a file is the version you already have, or an older one.
+//
 // v8.87 changelog:
 //   • CACHE bumped to v8.87. No service-worker logic change.
 //   • Line packs can bring their own header picture for the Lines screen, so they match the built-in lines. In the zip it's header.webp (4:1, about 1440 × 360) and badge.webp (square, shown when line art is off); .jpg and .png work too. Older versions of the app skip them.
@@ -3098,7 +3104,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.87';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.88';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
