@@ -15,7 +15,11 @@ document.addEventListener('error', e => {
 }, true);
 
 import { hydrate, bigGet, bigPatch, idbAvailable, readFailed, readFresh, seqOf, journalRecover, journalWrite, journalClearOwn, onRemoteWrite } from './idb-store.js';
-import { SUBLINES, figPicURL } from './state.js';
+import * as St from './state.js';
+// v8.93 FIX: this page always comes fresh, but while an update waits for "tap to
+// restart" state.js is still the older version's. Naming something it doesn't have
+// yet in an import stops the whole page, so what's new is asked for this way.
+const { SUBLINES } = St, figPicURL = St.figPicURL || (f => `${IMG}/${f.slug}.jpg`);
 
 // ── Constants (mirror state.js) ──────────────────────────────────────
 const ROOT = 'https://raw.githubusercontent.com/shkankin/motu-images/main';

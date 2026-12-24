@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.93 changelog:
+//   • CACHE bumped to v8.93. No service-worker logic change.
+//   • FIX: Fill in the blanks wrote a price (or a typed shop) confirmed with the keyboard's own Next key on the next figure as well, over what that one had. The field reports its change late, once it's taken away, and by then the next figure's question is up. A field now says whose it is (data-whose), and only that copy is written.
+//   • FIX: the table view and shared want lists stayed on "Loading" in a browser whose update was still waiting for "tap to restart": the page itself comes fresh, state.js from the version in charge, which has no figPicURL before v8.92. desktop.js no longer names new things in its import.
+//
 // v8.92 changelog:
 //   • CACHE bumped to v8.92. No service-worker logic change.
 //   • A catalog picture that was replaced in the figures editor reaches phones that saved the old one. The editor (v1.51.0) stamps the figure in figures.json (`pic`), the stamp goes on the picture's address (figPicURL in state.js), and to this file a new address is a new picture: fetched once, kept like any other. Before, the saved one stayed until it was a week old. Nothing is asked of GitHub for pictures without a stamp.
@@ -3126,7 +3131,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.92';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.93';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

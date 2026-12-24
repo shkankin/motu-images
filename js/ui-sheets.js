@@ -303,10 +303,16 @@ window.quickInstead = status => {
 };
 window.quickMore = (to = true) => { const q = _quickReady(); if (q) q.run ? _fillGo(q, { n: q.n, i: q.i, more: to }) : _quickGo(q, q.i, to); };
 // What's typed is saved when the field is left, however that happens.
-window.quickKeep = (key, val) => {
-  const q = S._quick, v = /paid$/i.test(key) ? _quickPrice(val) : _quickShop(val);
-  if (q && v) _quickSave(q, key, v);
+// v8.93 FIX: a field that is taken away while it's being typed in reports its
+// change late, when the next copy's question is already up. "Fill in the blanks"
+// then wrote one figure's price on the next one too. So a field says whose it is.
+window.quickKeep = (key, val, whose) => {
+  const q = S._quick;
+  if (!q || whose !== _quickWhose(q)) return;
+  const v = /paid$/i.test(key) ? _quickPrice(val) : _quickShop(val);
+  if (v) _quickSave(q, key, v);
 };
+const _quickWhose = q => `${q.id}|${q.copyId ?? ''}`;
 window.quickTyped = () => {
   const el = document.querySelector('.qk-type input'), v = el && (/paid$/i.test(el.dataset.key) ? _quickPrice(el.value) : _quickShop(el.value));
   if (v) window.quickPick(v); else el?.focus();
@@ -455,7 +461,7 @@ function renderQuickSheet() {
   const list = _quickList(q), key = list[q.i], cur = _str(_quickHolder(q.id, q.kind, q.copyId)?.[key]);
   const opt = (val, label = val) => `<button class="qk-opt" data-action="quick-pick" data-val="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
   const type = (attrs, now) => `<div class="qk-type">
-      <input autocomplete="off" data-key="${key}" ${attrs} ${now ? 'data-now' : ''} enterkeyhint="next" aria-label="${esc(QUICK_TEXT[key])}" data-change-action="quick-typed" data-keydown-action="quick-enter">
+      <input autocomplete="off" data-key="${key}" data-whose="${esc(_quickWhose(q))}" ${attrs} ${now ? 'data-now' : ''} enterkeyhint="next" aria-label="${esc(QUICK_TEXT[key])}" data-change-action="quick-typed" data-keydown-action="quick-enter">
       <button data-action="quick-next">Next</button>
     </div>`;
   let h = '';

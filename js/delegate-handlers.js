@@ -750,7 +750,7 @@ registerAll({
   'batch-set-ordered-date': (e, el) => { if (window.S.batchEdit) window.S.batchEdit.orderedDate = el.value; },
 
   // v8.16: "Ordered From" dropdown (figure screen, or batch edit when data-batch)
-  'quick-typed': (e, el, d) => window.quickKeep?.(d.key, el.value),   // v8.70
+  'quick-typed': (e, el, d) => window.quickKeep?.(d.key, el.value, d.whose),   // v8.70
   'pick-vendor': (e, el, d) => {
     const box = el.nextElementSibling?.classList.contains('vendor-other') ? el.nextElementSibling : null;
     if (el.value === '__other') {
