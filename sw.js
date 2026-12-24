@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.90 changelog:
+//   • CACHE bumped to v8.90. No service-worker logic change.
+//   • Manage Collections: importing community packs is the first thing on the screen now, with the link to Discord. It used to be below every line. The packs you have are still under the lines; "Your 3 packs" at the top takes you there.
+//   • Manage Collections opens at the top of the screen, wherever you had scrolled to.
+//
 // v8.89 changelog:
 //   • CACHE bumped to v8.89. No service-worker logic change.
 //   • Golden Girl, Galaxy Warriors and Flip-Or show their header pictures whichever copy of the pack is installed, new or old: the app has them itself now (images/pack-*.webp, the owner's art). A header inside a pack still comes first.
@@ -3108,7 +3113,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.89';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.90';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

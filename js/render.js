@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.89</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.90</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1191,6 +1191,22 @@ function renderLinesGrid() {
       <button class="onboard-dismiss" data-action="dismiss-onboard" title="Dismiss" aria-label="Dismiss">×</button>
     </div>`;
   }
+  // v7.79: Community Packs live here (Manage Collections, owner decision).
+  // v8.90: importing is the first thing on the screen: below every line, nobody
+  // found it. The packs you have stay under the lines. The file input fires a
+  // data-CHANGE-action (its own registry); the page's CSP allows no inline handlers.
+  const packs = getPacks(), packIds = Object.keys(packs);
+  html += `<div class="pack-import when-unlocked">
+    <div>
+      <div class="font-display">Community packs</div>
+      <div class="text-sm text-dim">Other toy lines, with their own pictures. You can import several at once.</div>
+    </div>
+    <button class="btn btn-soft" data-action="pack-import" aria-label="Import line pack files">Import</button>
+    <div class="pack-links">
+      <a class="pack-get" href="${DISCORD_URL}" target="_blank" rel="noopener noreferrer">Get packs on Discord ↗</a>${packIds.length ? `<button class="pack-get" data-action="pack-list">Your ${packIds.length === 1 ? 'pack' : packIds.length + ' packs'} ↓</button>` : ''}
+    </div>
+    <input type="file" id="packFileInput" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
+  </div>`;
   // v8.73: every line is in the list, hidden ones too; vault.css shows those (and
   // each row's handle and eye) while the list is unlocked. So unlocking, moving a
   // row and locking again never redraw the page.
@@ -1205,26 +1221,7 @@ function renderLinesGrid() {
     </div>`;
   }
   html += ordered.map(lineRow).join('') + '</div>';
-  // v7.79: Community Packs live here (Manage Collections — owner
-  // decision). Import goes through a hidden file input: this page's
-  // CSP has no unsafe-inline, so the button is data-action-driven and
-  // the input fires data-CHANGE-action (per-event-type registry — the
-  // v7.77 lesson; it is registered in the 'change' block).
-  const packs = getPacks();
-  const packIds = Object.keys(packs);
-  html += '<div class="when-unlocked">';
-  html += `<div class="font-display text-dim text-upper" style="font-size:12px;margin:20px 20px 8px;letter-spacing:.06em">Community Packs</div>`;
-  html += '<div class="reorder-list">';
-  // v8.85: Import first, so it doesn't end up below every pack you add
-  html += `<div class="reorder-item">
-    <div style="flex:1;min-width:0">
-      <div class="font-display" style="font-size:14px;color:var(--t1)">Import a pack</div>
-      <div class="text-sm text-dim" style="margin-top:2px">${packIds.length ? 'Add another toy line, with its own pictures' : 'Add other toy lines, with their own pictures'}: download a pack, then tap Import (you can pick several) or Share the file to MOTU Collector.</div>
-      <a class="pack-get" href="${DISCORD_URL}" target="_blank" rel="noopener noreferrer">Get packs on Discord ↗</a>
-    </div>
-    <button class="reorder-hide-btn" data-action="pack-import" aria-label="Import a line pack file">Import</button>
-    <input type="file" id="packFileInput" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
-  </div>`;
+  if (packIds.length) html += '<div class="when-unlocked" id="packList"><div class="font-display text-dim text-upper" style="font-size:12px;margin:20px 20px 8px;letter-spacing:.06em">Your packs</div><div class="reorder-list">';
   packIds.forEach(pid => {
     const pk = packs[pid], pics = pk.figures.filter(f => packArtURL(f.id)).length;   // v8.85
     html += `<div class="reorder-item pack-row" data-key="pack:${esc(pid)}">
@@ -1238,8 +1235,7 @@ function renderLinesGrid() {
       <button class="reorder-hide-btn" data-action="pack-remove" data-pack-id="${esc(pid)}" aria-label="Remove ${esc(pk.name)} pack">Remove</button>
     </div>`;
   });
-  html += '</div>';
-  html += '</div>';
+  if (packIds.length) html += '</div></div>';
   return html;
 }
 

@@ -520,6 +520,7 @@ registerAll({
   // itself is data-change-action='handle-pack-file' — registered in the
   // 'change'-typed block below, NOT here (per-event-type registry).
   'pack-import': () => document.getElementById('packFileInput')?.click(),
+  'pack-list': () => document.getElementById('packList')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),   // v8.90
   'pack-export': (e, el, d) => window.exportPack?.(d.packId),
   'pack-remove': (e, el, d) => window.removePack?.(d.packId),
   // v7.82: Edit Pack sheet (pack-level structure; per-figure editing
@@ -542,6 +543,7 @@ registerAll({
     window.S.activeLine = null;
     window.S.activeSubline = null;
     window.render?.();
+    window.scrollTo(0, 0);   // v8.90: importing packs is at the top
     window.unlockTip?.();
   },
   'menu-open-locations': () => {

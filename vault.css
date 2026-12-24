@@ -4386,4 +4386,12 @@ body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; to
 /* v8.86: links out to Discord */
 .menu-row { text-decoration: none; }
 .menu-out { color: var(--t3); }
-.pack-get { display: inline-block; padding: 10px 0 4px; font-size: 14px; color: var(--acc); text-decoration: none; }
+.pack-get { display: inline-block; padding: 12px 0 10px; font-size: 14px; color: var(--acc); text-decoration: none; }
+/* v8.90: importing packs, above the lines while the list is unlocked */
+.pack-import { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 12px 16px 14px; padding: 12px 14px 4px; background: var(--bg2); border: 1px solid var(--bd); border-radius: var(--radius); }
+.pack-import > div { flex: 1; min-width: 0; }
+.pack-import .font-display { font-size: 15px; color: var(--t1); }
+.pack-import .text-sm { margin-top: 2px; }
+.pack-import > .btn { flex-shrink: 0; min-height: 44px; }
+.pack-import > .pack-links { flex: 1 1 100%; display: flex; gap: 24px; }
+#packList { scroll-margin-top: 140px; }

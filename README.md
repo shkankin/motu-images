@@ -194,8 +194,8 @@ and saves the same collection as the app in that browser. Click
   Collections** opens the same thing.
 - **Add more lines:** other toy lines, such as *Warrior Beasts* or *Golden
   Girl*, come as optional packs with their own pictures. Download the pack
-  files, then open **Menu → Manage Collections**, scroll down to **Community
-  Packs** and tap **Import**. You can pick several files at once.
+  files, then open **Menu → Manage Collections** and tap **Import** at the top.
+  You can pick several files at once.
 - **Menu → Market values** turns on eBay sold-price lookups. This needs a
   small pricing service you set up yourself; see
   [`backend/README.md`](backend/README.md).
