@@ -23,7 +23,7 @@ const undoStatus = (...a) => window.undoStatus?.(...a);
 // ════════════════════════════════════════════════════════════════════
 
 import {
-  S, store, ICO, icon, DISCORD_URL, IMG, THEMES, LINES, FACTIONS, ACCESSORIES,
+  S, store, ICO, icon, DISCORD_URL, PACK_HEADERS, IMG, THEMES, LINES, FACTIONS, ACCESSORIES,
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, CONDITIONS, SEALED_CONDITIONS, ORIGIN_LINES, ORIGIN_COUNTRIES, FILTERS,
   SERIES_MAP, COND_MAP, GROUP_MAP, DEFAULT_TITLE,
   // v7.51: KIDS_CORE_KEY was used twice in renderKidsCoreAdminSheet but
@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.88</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.89</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1293,16 +1293,17 @@ function lineRow(l) {
   // sheet flip — the thumb displays and lazy-loads. So "art off = no
   // <img> at all" (v7.62) is retired by design: art off now means
   // the pre-v7.63 thumbnail look, not a bare row.
-  const artOn = store.get('motu-line-art') !== '0' && !(l._pack && !packArtURL('line:' + l.id));   // v8.87: a pack without a header shows one of its figures instead
+  // v8.87: a pack's own art comes with the pack (photos.js PACK-ART); without a header it shows one of its figures.
+  const hosted = l._pack && PACK_HEADERS.has(l.id);   // v8.89
+  const packHero = packArtURL('line:' + l.id) || (hosted ? `${IMG}/${l.id}-hero.webp` : '');
+  const artOn = store.get('motu-line-art') !== '0' && !(l._pack && !packHero);
   // v7.66: the scrim div is ALWAYS emitted on art rows; whether it
   // shows is body.no-art-scrim's decision (see vault.css). That
   // makes the Theme-sheet toggle a pure CSS flip — no re-render.
   // The art pref still gates the <img> itself (art off = zero
   // requests on natural renders; a live art-ON flip completes on
   // the next render, e.g. closing the sheet).
-  // v8.87: a pack's own art comes with the pack (photos.js PACK-ART).
-  const packHero = packArtURL('line:' + l.id);
-  const packBadge = packArtURL('badge:' + l.id) || packHero || (l._pack && S.figs.find(f => f.line === l.id && f.image)?.image) || '';
+  const packBadge = packArtURL('badge:' + l.id) || (hosted ? `${IMG}/${l.id}.webp` : packHero) || (l._pack && S.figs.find(f => f.line === l.id && f.image)?.image) || '';
   return reorderRow(l.id, l.name, isLineFullyHidden(l.id), `data-action="toggle-line-hidden" data-line-id="${esc(l.id)}"`, `<button class="line-row${newCount>0?' has-new':''}${artOn?' has-art':''}" data-action="go-to-line" data-line-id="${esc(l.id)}">
     ${artOn ? `<img class="line-hero" loading="lazy" src="${packHero || `${IMG}/${esc(l.id)}-hero.webp`}" alt="" data-error-action="img-hide">` : ''}
     ${artOn ? '<div class="line-scrim"></div>' : ''}

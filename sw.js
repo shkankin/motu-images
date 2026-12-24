@@ -3,6 +3,10 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.89 changelog:
+//   • CACHE bumped to v8.89. No service-worker logic change.
+//   • Golden Girl, Galaxy Warriors and Flip-Or show their header pictures whichever copy of the pack is installed, new or old: the app has them itself now (images/pack-*.webp, the owner's art). A header inside a pack still comes first.
+//
 // v8.88 changelog:
 //   • CACHE bumped to v8.88. No service-worker logic change.
 //   • She-Ra's theme has its own icon now (images/she-ra-icon.webp, the owner's picture) instead of the drawn one.
@@ -3104,7 +3108,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.88';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.89';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

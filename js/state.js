@@ -171,6 +171,9 @@ const OPTIONAL_ACCESSORIES = new Set([
 //     from snake.html.
 //   • key `light`   → shown as "Eternia" until v8.82, now "She-Ra" (the light
 //     theme: pearl, gold and rose).
+// v8.89: community packs whose header art the app has itself (images/<lineId>-hero.webp and
+// <lineId>.webp), so it shows whichever copy of the pack is installed. Art in the pack wins.
+const PACK_HEADERS = new Set(['pack-golden-girl', 'pack-galaxy-warriors', 'pack-flip-or']);
 const THEMES = {
   // v7.72: display name "Snake Mountain" -> "Grayskull" (second rename of
   // this slot; v6.97 was "Eternia" -> "Snake Mountain"). Key stays `eternia`
@@ -542,5 +545,5 @@ window.getThemeTitles = getThemeTitles;
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  ICO, icon, DISCORD_URL, ROOT, IMG, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, DEFAULT_TITLE, getThemeTitles
+  ICO, icon, DISCORD_URL, PACK_HEADERS, ROOT, IMG, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, DEFAULT_TITLE, getThemeTitles
 };
