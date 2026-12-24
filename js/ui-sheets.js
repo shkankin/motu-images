@@ -16,8 +16,9 @@ import {
   S, store, ICO, icon, DISCORD_URL, IMG, THEMES, LINES, FACTIONS, STATUSES,
   STATUS_LABEL, STATUS_COLOR, STATUS_HEX, ACCESSORIES, OPTIONAL_ACCESSORIES, CONDITIONS,
   SUBLINES, SERIES_MAP, GROUP_MAP, CACHE_KEY, FILTERS, ORIGIN_COUNTRIES, ORIGIN_LINES,
-  ln, normalize, esc, jsArg, _clone, getThemeTitles,
+  ln, normalize, esc, jsArg, _clone, getThemeTitles, priceNum,
 } from './state.js';
+import { checkCompletion } from './eggs.js';
 import { bigGet } from './idb-store.js';
 // v7.89: identify.js is no longer imported — Identify by Photo was removed.
 import {
@@ -229,7 +230,7 @@ function _quickSave(q, key, val) {
   if (key === 'condition' && _quickHolder(q.id, q.kind, q.copyId)?.accessories !== q.acc) window.updateCopy(q.id, q.copyId, 'accessories', q.acc || '');
   window.updateCopy(q.id, q.copyId, key, val, { quiet: true });
 }
-const _quickPrice = v => { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n.toFixed(2) : ''; };
+const _quickPrice = v => { const n = priceNum(v); return Number.isFinite(n) && n >= 0 ? n.toFixed(2) : ''; };
 const _quickShop = v => { v = _str(v); return getAllVendors().find(x => x.toLowerCase() === v.toLowerCase()) || v; };
 // Most used first, then the usual ones. v8.72: most used for this line, that is:
 // a vintage figure didn't come from where this year's ones do.
@@ -315,7 +316,9 @@ window.quickKeep = (key, val, whose) => {
 const _quickWhose = q => `${q.id}|${q.copyId ?? ''}`;
 window.quickTyped = () => {
   const el = document.querySelector('.qk-type input'), v = el && (/paid$/i.test(el.dataset.key) ? _quickPrice(el.value) : _quickShop(el.value));
-  if (v) window.quickPick(v); else el?.focus();
+  // v8.95 FIX: emptied, it's blank again (the button seemed dead, and the old price stayed)
+  const q = S._quick, was = q && el && !el.value.trim() && !el.validity?.badInput && _str(_quickHolder(q.id, q.kind, q.copyId)?.[el.dataset.key]);
+  if (v || was) window.quickPick(v); else el?.focus();
 };
 window.quickBack = to => {
   const q = S._quick;
@@ -329,7 +332,9 @@ window.dropQuick = () => {
   const q = S._quick;
   if (q?.run) { window.dropFill(); return false; }
   S._quick = null;
-  if (!q || S.coll[q.id]?.status !== q.kind || S.screen === 'figure') return false;
+  if (!q || S.coll[q.id]?.status !== q.kind) return false;
+  if (q.plus && q.kind === 'owned') checkCompletion(figById(q.id));   // v8.95: see setStatus
+  if (S.screen === 'figure') return false;
   if (!patchFigRow(q.id)) render();
   document.getElementById('sheetOverlay')?.remove();
   const on = _quickHolder(q.id, q.kind, q.copyId) || {};
@@ -1506,11 +1511,13 @@ window.openBatchEditor = () => {
   render();
 };
 
+let _batchAt = 0;   // v8.95 FIX: a double tap on the button added two copies to every figure
 window.applyBatchEdit = () => {
-  const be = S.batchEdit; if (!be) return;
+  const be = S.batchEdit; if (!be || performance.now() - _batchAt < 600) return;
   if (_batchOrderMode(be)) {
     if (!be.status && !be.orderedFrom && !be.orderedDate && !be.paid && !be.notes) { window.toast?.('Nothing filled in'); return; }
     window.batchUpdateOrders?.({ orderedFrom: be.orderedFrom, orderedDate: be.orderedDate, orderedPaid: be.paid, notes: be.notes });
+    _batchAt = performance.now();
     closeSheet();
     return;
   }
@@ -1522,6 +1529,7 @@ window.applyBatchEdit = () => {
   const extras = { variant: be.variant, paid: be.paid, notes: be.notes, status: be.status, acquired: be.acquired, location: be.location, purchasedFrom: be.purchasedFrom, origin: be.origin };
   if (be.mode === 'add') batchAddCopy(be.condition, extras);
   else batchUpdateExisting(be.condition, extras);   // 'update' (default)
+  _batchAt = performance.now();
   closeSheet();
 };
 

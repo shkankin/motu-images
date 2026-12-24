@@ -21,6 +21,7 @@
 // ════════════════════════════════════════════════════════════════════
 
 import { registerAll } from './delegate.js';
+import { priceNum } from './state.js';
 
 // All the existing functions are already on `window` because of the
 // inline-onclick pattern. We can call them directly without re-importing
@@ -714,6 +715,7 @@ registerAll({
       return;
     }
     window.updateCopy?.(d.figId, d.copyId, d.field, el.value);
+    if (d.field === 'acquired') el.defaultValue = el.value;   // v8.95 FIX: what a refused date goes back to
   },
 
   // Ordered figure fields
@@ -903,7 +905,8 @@ registerAll({
   // Accessory picker
   'acc-picker-back':        () => { window.S._accPickAdmin = false; window.renderSheetBody?.(); },
   'acc-picker-edit-loadout':() => { window.S._accPickAdmin = true;  window.renderSheetBody?.(); },
-  'acc-picker-done':        () => { window.S._accPickAdmin = false; window.closeSheet?.(); },
+  // v8.95 FIX: back to the sheet it was opened from (Edit your copy, Missing Accessories), which Done closed too.
+  'acc-picker-done':        () => { window.S._accPickAdmin = false; if (history.state?.under?.length) history.back(); else window.closeSheet?.(); },
   'acc-reset-avail':        (e, el, d) => window.resetAccAvail?.(d.figId),
   'acc-toggle-avail':       (e, el, d) => window.toggleAccAvail?.(d.accName),
   'acc-toggle-in-picker':   (e, el, d) => window.toggleAccessoryInPicker?.(d.accName),
@@ -955,7 +958,7 @@ registerAll({
 registerAll({
   'sold-price': (e, el, d) => {
     const idx = parseInt(d.idx, 10);
-    const price = parseFloat(String(el.value).replace(/[$,\s]/g, ''));
+    const price = priceNum(el.value);
     if (!Number.isFinite(idx)) return;
     if (!Number.isFinite(price) || price < 0) {
       window.toast?.('✗ Enter a valid price');

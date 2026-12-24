@@ -156,6 +156,12 @@ function isBareCopy(id, cp){
   let links; try { links = JSON.parse(localStorage.getItem('motu-photo-copy') || '{}')[id]; } catch { return false; }
   return !links || !Object.values(links).some(n => Number(n) === Number(cp.id));
 }
+// v1.21: a number that a sold copy's photos still go by isn't used again.
+function freeCopyId(id){
+  let used = []; try { used = Object.values(JSON.parse(localStorage.getItem('motu-photo-copy') || '{}')[id] || {}).map(Number); } catch {}
+  let n = 1; while (used.includes(n)) n++;
+  return n;
+}
 function logEvent(id, from, to){
   if ((from || null) === (to || null)) return;
   try {
@@ -178,16 +184,17 @@ function applyStatus(id, status){            // status ∈ STATUSES or null
     else { coll[id] = rec; }
   } else {
     rec.status = status;
+    const fresh = was !== 'for-sale' && isBareCopy(id, rec.copies && rec.copies[0]);   // v1.21 (app v8.95): a date left blank on purpose stays blank
     if ((status === 'owned' || status === 'for-sale') && (!rec.copies || rec.copies.length === 0)){
-      rec.copies = [{ id:1 }];
+      rec.copies = [{ id: freeCopyId(id) }];
     }
-    if (was === 'ordered' && status === 'owned'){
+    if (was === 'ordered' && (status === 'owned' || status === 'for-sale')){   // v1.21: For Sale too
       const cp = { ...rec.copies[0] };
       if (rec.orderedFrom && !cp.purchasedFrom) cp.purchasedFrom = rec.orderedFrom;
       if (rec.orderedPaid != null && rec.orderedPaid !== '' && !cp.paid) cp.paid = String(rec.orderedPaid);
       rec.copies = [cp, ...rec.copies.slice(1)];
     }
-    if (status === 'owned' && was !== 'owned'){
+    if (status === 'owned' && was !== 'owned' && fresh){
       const cps = rec.copies || [];
       if (cps.length && !cps[0].acquired) cps[0] = { ...cps[0], acquired: todayMMYYYY() };
       rec.copies = [...cps];

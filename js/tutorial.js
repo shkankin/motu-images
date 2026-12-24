@@ -27,6 +27,7 @@ const _wanted = () => _status(tour.fig) === 'wishlist';
 const _mine = () => Object.keys(S.coll).filter(id => _status(id));
 // The figure added since the tour began, if there is one.
 const added = () => !!(tour.fig = _mine().find(id => !tour.had.has(id)) || null);
+window.tourOwns = id => !!tour && (tour.fig ? tour.fig === id : !tour.had.has(id));   // v8.95: the figure it's about (data.js setStatus)
 const toAdd = () => document.querySelector('#contentArea [data-action="set-status-owned"]');
 const _row = id => id && document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"], .fig-card[data-fig-id="${CSS.escape(id)}"]`);
 

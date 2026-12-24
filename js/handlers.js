@@ -16,7 +16,7 @@ const onSearch = (...a) => window.onSearch?.(...a);
 import {
   S, store, ICO, icon, IMG, LINES, FACTIONS, KIDS_CORE_KEY, CUSTOM_FIGS_KEY,
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, SUBLINES, FILTERS, ORIGIN_LINES,
-  ln, normalize, esc, _clone, isSelecting,
+  ln, normalize, esc, _clone, isSelecting, priceNum,
 } from './state.js';
 import {
   MAX_PHOTOS, photoStore, photoCopyOf, packArtURL,
@@ -116,7 +116,7 @@ window.markCopySold = async (figId, copyId) => {
     placeholder: 'e.g. 45.00', ok: 'Mark sold', value: cp.asking ? String(cp.asking) : '', mode: 'decimal',
   });
   if (raw == null) return;
-  const price = parseFloat(String(raw).replace(/[$,\s]/g, ''));
+  const price = priceNum(raw);
   if (!Number.isFinite(price) || price < 0) { toast('✗ Enter a valid price'); return; }
   const paid = parseFloat(cp.paid);
   // v8.03: snapshot the whole entry first so the sale can be undone, and keep
@@ -177,6 +177,8 @@ window.restoreSoldCopy = idx => {
   const f = figById(sale.figId);
   if (!f) { toast('✗ That figure is no longer in your catalog'); return; }
   const id = sale.figId;
+  // v8.95 FIX: the copy went into an entry that only shows its order, the sale was gone, and the order's price was dropped when it arrived.
+  if (S.coll[id]?.status === 'ordered') { toast(`✗ ${f.name} is on order now. Mark that one Owned first, then return this copy`); return; }
   const prevEntry = S.coll[id] ? _clone(S.coll[id]) : null;
   let c = S.coll[id];
   c = c ? (isMigrated(c) ? { ...c, copies: c.copies.map(cp => ({ ...cp })) } : migrateEntry(c)) : { copies: [] };
@@ -186,7 +188,7 @@ window.restoreSoldCopy = idx => {
   const back = sale.copy && typeof sale.copy === 'object'
     ? _clone(sale.copy)
     : { ...(sale.paid != null ? { paid: String(sale.paid) } : {}), ...(sale.variant ? { variant: sale.variant } : {}) };
-  back.id = nextCopyId(c);
+  if (!(back.id > 0) || c.copies.some(cp => cp.id === back.id)) back.id = nextCopyId(c, id);   // v8.95: its own number, so its photos are with it again
   c.copies.push(back);
   const prevStatus = c.status || null;
   if (!prevStatus || prevStatus === 'wishlist') c.status = 'owned';
@@ -961,7 +963,8 @@ function showContextMenu(figId, x, y, btn) {
   items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-share" data-fig-id="${eFigId}">
     ${icon(ICO.share, 16)} Share…
   </button>`;
-  items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-select" data-fig-id="${eFigId}">
+  // v8.95 FIX: not on an opened-out variant: selecting folds those, so it stayed selected out of sight.
+  if (!document.querySelector(`.var-row[data-fig-id="${CSS.escape(figId)}"]`)) items += `<button role="menuitem" class="ctx-menu-item" data-action="ctx-select" data-fig-id="${eFigId}">
     ${icon(ICO.check, 16)} Select
   </button>`;
   }
@@ -1251,9 +1254,9 @@ window.addEventListener('popstate', e => {
         _resumeSheet();
         return;
       }
-      const was = S.sheet;
-      S.sheet = null;
-      if (!(was === 'quick' && window.dropQuick()) && !window.dropDetailSheet?.(was) && !_dropMenu(was)) render();   // v8.67; v8.70; v8.83
+      const was = S.sheet, behind = S._behind;   // v8.95: another window changed something under it
+      S.sheet = null; S._behind = false;
+      if ((!(was === 'quick' && window.dropQuick()) && !window.dropDetailSheet?.(was) && !_dropMenu(was)) || behind) render();   // v8.67; v8.70; v8.83
       // v7.88 A11Y-03: return focus to whatever opened the sheet. Without
       // this, focus fell back to <body> on close and a keyboard user was
       // dumped at the top of the page, losing their place in a long list.
@@ -1928,7 +1931,7 @@ window.batchAddCopy = (presetCondition = '', extras = {}) => {
     if (extras.notes) copy.notes = extras.notes;
     // A figure you didn't have gets its first copy with the status; these fields go on it.
     if (!had && !real && cur.copies.length) cur.copies = [autofillCopyAccessories(id, { ...cur.copies[0], acquired: cur.copies[0].acquired || stamp, ...copy })];
-    else cur.copies.push(autofillCopyAccessories(id, { id: nextCopyId(cur), acquired: stamp, ...copy }));   // v8.16: same accessory fill as the single-copy field
+    else cur.copies.push(autofillCopyAccessories(id, { id: nextCopyId(cur, id), acquired: stamp, ...copy }));   // v8.16: same accessory fill as the single-copy field
     S.coll[id] = cur;
     added++;
     S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
@@ -1991,12 +1994,13 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
     const wasStatus = cur?.status;
     cur = cur ? (isMigrated(cur) ? { ...cur, copies: [...cur.copies] } : migrateEntry(cur)) : { copies: [] };
     let touched = false;
+    const fresh = wasStatus !== 'for-sale' && _isBareCopy(id, cur.copies?.[0]);   // v8.95: as in applyStatusChange
 
     // 1) Explicit status change (mirrors batchSetStatus semantics).
     if (explicit) {
       cur.status = explicit;
-      if ((explicit === 'owned' || explicit === 'for-sale') && (!cur.copies || !cur.copies.length)) cur.copies = [{ id: 1 }];
-      if (explicit === 'owned' && wasStatus !== 'owned' && cur.copies?.[0] && !cur.copies[0].acquired && !copyFields.acquired) {
+      if ((explicit === 'owned' || explicit === 'for-sale') && (!cur.copies || !cur.copies.length)) cur.copies = [{ id: nextCopyId(null, id) }];
+      if (explicit === 'owned' && wasStatus !== 'owned' && fresh && cur.copies?.[0] && !cur.copies[0].acquired && !copyFields.acquired) {
         cur.copies[0] = { ...cur.copies[0], acquired: stamp };
       }
       touched = true;
@@ -2030,8 +2034,8 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
           cur.status = 'owned';
           ownedish = true;
           promoted++;
-          if (!cur.copies || !cur.copies.length) cur.copies = [{ id: 1 }];
-          if (wasStatus !== 'owned' && cur.copies[0] && !cur.copies[0].acquired && !copyFields.acquired) {
+          if (!cur.copies || !cur.copies.length) cur.copies = [{ id: nextCopyId(null, id) }];
+          if (wasStatus !== 'owned' && fresh && cur.copies[0] && !cur.copies[0].acquired && !copyFields.acquired) {
             cur.copies[0] = { ...cur.copies[0], acquired: stamp };
           }
         }
@@ -2052,7 +2056,7 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
 
     if (!touched) { skipped++; return; }
     S.coll[id] = cur;
-    if (wasStatus === 'ordered' && cur.status === 'owned') migrateOrderedToOwned(id);
+    if (wasStatus === 'ordered' && (cur.status === 'owned' || cur.status === 'for-sale')) migrateOrderedToOwned(id);   // v8.95 FIX: For Sale too, like a single tap since v8.71
     window.logStatusEvent?.(id, wasStatus, cur.status);   // v8.58: batch edits are history too (a no-op when unchanged)
     S._recentChanges = [id, ...S._recentChanges.filter(x => x !== id)].slice(0, 10);
     updated++;
@@ -2295,8 +2299,13 @@ window.formatAcquired = (el, e) => {
   // slash is only auto-inserted while you're first typing past two month digits.
   const slashIdx = oldVal.indexOf('/');
   const hadSlash = slashIdx >= 0;
+  // v8.95 FIX: a month typed in front of a year ("1984" → "041984") scrambled the year.
+  const inFront = !hadSlash && /^(19|20)\d{2}$/.test(before) && oldVal.length > 4 && oldVal.endsWith(before);
   let mm, yyyy;
-  if (hadSlash) {
+  if (inFront) {
+    mm = oldVal.slice(0, -4).replace(/\D/g, '').slice(0, 2);
+    yyyy = before;
+  } else if (hadSlash) {
     mm   = oldVal.slice(0, slashIdx).replace(/\D/g, '').slice(0, 2);
     yyyy = oldVal.slice(slashIdx + 1).replace(/\D/g, '').slice(0, 4);
   } else {
@@ -2306,7 +2315,7 @@ window.formatAcquired = (el, e) => {
   }
   let next;
   if (!hadSlash && /^(19|20)\d{0,2}$/.test(oldVal)) next = oldVal;   // v8.72: just the year
-  else if (hadSlash)           next = mm + '/' + yyyy;   // keep both segments as-is
+  else if (hadSlash || inFront) next = mm + '/' + yyyy;   // keep both segments as-is
   else if (mm.length < 2) next = mm;                // still entering the month
   else                    next = mm + '/' + yyyy;   // auto-insert slash after 2 digits
   el._acqWas = next;
@@ -2320,7 +2329,7 @@ window.formatAcquired = (el, e) => {
     if (cc >= 48 && cc <= 57) seen++;
     pos++;
   }
-  if (next[pos] === '/') pos++;   // don't land just before the slash
+  if (next[pos] === '/' && !(inFront && mm.length < 2)) pos++;   // don't land just before the slash
   el.value = next;
   try { el.setSelectionRange(pos, pos); } catch {}
 };

@@ -1315,8 +1315,14 @@ function adoptStoredColl(stored) {
   if (changed) {
     S._collVersion++;
     _derived.invalidate();
-    if (S.sheet) window.refreshSheetBody?.();
-    else renderBackground();
+    // v8.95 FIX: a form that's being typed in is redrawn once you leave the field, and
+    // the list under the menu or the questions when they close (S._behind, handlers.js).
+    if (S.sheet) {
+      S._behind = true;
+      const a = document.activeElement;
+      if (a?.closest?.('.sheet-panel') && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.addEventListener('blur', () => setTimeout(() => { if (S.sheet) window.refreshSheetBody?.(); }, 0), { once: true });
+      else window.refreshSheetBody?.();
+    } else renderBackground();
   }
   return changed;
 }
@@ -1986,16 +1992,20 @@ function applyStatusChange(id, status) {
     if (!wasStatus) _dropBareCopies(id);
     S.coll[id] = { ...S.coll[id], status };
     // v4.90: owned/for-sale always has at least one copy slot.
+    // v8.95 FIX: is it here since today? Not when it was For Sale, nor when there
+    // was a copy with details already (Owned, tapped away and back): the date was
+    // left blank on purpose, and got this month.
+    const fresh = wasStatus !== 'for-sale' && _isBareCopy(id, S.coll[id].copies?.[0]);
     if ((status === 'owned' || status === 'for-sale') &&
         (!S.coll[id].copies || S.coll[id].copies.length === 0)) {
-      S.coll[id] = { ...S.coll[id], copies: [{ id: 1 }] };
+      S.coll[id] = { ...S.coll[id], copies: [{ id: nextCopyId(null, id) }] };
     }
     // Ordered → owned carries the order details into the copy.
     // (v8.71: and straight to For Sale, which also means it's here.)
     if (wasStatus === 'ordered' && (status === 'owned' || status === 'for-sale')) migrateOrderedToOwned(id);
     // v6.39: auto-stamp 'acquired' (MM/YYYY) on copy 1 when the figure first
     // becomes owned. Never overwrites an existing date.
-    if (status === 'owned' && wasStatus !== 'owned') {
+    if (status === 'owned' && wasStatus !== 'owned' && fresh) {
       const cps = S.coll[id]?.copies || [];
       if (cps.length > 0 && !cps[0].acquired) {
         cps[0] = { ...cps[0], acquired: _todayMMYYYY() };
@@ -2026,7 +2036,7 @@ function setStatus(id, status, plus) {   // `plus`: from a list's + Own button (
   // Undo message itself, once it closes.
   const asks = window.quickWants?.(id, was);
   if (!onDetail) {
-    if (asks || (newStatus && document.body.classList.contains('touring'))) { /* see above; the tour says it, and offers to remove it */ }
+    if (asks || (newStatus && window.tourOwns?.(id))) { /* see above; the tour says it, and offers to remove it (v8.95: that one figure, no other) */ }
     else if (newStatus) toastUndo(`✓ ${name} → ${STATUS_LABEL[newStatus]}`, id, prevColl);
     else toastUndo(`✗ ${name} cleared`, id, prevColl);
     triggerPulse(id, newStatus);
@@ -2040,7 +2050,8 @@ function setStatus(id, status, plus) {   // `plus`: from a list's + Own button (
     toastUndo(`✗ ${name} cleared`, id, prevColl);
   }
   // Check completion celebrations (kept on detail too — confetti is the reward)
-  if (newStatus === 'owned' && fig) checkCompletion(fig);
+  // v8.95 FIX: not before "Not yours yet?" (dropQuick does it): the last one of a line was celebrated, then turned out to be Ordered.
+  if (newStatus === 'owned' && fig && !(asks && plus && !was)) checkCompletion(fig);
   if (asks) window.openQuick(id, was, prevColl, plus);
 }
 
@@ -2067,9 +2078,12 @@ const AUTOFILL_CONDITIONS = new Set([
 // by stable copy id (cp.id), not array index — so DOM and array stay
 // in sync even after reorders/deletions.
 
-function nextCopyId(c) {
-  if (!isMigrated(c) || !c.copies.length) return 1;
-  return c.copies.reduce((m, cp) => Math.max(m, cp.id || 0), 0) + 1;
+// v8.95 FIX: never a number that a sold or removed copy's photos, or its "not sure"
+// answers, still go by: the next copy came with the sold one's photos.
+function nextCopyId(c, id) {
+  const skips = Object.keys(fillSkips()).filter(k => k.startsWith(id + '|')).map(k => k.slice(k.lastIndexOf('|') + 1));
+  const used = [...(isMigrated(c) ? c.copies.map(cp => cp.id) : []), ...Object.values(getPhotoCopyMap()?.[id] || {}), ...skips];
+  return used.reduce((m, n) => Math.max(m, Number(n) || 0), 0) + 1;
 }
 
 window.addCopy = id => {
@@ -2085,7 +2099,7 @@ window.addCopy = id => {
   // v6.39: stamp acquired with current MM/YYYY for the new copy.
   const d = new Date();
   const stamp = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  const newId = nextCopyId(c);
+  const newId = nextCopyId(c, id);
   c.copies.push({ id: newId, acquired: stamp });
   S.coll[id] = c;
   saveColl();
@@ -2093,7 +2107,9 @@ window.addCopy = id => {
   // Re-render just the status block so the new copy card appears
   // without scrolling the detail screen back to top.
   patchDetailStatus();
-  window.openEditCopy?.(id, newId);   // v8.67: straight to its form
+  // v8.67: straight to its form. v8.95 FIX: which belongs to the figure's page; from a list's menu it opened empty.
+  if (S.screen === 'figure' && S.activeFig?.id === id) window.openEditCopy?.(id, newId);
+  else if (!patchFigRow(id)) render();
 };
 
 window.removeCopy = async (id, copyId) => {

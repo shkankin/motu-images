@@ -355,6 +355,9 @@ const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replac
 //   `<button onclick="openStatusMenu(${jsArg(figId)})">…</button>`
 // Note: NO surrounding quotes — JSON.stringify already adds them.
 const jsArg = s => esc(JSON.stringify(s == null ? '' : String(s)));
+// A typed price as a number. v8.95 FIX: where the keypad has a comma for the cents,
+// "45,50" is 45.50 (it was 4550); "1,250" is still 1250.
+const priceNum = v => parseFloat(String(v).replace(/,(\d{1,2})\s*$/, '.$1').replace(/[$,\s]/g, ''));
 const isSelecting = () => !!S.selectMode;
 // v4.86: structuredClone is ~3× faster than JSON.parse(JSON.stringify(...)) for
 // the small undo snapshots we take on every status tap. Fallback retained for
@@ -558,5 +561,5 @@ window.getThemeTitles = getThemeTitles;
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  ICO, icon, DISCORD_URL, PACK_HEADERS, ROOT, IMG, figPicURL, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, _clone, store, S, savedLineOrder, DEFAULT_TITLE, getThemeTitles
+  ICO, icon, DISCORD_URL, PACK_HEADERS, ROOT, IMG, figPicURL, FIGS_URL, KIDS_CORE_URL, LOADOUTS_URL, AF411_PATHS_URL, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY, CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_TTL, LINES, FACTIONS, CONDITIONS, SEALED_CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES, STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX, THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP, ln, normalize, esc, jsArg, isSelecting, priceNum, _clone, store, S, savedLineOrder, DEFAULT_TITLE, getThemeTitles
 };

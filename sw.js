@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.95 changelog:
+//   • CACHE bumped to v8.95. No service-worker logic change.
+//   • FIX: an Ordered figure marked For Sale in batch edit, or in the table view, kept its price and shop on the order instead of on the copy.
+//   • FIX: figures that already had a copy got this month as their date when they went from For Sale (or Wishlist) back to Owned. A date left blank stays blank; new figures and arrived orders still get this month.
+//   • FIX: the next copy of a figure took over the number of a sold or removed one, and with it that copy's photos and "not sure" answers. A copy returned from Sold gets its own number back.
+//   • FIX: returning a sale to a figure that's on order now hid the copy and dropped the order's price. It says to mark the order Owned first.
+//   • FIX: "Add another copy" from a list's menu opened an empty form. A double tap in batch edit added two copies to each figure.
+//   • FIX: a line's trophy came up before "Not yours yet?" was answered, and stayed when the answer was Ordered. In the tour, status changes on other figures had no Undo.
+//   • FIX: where the keypad has a comma for the cents, 45,50 was saved as 4550.
+//   • FIX: a month typed in front of a year scrambled the year, and a refused date went back to an older one than was saved. Emptying a price in the questions didn't remove it.
+//   • FIX: another window saving the collection redrew a form while you typed in it, and the list behind a menu wasn't brought up to date.
+//   • FIX: Done in the accessory list closed the form it was opened from. An opened-out variant's menu offered Select, which selected it out of sight.
+//
 // v8.94 changelog:
 //   • CACHE bumped to v8.94. No service-worker logic change.
 //   • FIX: a restored backup's lists (hidden lines, main photos, line and subline order, recent changes, celebrations) were kept in storage only, while the app went on with the ones it had read at launch. The next tap that saved one of them wrote the old list back over the restored one. They're read again right after a restore.
@@ -3144,7 +3157,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.94';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.95';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
