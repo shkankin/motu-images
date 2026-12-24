@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.117
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.118
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -28,6 +28,14 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.118 — NECA'S STACTIONS AND BUSTS. They were searched as "motu 200x neca <name>"
+// and a listing had to say "200x", which few NECA sellers write (eBay has 267
+// listings for the Hordak one, 15 with "200x"). Now "motu neca <name>", and the
+// listing has to say NECA, so the Mattel figure of the same name stays out.
+// Also: starting a sold lookup dropped the cached answer under a key that no
+// longer exists (since the line became part of it), so the sold prices only
+// appeared once that answer ran out.
 //
 // v6.117 — SEARCHES BY THE FIGURE'S NAME. The search and the name check went by
 // the catalog id, and 203 of the 1,378 ids hold words the figure's name doesn't:
@@ -580,7 +588,7 @@ async function apifySoldProvider(figId, env, meta = {}, opts = {}, ctx) {
   await kv.put('soldrun:' + figId, JSON.stringify({ id: started.id, ds: started.defaultDatasetId }), { expirationTtl: 3600 });
   // v6.108: drop the 24h-cached asking answer, so ordinary lookups reach this
   // provider again and pick up the sold result once the run finishes.
-  await kv.delete(figId);
+  await kv.delete(cacheKey(figId, meta.line));   // v6.118: with the line
   await kv.put(dayKey, String(used + 1), { expirationTtl: 2 * 86400 });
   return { pending: true, note: SOLD_PENDING_NOTE };
 }
@@ -643,7 +651,7 @@ async function ebayActiveProvider(figId, env, meta = {}, opts = {}) {
   if (tries.every(t => t.status === 'rejected')) throw tries[0].reason;
   for (const t of tries) if (t.status === 'fulfilled') add(t.value);
   const wider = figIdToQuery(figId, { ...meta, g: undefined });   // v6.117: the same words when the name has the subline
-  if (!mapped && meta.g && wider !== queryName && items.length < 12 && !opts.bulk) {
+  if (!mapped && meta.g && meta.g !== 'neca' && wider !== queryName && items.length < 12 && !opts.bulk) {   // v6.118: without "neca" it's another figure
     try { add(await search(wider)); } catch { /* the subline search already answered */ }
   }
 
@@ -743,7 +751,7 @@ function classifyListings(rows, figId, meta = {}, opts = {}) {
   // v6.59: line REQUIRED — title must explicitly mention the line. Unlabeled
   // ambiguous listings are tossed rather than guessed. Far less contamination,
   // smaller but more honest samples.
-  const lineRequired = LINE_REQUIRED_TERMS[meta.line];
+  const lineRequired = meta.g === 'neca' ? /\bneca\b/i : LINE_REQUIRED_TERMS[meta.line];   // v6.118
   // v6.60: collect a few rejected titles for diagnostics so we can tune the
   // filters against real eBay traffic. Only kept when meta._debug truthy.
   const debug = !!meta._debug;
@@ -1068,7 +1076,7 @@ const LINE_REQUIRED_TERMS = {
 function figIdToQuery(figId, meta = {}) {
   const name = figNameOf(figId, meta);   // v6.117
   const g = meta.g && !` ${name} `.includes(` ${meta.g} `) ? meta.g : '';
-  return ['motu', (meta.line && LINE_SEARCH_TERMS[meta.line]) || '', g, name].filter(Boolean).join(' ');
+  return ['motu', (meta.g !== 'neca' && meta.line && LINE_SEARCH_TERMS[meta.line]) || '', g, name].filter(Boolean).join(' ');   // v6.118
 }
 // v6.116: the subline words the app sends ("cartoon collection") — a few plain
 // lowercase words, or nothing.
