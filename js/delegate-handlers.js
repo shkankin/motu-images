@@ -265,15 +265,30 @@ registerAll({
 // glyph instead of hiding. img-hide removes the element; img-fallback swaps
 // to data-fallback-src once and hides if that also fails.
 
+// v8.92: a replaced picture that can't be fetched (no signal) shows the one it
+// replaced, which this phone may still have.
+const _olderPic = el => {
+  const src = el.getAttribute('src') || '';
+  if (!/\.jpg\?v=[0-9a-z]+$/.test(src)) return false;
+  el.dataset.pic = src;
+  el.src = src.split('?')[0];
+  return true;
+};
 registerAll({
   // v7.81: pass the failing URL — imgErr keys errors by src now (a dead
   // repo link must not poison a figure's valid user-photo thumbnails).
-  'img-error': (e, el, d) => window.imgErr?.(d.figId, el.currentSrc || el.getAttribute('src') || ''),
-  'img-hide':  (e, el) => { el.style.display = 'none'; },
+  'img-error': (e, el, d) => {
+    if (_olderPic(el)) return;
+    window.imgErr?.(d.figId, el.currentSrc || el.getAttribute('src') || '');
+    if (d.pic) window.imgErr?.(null, d.pic);
+  },
+  'img-hide':  (e, el) => { if (!_olderPic(el)) el.style.display = 'none'; },
   // v8.58: small pictures (Locations, Price Watch, variant chips) fall back to
   // the figure's letter; they showed the browser's broken-picture icon.
   'img-letter': (e, el, d) => {
+    if (_olderPic(el)) return;
     window.imgErr?.(null, el.getAttribute('src') || '');
+    if (d.pic) window.imgErr?.(null, d.pic);
     const s = document.createElement('span');
     s.textContent = d.letter || '?';
     if (el.style.width) s.style.cssText = "font-family:'Cinzel',serif;color:var(--t3);font-size:16px";

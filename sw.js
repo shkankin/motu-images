@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.92 changelog:
+//   • CACHE bumped to v8.92. No service-worker logic change.
+//   • A catalog picture that was replaced in the figures editor reaches phones that saved the old one. The editor (v1.51.0) stamps the figure in figures.json (`pic`), the stamp goes on the picture's address (figPicURL in state.js), and to this file a new address is a new picture: fetched once, kept like any other. Before, the saved one stayed until it was a week old. Nothing is asked of GitHub for pictures without a stamp.
+//   • A stamp counts after ten minutes: GitHub can hand out the old picture for five, which the phone would then keep.
+//   • With no signal, a replaced picture that isn't saved yet shows the one it replaced. Once the new one is saved the old one is removed.
+//
 // v8.91 changelog:
 //   • CACHE bumped to v8.91. No service-worker logic change.
 //   • 200X: a Busts subline for NECA's mini and micro busts. The catalog gets their 11 busts and 23 Stactions with this version.
@@ -3120,7 +3126,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.91';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.92';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

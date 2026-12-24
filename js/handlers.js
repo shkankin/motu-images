@@ -88,7 +88,7 @@ window.useOriginalPhoto = (figId, on) => {
   const entry = arr.find(x => x.id === figId || 'custom-' + x.id === figId);
   if (!entry || (on && !orig?.image)) return;
   const art = on && packArtURL(orig.id);   // v8.85: kept by name; its address is new at every launch
-  if (on) entry.image = art ? 'packart:' + orig.id : orig.image; else delete entry.image;
+  if (on) entry.image = art ? 'packart:' + orig.id : orig.image.split('?')[0]; else delete entry.image;   // v8.92: without its stamp
   store.set(CUSTOM_FIGS_KEY, arr);
   f.image = on ? orig.image : '';
   if (art) f._art = orig.id; else delete f._art;

@@ -9,7 +9,7 @@
 // Side-effect imports (order matters — state.js is the leaf, others
 // build on it; render.js exposes window.render which data.js + photos.js
 // call lazily to break circular refs).
-import { S, store, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, CACHE_TTL, IMG, SUBLINES } from './state.js';
+import { S, store, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, CACHE_TTL, IMG, figPicURL, SUBLINES } from './state.js';
 // v7.51: bigSet added — the boot journal-recovery path called it WITHOUT
 // importing it, a ReferenceError swallowed by the surrounding try{}catch{}.
 // Net effect: a recovered journal was applied in-memory but never written
@@ -241,7 +241,7 @@ async function init() {
     // v8.68 FIX: the cached rows hold copies of them too, as they were at the last
     // sync. Those won, so a figure you had deleted was back after a restart and
     // one you had changed was the old one. The store is what counts.
-    const cachedRows = cached.rows.filter(f => f.source !== 'custom-local').map(f => ({...f, image: f.image || (f.slug ? `${IMG}/${f.slug}.jpg` : '')}));
+    const cachedRows = cached.rows.filter(f => f.source !== 'custom-local').map(f => ({...f, image: (f.pic && figPicURL(f)) || f.image || (f.slug ? `${IMG}/${f.slug}.jpg` : '')}));   // v8.92: pic
     const cachedIds = new Set(cachedRows.map(f => f.id));
     const localCustom = (store.get('motu-custom-figs') || []).map(f => ({
       ...f,

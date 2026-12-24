@@ -22,7 +22,7 @@ const openSheet = (...a) => window.openSheet?.(...a);
 // imports only state.js + idb-store.js, so no import cycle.
 import { getCachedAskingPrice } from './pricing.js';
 import {
-  S, store, ICO, icon, IMG, FIGS_URL, LOADOUTS_URL, AF411_PATHS_URL, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY,
+  S, store, ICO, icon, IMG, figPicURL, FIGS_URL, LOADOUTS_URL, AF411_PATHS_URL, AF411_PATHS_CACHE_KEY, KIDS_CORE_KEY,
   CUSTOM_FIGS_KEY, PACKS_KEY, CACHE_KEY, LOADOUTS_CACHE_KEY, CACHE_TTL,
   LINES, FACTIONS, CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES,
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX,
@@ -295,7 +295,24 @@ function applyPacks() {
     if (f.source !== 'custom-local') continue;
     if (/^packart:/.test(f.image || '')) f._art = f.image.slice('packart:'.length);
     if (f._art) f.image = packArtURL(f._art);
+    // v8.92: and one that shows a catalog figure's picture follows it when that is replaced.
+    const o = !f._art && f.image && f.variantOf ? figById(f.variantOf) : null;
+    if (o?.pic && o.image && f.image.split('?')[0] === o.image.split('?')[0]) f.image = o.image;
   }
+}
+
+// v8.92: once a replaced picture is saved on this phone, the one it replaced goes.
+async function _tidyOldPics() {
+  const now = new Map(S.figs.filter(f => f.pic && f.image?.includes('?v=')).map(f => [f.image.split('?')[0], f.image]));
+  if (!now.size || !('caches' in window)) return;
+  try {
+    const c = await caches.open('motu-vault-images');   // IMG_CACHE in sw.js
+    const urls = (await c.keys()).map(r => r.url), have = new Set(urls);
+    for (const u of urls) {
+      const cur = now.get(u.split('?')[0]);
+      if (cur && u !== cur && have.has(cur)) await c.delete(u, { ignoreVary: true });
+    }
+  } catch {}
 }
 
 // ── Installing packs ──
@@ -1000,7 +1017,8 @@ async function fetchFigs(manual = false, firstLoad = false) {
         image: f.slug ? `${IMG}/${f.slug}.jpg` : (f.image || ''),
       })).filter(f => !remoteIds.has(f.id));
 
-      const hydrated = remote.map(f => ({...f, image: f.slug ? `${IMG}/${f.slug}.jpg` : ''}));
+      const hydrated = remote.map(f => ({...f, image: figPicURL(f)}));   // v8.92
+      setTimeout(_tidyOldPics, 15000);
       // Only flag as new if we had a previous catalog loaded (not first boot)
       if (prevIds.size > 100) {
         const freshIds = [];

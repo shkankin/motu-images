@@ -15,7 +15,7 @@ document.addEventListener('error', e => {
 }, true);
 
 import { hydrate, bigGet, bigPatch, idbAvailable, readFailed, readFresh, seqOf, journalRecover, journalWrite, journalClearOwn, onRemoteWrite } from './idb-store.js';
-import { SUBLINES } from './state.js';
+import { SUBLINES, figPicURL } from './state.js';
 
 // ── Constants (mirror state.js) ──────────────────────────────────────
 const ROOT = 'https://raw.githubusercontent.com/shkankin/motu-images/main';
@@ -267,7 +267,7 @@ function rowHTML(f){
   const opts = ['<option value="">—</option>'].concat(
     STATUSES.map(st => `<option value="${st}"${st===s?' selected':''}>${STATUS_LABEL[st]}</option>`)).join('');
   const img = f.slug
-    ? `<img class="thumb" loading="lazy" src="${IMG}/${esc(f.slug)}.jpg" alt="" data-fallback="thumb ph">`
+    ? `<img class="thumb" loading="lazy" src="${esc(figPicURL(f))}" alt="" data-fallback="thumb ph">`
     : `<span class="thumb ph">—</span>`;
   const sub = sublineOf(f);
   return `<tr data-id="${esc(f.id)}"${s?` data-status="${s}"`:''}>
@@ -409,7 +409,7 @@ function decodeShareURL(hash){
 
 function sharedCardHTML(f, owned, note, targetPrice){
   const img = f.slug
-    ? `<img class="shared-thumb" loading="lazy" src="${IMG}/${esc(f.slug)}.jpg" alt="" data-fallback="shared-thumb ph">`
+    ? `<img class="shared-thumb" loading="lazy" src="${esc(figPicURL(f))}" alt="" data-fallback="shared-thumb ph">`
     : `<span class="shared-thumb ph">—</span>`;
   const sub = sublineOf(f);
   const lnName = lineName(f.line);
