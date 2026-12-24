@@ -173,7 +173,8 @@ const OPTIONAL_ACCESSORIES = new Set([
 //     theme: pearl, gold and rose).
 // v8.89: community packs whose header art the app has itself (images/<lineId>-hero.webp and
 // <lineId>.webp), so it shows whichever copy of the pack is installed. Art in the pack wins.
-const PACK_HEADERS = new Set(['pack-golden-girl', 'pack-galaxy-warriors', 'pack-flip-or']);
+const PACK_HEADERS = new Set(['pack-golden-girl', 'pack-galaxy-warriors', 'pack-flip-or',
+  'pack-legends-of-dragonore', 'pack-warriors-of-the-galaxy', 'pack-warrior-beasts', 'pack-warlord']);   // v8.91: the last four
 const THEMES = {
   // v7.72: display name "Snake Mountain" -> "Grayskull" (second rename of
   // this slot; v6.97 was "Eternia" -> "Snake Mountain"). Key stays `eternia`
@@ -253,6 +254,7 @@ const SUBLINES = {
     {key:'creatures',label:'Creatures',groups:['Creatures']},
     {key:'vehicles',label:'Vehicles & Playsets',groups:['Vehicles & Playsets']},
     {key:'stactions',label:'Stactions',groups:['Stactions']},   // v8.65
+    {key:'busts',label:'Busts',groups:['Busts']},   // v8.91: NECA's mini and micro busts
   ],
   // v7.83: ReAction added. Super7's 3.75" retro-Kenner MOTU line (waves 1-6,
   // 2015-2019, plus blind boxes, con exclusives and regional cards). It is a

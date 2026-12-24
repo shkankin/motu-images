@@ -408,7 +408,7 @@ function showUpdateBanner(version) {
 function figA11yLabel(f, c) {
   const parts = [f.name];
   if (f.line) parts.push(ln(f.line));
-  if (f.wave) parts.push('wave ' + f.wave);
+  if (f.wave) parts.push(/^\d/.test(f.wave) ? 'wave ' + f.wave : f.wave);
   const st = c && c.status ? STATUS_LABEL[c.status] : null;
   parts.push(st || 'not in collection');
   const verb = S.selectMode
@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.90</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.91</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1568,7 +1568,7 @@ function renderFigRow(f, standalone = false) {
           const parts = [];
           if (S.search) parts.push(`<span class="line-name">${esc(ln(f.line))}</span>`);
           if (f.group && !inSub) parts.push(`<span class="group-name">${esc(f.group)}</span>`);
-          if (f.wave) parts.push(`<span>W${esc(f.wave)}</span>`);
+          if (f.wave) parts.push(`<span>${/^\d/.test(f.wave) ? 'W' : ''}${esc(f.wave)}</span>`);   // v8.91: "SDCC", not "WSDCC"
           if (f.year) parts.push(`<span>${esc(f.year)}</span>`);
           return parts.join('<span> · </span>');
         })()}${nVars ? '</span>' : ''}
@@ -2809,7 +2809,7 @@ function printChecklist() {
     const c = S.coll[f.id], st = c?.status || '';
     const have = st === 'owned' || st === 'for-sale';
     const n = have ? entryCopyCount(c) : 0;
-    const meta = [n > 1 ? '×' + n : '', f.wave ? 'W' + f.wave : '', f.year || ''].filter(Boolean).join(' · ');
+    const meta = [n > 1 ? '×' + n : '', f.wave ? (/^\d/.test(f.wave) ? 'W' : '') + f.wave : '', f.year || ''].filter(Boolean).join(' · ');
     return `<div class="pc-row${have ? ' pc-have' : ''}"><span class="pc-box" aria-hidden="true">${have ? '✓' : ''}</span><span class="pc-name">${esc(f.name)}${STATUS[st] ? ` <em>${STATUS[st]}</em>` : ''}</span><span class="pc-meta">${esc(String(meta))}</span></div>`;
   };
   const filtered = filtersSet() ? ' · filtered' : '';

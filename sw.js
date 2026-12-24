@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.91 changelog:
+//   • CACHE bumped to v8.91. No service-worker logic change.
+//   • 200X: a Busts subline for NECA's mini and micro busts. The catalog gets their 11 busts and 23 Stactions with this version.
+//   • eBay searches for Stactions and busts say "neca" instead of "200x staction": eBay reads "staction" as "station", and few sellers write "200x".
+//   • Lists say "SDCC", not "WSDCC", for a figure whose wave is a show or a shop.
+//   • The other four community packs have a header picture too: Legends of Dragonore, Warriors of the Galaxy, Warrior Beasts and Lost World of the Warlord. It shows with any copy of the pack.
+//
 // v8.90 changelog:
 //   • CACHE bumped to v8.90. No service-worker logic change.
 //   • Manage Collections: importing community packs is the first thing on the screen now, with the link to Discord. It used to be below every line. The packs you have are still under the lines; "Your 3 packs" at the top takes you there.
@@ -3113,7 +3120,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.90';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.91';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

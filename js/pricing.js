@@ -594,7 +594,9 @@ const EBAY_SUBLINE = { 'action figures': '', 'vehicles & playsets': '', 'vehicle
   crossovers: '', 'vintage card back': '', none: '', 'designer & artist collaborations': '', 'fashion & collector dolls': '',
   'heroic warriors': '', 'evil warriors': '', 'evil horde': '', 'great rebellion': '', 'snake men': '', 'evil mutants': '', 'galactic protectors': '',
   'she-ra / princess of power': 'princess of power', 'motu x thundercats': 'thundercats', 'sketchbook series': 'sketchbook',
-  'commemorative series': 'commemorative', 'hot wheels & die-cast': 'hot wheels', 'cgi cartoon': 'cgi', ultimate: 'ultimates', stactions: 'staction' };
+  'commemorative series': 'commemorative', 'hot wheels & die-cast': 'hot wheels', 'cgi cartoon': 'cgi', ultimate: 'ultimates',
+  // v8.91: eBay takes "staction" for a misspelt "station" and hides listings; sellers write the maker's name.
+  stactions: 'neca', busts: 'neca' };
 const _ebayWords = t => String(t || '').replace(/\(([^)]*)\)/g, ' $1 ').replace(/[^\p{L}\p{N}'.-]+/gu, ' ').replace(/(^|\s)[-'.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 // v8.66 FIX: the figure's name for the price server, in plain lowercase letters.
 // It used to go by the id, and those of figures added by hand end in a random
@@ -612,7 +614,8 @@ export function ebaySubline(f) {
   return t && !said.includes(' ' + t + ' ') ? t : '';
 }
 export function ebayQuery(f) {
-  return ['motu', EBAY_LINE[f?.line] || '', ebaySubline(f), _ebayWords(f?.name)].filter(Boolean).join(' ');
+  const sub = ebaySubline(f);   // v8.91: few NECA sellers also write "200x" (Hordak: 267 listings without it, 15 with)
+  return ['motu', sub === 'neca' ? '' : EBAY_LINE[f?.line] || '', sub, _ebayWords(f?.name)].filter(Boolean).join(' ');
 }
 const EBAY_KIND = { sealed: ' (moc,carded,sealed,mib)', loose: ' loose' };
 function _ebaySearchUrl(f, kind) {
