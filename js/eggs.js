@@ -260,10 +260,10 @@ window.triggerHeManEgg = () => {
 // portal); swapping it for a Snake-Mountain-specific visual would be a separate
 // art change.
 // Trigger: title tap (Grayskull theme, key `eternia`). Unstable portal zaps open,
-// Orko materialises — hovers, looks around confused. v8.82 (owner): he no longer
-// takes Cringer's place in the header. He blows a bubble; as he vanishes in the
-// second flash it drifts up to the corner and closes around Cringer, who slowly
-// turns in it for the rest of the session. ~8.5s in all; a tap ends it early.
+// Orko materialises and hovers. v8.82 (owner): he no longer takes Cringer's place
+// in the header. v9.00 (owner): a bubble grows on his raised fingertip; as he
+// vanishes in the second flash it drifts up to the corner and closes around
+// Cringer, who slowly turns in it for the rest of the session. ~6s; a tap ends it.
 window.triggerEterniaEgg = () => {
   if (document.querySelector('.egg-overlay')) return;
   haptic && haptic(25);
@@ -283,9 +283,17 @@ window.triggerEterniaEgg = () => {
   const bubble = overlay.querySelector('.egg-bubble');
   const timers = [];
   let caught = false;
-  const close = () => { timers.forEach(clearTimeout); overlay.remove(); };
+  let raf = 0;
+  const close = () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); overlay.remove(); };
   const at = (x, y, s, sy = s) => `translate(${x - 60}px, ${y - 60}px) scale(${s}, ${sy})`;   // the bubble is 120px
-  const from = { x: innerWidth / 2, y: innerHeight / 2 + Math.min(innerWidth * .33, 150) };   // just under his hands
+  const SIZE = .7;
+  const tip = { x: 0, y: 0 };
+  const follow = () => {   // his fingertip, as he hovers
+    const r = overlay.querySelector('.egg-orko-icon').getBoundingClientRect();
+    tip.x = r.left + r.width * .064; tip.y = r.top + r.width * 1.519 * .312;
+    bubble.style.left = tip.x + 'px'; bubble.style.top = tip.y + 'px';
+    raf = requestAnimationFrame(follow);
+  };
 
   const wrap = () => {   // it closes around Cringer
     if (caught) return;
@@ -299,22 +307,27 @@ window.triggerEterniaEgg = () => {
     }
     haptic && haptic(12);
   };
-  timers.push(setTimeout(() => {   // he blows it
+  timers.push(setTimeout(() => {   // it grows, resting on his finger
+    follow();
+    const on = (s, sy = s) => at(0, -58 * sy, s, sy);
     bubble.animate([
-      { transform: at(from.x, from.y, .05), opacity: 0 },
-      { transform: at(from.x, from.y, .95, .8), opacity: 1, offset: .55 },
-      { transform: at(from.x, from.y - 6, .86, 1), opacity: 1, offset: .75 },
-      { transform: at(from.x, from.y - 10, .95), opacity: 1 },
-    ], { duration: 1200, easing: 'ease-out', fill: 'forwards' });
-  }, 4900));
-  timers.push(setTimeout(() => {   // and off it floats
+      { transform: on(.03), opacity: 0 },
+      { transform: on(.12), opacity: 1, offset: .12 },
+      { transform: on(SIZE * 1.06, SIZE * .92), opacity: 1, offset: .7 },
+      { transform: on(SIZE * .95, SIZE * 1.05), opacity: 1, offset: .86 },
+      { transform: on(SIZE), opacity: 1 },
+    ], { duration: 1400, easing: 'ease-out', fill: 'forwards' });
+  }, 2300));
+  timers.push(setTimeout(() => {   // off it floats, and he goes in the same frame as the flash
+    cancelAnimationFrame(raf);
+    overlay.classList.add('gone');
     const r = document.querySelector('.logo-wrap')?.getBoundingClientRect();
-    if (!r?.width) return close();   // the header isn't on screen
-    const to = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, dx = to.x - from.x, dy = to.y - from.y + 10;
-    const p = (x, y, s, sy) => ({ transform: at(from.x + dx * x, from.y - 10 + dy * y, s, sy), opacity: 1 });
-    bubble.animate([p(0, 0, .95), p(-.12, .3, .84, .8), p(.16, .62, .64, .68), p(.62, .88, .46, .44), p(1, 1, .35)],
+    if (!r?.width) { timers.push(setTimeout(close, 500)); return; }   // the header isn't on screen
+    const up = -58 * SIZE, dx = r.left + r.width / 2 - tip.x, dy = r.top + r.height / 2 - tip.y - up;
+    const p = (x, y, s, sy) => ({ transform: at(dx * x, up + dy * y, s, sy), opacity: 1 });
+    bubble.animate([p(0, 0, SIZE), p(-.14, .3, .66, .62), p(.16, .62, .53, .57), p(.62, .88, .43, .41), p(1, 1, .35)],
       { duration: 1900, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => { wrap(); close(); };
-  }, 6350));
+  }, 4000));
   overlay.addEventListener('click', close, { once: true });
 };
 // AF411 URL: /masters-of-the-universe/{line}/{group-slug}/{figure-slug}.php

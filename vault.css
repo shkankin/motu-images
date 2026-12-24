@@ -3002,15 +3002,16 @@ details.more-details[open] { padding-bottom: 12px; }
   100%  { opacity: 0; }
 }
 
-/* Second flash — fires as Orko vanishes (orkoLook ends at 0.45+3.4=3.85s) */
+/* Second flash. v9.00: eggs.js adds .gone, which starts it and hides Orko at once. */
 .egg-orko-flash2 {
   position: absolute; inset: 0;
   pointer-events: none;
   background: #fff;
   opacity: 0;
   z-index: 1;
-  animation: orkoScreenFlash2 0.5s ease-out 6.2s forwards;
 }
+.gone .egg-orko-flash2 { animation: orkoScreenFlash2 0.5s ease-out forwards; }
+.gone .egg-orko-wrap { visibility: hidden; }
 @keyframes orkoScreenFlash2 {
   0%   { opacity: 0.9; }
   100% { opacity: 0; }
@@ -3036,64 +3037,16 @@ details.more-details[open] { padding-bottom: 12px; }
   100% { margin-left: 0px; }
 }
 
-/* Orko img — handles look (scaleX) + fade in/out.
-   Total: 5.8s with 0.45s delay → ends at 6.25s. Flash at 6.3s.
-   Beat map (anim-relative seconds):
-   0.0–0.35  fade in, facing right
-   0.35–1.8  One direction ...... (long comfortable hold)
-   1.8       Flip
-   1.8–2.8   ... holds
-   2.8       Flip
-   2.8–3.6   .. holds
-   3.6       flip
-   3.6–4.1   . holds
-   4.1       flip
-   4.1–4.5   . holds
-   4.5       flip
-   4.5–4.8   , holds
-   4.8       flip ← last
-   4.8–5.1   brief pause
-   5.1–5.8   fade out → flash */
+/* Orko img — fades in at the portal; his raised finger casts the bubble (eggs.js). */
 .egg-orko-icon {
   display: block;
   width: 44vw; max-width: 200px;
   transform-origin: center center;
   filter: drop-shadow(0 0 24px rgba(100,180,255,0.8)) drop-shadow(0 0 60px rgba(100,180,255,0.4));
   opacity: 0;
-  animation: orkoLook 5.8s ease 0.45s forwards;
+  animation: orkoIn .35s ease .45s forwards;
 }
-@keyframes orkoLook {
-  0%    { opacity: 0;  transform: scaleX(1); }
-  6%    { opacity: 1;  transform: scaleX(1); }
-  /* One direction ...... */
-  31%   { opacity: 1;  transform: scaleX(1); }
-  /* Flip */
-  32%   { opacity: 1;  transform: scaleX(-1); }
-  /* ... holds */
-  48%   { opacity: 1;  transform: scaleX(-1); }
-  /* Flip */
-  49%   { opacity: 1;  transform: scaleX(1); }
-  /* .. holds */
-  62%   { opacity: 1;  transform: scaleX(1); }
-  /* flip */
-  63%   { opacity: 1;  transform: scaleX(-1); }
-  /* . holds */
-  70%   { opacity: 1;  transform: scaleX(-1); }
-  /* flip */
-  71%   { opacity: 1;  transform: scaleX(1); }
-  /* . holds */
-  78%   { opacity: 1;  transform: scaleX(1); }
-  /* flip */
-  79%   { opacity: 1;  transform: scaleX(-1); }
-  /* , holds */
-  83%   { opacity: 1;  transform: scaleX(-1); }
-  /* flip — last */
-  84%   { opacity: 1;  transform: scaleX(1); }
-  /* brief pause */
-  88%   { opacity: 1;  transform: scaleX(1); }
-  /* fade to flash */
-  100%  { opacity: 0;  transform: scaleX(1); }
-}
+@keyframes orkoIn { to { opacity: 1; } }
 
 /* Orko bg removed — egg plays over live app background */
 

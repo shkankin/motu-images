@@ -3,6 +3,10 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v9.00 changelog:
+//   • CACHE bumped to v9.00. No service-worker logic change.
+//   • Orko (Grayskull title tap, owner): he hovers and casts the bubble from his raised fingertip, no more turning side to side, and he vanishes in the same frame as the white flash. About 6 seconds, was 8.5.
+//
 // v8.99 changelog:
 //   • CACHE bumped to v8.99. Service worker: desktop.html and js/desktop.js are stored with the app (SHELL), so the table view opens offline and always matches the app's version.
 //   • FIX (owner): a status picked above a list no longer follows you to other lines and sublines. Back brings it back on the list it was picked for.
@@ -3199,7 +3203,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.99';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v9.00';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
