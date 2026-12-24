@@ -4377,3 +4377,8 @@ body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; to
 .menu-ico { color: var(--acc); line-height: 0; }
 .menu-label { flex: 1; min-width: 0; }
 .menu-hint { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: var(--t3); }
+
+/* v8.85: a pack's buttons go under its name, which had a third of the row */
+.pack-row { flex-wrap: wrap; }
+.pack-row > div { flex: 1 1 100% !important; }
+.pack-row > button { flex: 1; }

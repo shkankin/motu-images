@@ -611,7 +611,7 @@ const OFFLINE_AVG_MB = 0.061;   // measured average catalog image (Oct 2026)
 function _offlineUrls(scope) {
   const urls = new Set();
   for (const f of S.figs) {
-    if (!f.image || figIsHidden(f)) continue;
+    if (!f.image || f.image.startsWith('blob:') || figIsHidden(f)) continue;   // v8.85: pack pictures are on the device already
     if (scope === 'mine' && !S.coll[f.id]?.status) continue;
     urls.add(f.image);
   }

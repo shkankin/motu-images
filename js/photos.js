@@ -610,6 +610,52 @@ const photoStore = {
   },
 };
 
+// § PACK-ART ── pictures that came with a line pack ─────────────────
+// v8.85: they are the pack's catalog pictures, not photos you took. They used
+// to be saved as your own: a camera badge on every figure, a place in every
+// backup, and a newer pack could not replace them. One per figure, a Blob in
+// IndexedDB under 'packart:<figId>'; data.js applyPacks() puts its URL in f.image.
+const _artKey = id => 'packart:' + id;
+const _artURLs = {};   // { figId: objectURL }
+const packArtURL = id => _artURLs[id] || '';
+const packArtBlob = id => (_artURLs[id] ? blobGet(_artKey(id)) : Promise.resolve(null));
+async function loadPackArt() {
+  try {
+    await Promise.all((await blobKeys('packart:')).map(async k => {
+      const b = await blobGet(k);
+      if (b?.size) _artURLs[k.slice('packart:'.length)] = URL.createObjectURL(b);
+    }));
+  } catch {}
+}
+async function dropPackArt(id) {
+  if (!_artURLs[id]) return;
+  URL.revokeObjectURL(_artURLs[id]);
+  delete _artURLs[id];
+  try { await blobDelete(_artKey(id)); } catch {}
+}
+// Saves a figure's pack picture. A copy of it among your own photos (from a pack
+// added before v8.85) goes, unless you gave it a label or tied it to a copy.
+async function setPackArt(id, bytes, label = '') {
+  const blob = new Blob([bytes], { type: 'image/jpeg' });
+  if (!(await blobPut(_artKey(id), blob))) return false;
+  if (_artURLs[id]) URL.revokeObjectURL(_artURLs[id]);
+  _artURLs[id] = URL.createObjectURL(blob);
+  const mine = S.customPhotos[id] || [], shown = S.defaultPhoto?.[id] ?? mine[0]?.n;
+  for (const p of [...mine]) {
+    if ((p.label && p.label !== label) || photoCopyOf(id, p.n) != null) continue;
+    const b = await readPhotoBlob(id, p.n);
+    if (!b || b.size !== bytes.length) continue;
+    const a = new Uint8Array(await b.arrayBuffer());
+    if (!a.every((x, i) => x === bytes[i])) continue;
+    await photoStore.remove(id, p.n);
+    if (shown === p.n) {
+      if (S.customPhotos[id]) S.defaultPhoto[id] = -1; else delete S.defaultPhoto[id];
+      store.set('motu-default-photo', S.defaultPhoto);
+    }
+  }
+  return true;
+}
+
 // § PHOTO-HANDLERS ── handlePhoto, removePhoto, openPhotoViewer, setDefaultPhoto, compressPhoto ──
 async function compressPhoto(file) {
   const objUrl = URL.createObjectURL(file);
@@ -1119,7 +1165,8 @@ window.openBarcodeScanner = async () => {
 
 // ── Exports ─────────────────────────────────────────────────
 export {
-  MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY, photoURLs, photoStore, _opfsReady, initOPFS, loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap, photoCopyOf, setPhotoCopy, getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap, compressPhoto, initPhotoViewerZoom
+  MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY, photoURLs, photoStore, _opfsReady, initOPFS, loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap, photoCopyOf, setPhotoCopy, getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap, compressPhoto, initPhotoViewerZoom,
+  loadPackArt, packArtURL, packArtBlob, setPackArt, dropPackArt,
 };
 
 // v7.73: maintenance bridges (delegate-handlers call window.*)

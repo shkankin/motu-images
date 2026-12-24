@@ -19,7 +19,7 @@ import {
   ln, normalize, esc, _clone, isSelecting,
 } from './state.js';
 import {
-  MAX_PHOTOS, photoStore, photoCopyOf,
+  MAX_PHOTOS, photoStore, photoCopyOf, packArtURL,
 } from './photos.js';
 import {
   figById, figIsHidden, setStatus, saveColl, flushAllPending,
@@ -87,9 +87,11 @@ window.useOriginalPhoto = (figId, on) => {
   const arr = store.get(CUSTOM_FIGS_KEY) || [];
   const entry = arr.find(x => x.id === figId || 'custom-' + x.id === figId);
   if (!entry || (on && !orig?.image)) return;
-  if (on) entry.image = orig.image; else delete entry.image;
+  const art = on && packArtURL(orig.id);   // v8.85: kept by name; its address is new at every launch
+  if (on) entry.image = art ? 'packart:' + orig.id : orig.image; else delete entry.image;
   store.set(CUSTOM_FIGS_KEY, arr);
   f.image = on ? orig.image : '';
+  if (art) f._art = orig.id; else delete f._art;
   render();
   window.toastAction(on ? `✓ Using ${orig.name}’s photo` : '✓ Original’s photo removed', 'Undo', () => window.useOriginalPhoto(figId, !on));
 };

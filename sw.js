@@ -3,6 +3,14 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.85 changelog:
+//   • CACHE bumped to v8.85. No service-worker logic change.
+//   • Pictures that come with a line pack are now that pack's catalog pictures. They used to be saved as your own photos: a camera badge on every figure, a place in every backup, and no way for a newer pack to replace them.
+//   • If you already had a pack's picture saved as your own photo, adding the pack again moves it over. Photos you took, labelled or tied to a copy stay yours.
+//   • Pick several pack files at once: one question for all of them. Files that aren't packs are named and skipped.
+//   • Backups list your packs but not their pictures. After restoring on a new phone, Manage Collections says which packs to import again.
+//   • Sharing a pack still includes its pictures. Import comes first under Community Packs, and each pack's buttons sit under its name.
+//
 // v8.84 changelog:
 //   • CACHE bumped to v8.84. Service-worker logic change (owner approved).
 //   • Tapping "tap to restart" now takes well under a second on any connection. It used to wait for every picture still downloading: 3 seconds on a mixed connection, 15 on a bad one, and for as long as it took if Offline Images was saving at the time.
@@ -3079,7 +3087,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.84';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.85';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

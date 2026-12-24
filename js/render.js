@@ -34,7 +34,7 @@ import {
   ln, normalize, esc, jsArg, isSelecting, _clone, getThemeTitles,
 } from './state.js';
 import {
-  MAX_PHOTOS, photoStore, photoURLs, photoCopyOf,
+  MAX_PHOTOS, photoStore, photoURLs, photoCopyOf, packArtURL,
   initPhotoViewerZoom,
 } from './photos.js';
 import {
@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.84</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.85</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1215,27 +1215,29 @@ function renderLinesGrid() {
   html += '<div class="when-unlocked">';
   html += `<div class="font-display text-dim text-upper" style="font-size:12px;margin:20px 20px 8px;letter-spacing:.06em">Community Packs</div>`;
   html += '<div class="reorder-list">';
+  // v8.85: Import first, so it doesn't end up below every pack you add
+  html += `<div class="reorder-item">
+    <div style="flex:1;min-width:0">
+      <div class="font-display" style="font-size:14px;color:var(--t1)">Import a pack</div>
+      <div class="text-sm text-dim" style="margin-top:2px">${packIds.length ? 'Add another community line from a pack file or bundle' : 'Add community lines from a pack .json or bundle .zip (shared on Discord)'}</div>
+      <div class="text-sm text-dim" style="margin-top:4px">From Discord: download the pack, then tap Import (you can pick several) — or Share the file to MOTU Collector.</div>
+    </div>
+    <button class="reorder-hide-btn" data-action="pack-import" aria-label="Import a line pack file">Import</button>
+    <input type="file" id="packFileInput" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
+  </div>`;
   packIds.forEach(pid => {
-    const pk = packs[pid];
-    html += `<div class="reorder-item" data-key="pack:${esc(pid)}">
+    const pk = packs[pid], pics = pk.figures.filter(f => packArtURL(f.id)).length;   // v8.85
+    html += `<div class="reorder-item pack-row" data-key="pack:${esc(pid)}">
       <div style="flex:1;min-width:0">
         <div class="font-display" style="font-size:14px;color:var(--t1)">${esc(pk.name)}</div>
-        <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
+        <div class="text-sm text-dim" style="margin-top:2px">v${pk.version} · ${pk.figures.length} figures${pics ? ` · ${pics} picture${pics === 1 ? '' : 's'}` : ''}${pk.author ? ` · by ${esc(pk.author)}` : ''}</div>
+        ${pk.pics && !pics ? `<div class="text-sm" style="margin-top:2px;color:var(--gold)">Its pictures aren’t on this device. Import the pack again to add them.</div>` : ''}
       </div>
       <button class="reorder-hide-btn" data-action="pack-edit" data-pack-id="${esc(pid)}" aria-label="Edit ${esc(pk.name)} pack">Edit</button>
       <button class="reorder-hide-btn" data-action="pack-export" data-pack-id="${esc(pid)}" aria-label="Export ${esc(pk.name)} pack">Share</button>
       <button class="reorder-hide-btn" data-action="pack-remove" data-pack-id="${esc(pid)}" aria-label="Remove ${esc(pk.name)} pack">Remove</button>
     </div>`;
   });
-  html += `<div class="reorder-item">
-    <div style="flex:1;min-width:0">
-      <div class="font-display" style="font-size:14px;color:var(--t1)">Import a pack</div>
-      <div class="text-sm text-dim" style="margin-top:2px">${packIds.length ? 'Add another community line from a pack file or bundle' : 'Add community lines from a pack .json or bundle .zip (shared on Discord)'}</div>
-      <div class="text-sm text-dim" style="margin-top:4px">From Discord: download the pack, then tap Import — or Share the file to MOTU Collector.</div>
-    </div>
-    <button class="reorder-hide-btn" data-action="pack-import" aria-label="Import a line pack file">Import</button>
-    <input type="file" id="packFileInput" accept="application/json,.json,application/zip,.zip,text/plain,.txt" style="display:none" data-change-action="handle-pack-file">
-  </div>`;
   html += '</div>';
   html += '</div>';
   return html;

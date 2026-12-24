@@ -34,6 +34,7 @@ import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journ
 import {
   MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY,
   photoStore, photoURLs, photoCopyOf, setPhotoCopy,
+  packArtURL, packArtBlob, setPackArt, dropPackArt,
   loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap,
   getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap,
 } from './photos.js';
@@ -235,6 +236,7 @@ function sanitizePack(raw) {
     author: String(raw.author || '').slice(0, 60),
     updated: String(raw.updated || '').slice(0, 20),
     notes: String(raw.notes || '').slice(0, 400),
+    pics: Math.min(2000, Math.max(0, Math.floor(Number(raw.pics) || 0))),   // v8.85: how many figures came with a picture
     line, sublines, figures,
   };
 }
@@ -279,7 +281,7 @@ function applyPacks() {
       // re-import. Art: explicit imageUrl wins, else repo art via slug.
       const { variantOf, variantName, ...pf } = f;
       added.push({ ...pf, source: 'pack:' + packId, slug: pf.slug || '',
-                   image: (pf.imageUrl && PACK_IMG_RE.test(pf.imageUrl) ? pf.imageUrl : '') || (pf.slug ? `${IMG}/${pf.slug}.jpg` : '') });   // v8.27 (#25): packs installed earlier too
+                   image: packArtURL(f.id) || (pf.imageUrl && PACK_IMG_RE.test(pf.imageUrl) ? pf.imageUrl : '') || (pf.slug ? `${IMG}/${pf.slug}.jpg` : '') });   // v8.27 (#25): packs installed earlier too
     }
   }
   if (added.length || kept.length !== S.figs.length) {
@@ -287,59 +289,137 @@ function applyPacks() {
     rebuildFigIndex();
     _derived.invalidate();
   }
+  // v8.85: a variant of yours that shows a pack figure's picture (handlers.js
+  // useOriginalPhoto) remembers whose it is, since its address changes each time.
+  for (const f of S.figs) {
+    if (f.source !== 'custom-local') continue;
+    if (/^packart:/.test(f.image || '')) f._art = f.image.slice('packart:'.length);
+    if (f._art) f.image = packArtURL(f._art);
+  }
 }
 
-// Install (or update) a pack from a parsed object. Returns true on success.
-async function importPackObject(raw, { confirmReplace = true, photoCount = 0 } = {}) {
+// ── Installing packs ──
+// v8.85: any number at once, with one question for all of them, and pictures go
+// in as the pack's catalog pictures (photos.js PACK-ART).
+// Reading a file gives { pack, pics, more } or { err }: `pics` holds each figure's
+// main picture, `more` any others it came with.
+function _checkPack(raw, entries) {
   const pack = sanitizePack(raw);
-  if (!pack) { toast('Not a valid line pack file'); return false; }
-  const packs = getPacks();
-  const existing = packs[pack.packId];
+  if (!pack) return { err: 'Not a valid line pack file' };
+  let meta = {};
+  if (entries?.['photos.json']) try { meta = JSON.parse(new TextDecoder().decode(entries['photos.json'])) || {}; } catch {}
+  const ids = new Set(pack.figures.map(f => f.id)), byFig = new Map();
+  for (const name of Object.keys(entries || {})) {
+    const m = name.match(/^photos\/photo-(.+)-(\d+)\.jpg$/);
+    if (!m || !ids.has(m[1])) continue;   // only THIS pack's namespace lands
+    const n = parseInt(m[2], 10);
+    if (!byFig.has(m[1])) byFig.set(m[1], []);
+    byFig.get(m[1]).push({ n, bytes: entries[name], label: String(meta.labels?.[m[1]]?.[n] || '').slice(0, 40) });
+  }
+  const pics = new Map(), more = new Map();
+  for (const [id, list] of byFig) {
+    list.sort((a, b) => a.n - b.n);
+    const main = list.find(p => p.n === meta.defaults?.[id]) || list[0], rest = list.filter(p => p !== main);
+    pics.set(id, main);
+    if (rest.length) more.set(id, rest);
+  }
+  if (pics.size) pack.pics = pics.size;
+  return { pack, pics, more };
+}
+
+async function _openPack(buf) {
+  let entries;
+  try { entries = await parseZip(buf); }
+  catch (e) {
+    const m = e && e.message;
+    return { err: m === 'unsupported zip compression' ? 'Zip was recompressed — share the original bundle'
+      : /^Zip /.test(m || '') ? `${m} — not imported` : 'Not a valid pack bundle' };   // v8.23 (#11)
+  }
+  if (!entries['pack.json']) return { err: 'No pack.json inside the zip' };
+  try { return _checkPack(JSON.parse(new TextDecoder().decode(entries['pack.json'])), entries); }
+  catch { return { err: 'Not a valid line pack file' }; }
+}
+
+const _count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+async function _installPacks(list, ask = true, skipped = []) {
+  const packs = getPacks(), was = id => packs[id];
+  const figN = list.reduce((s, x) => s + x.pack.figures.length, 0), picN = list.reduce((s, x) => s + (x.pics?.size || 0), 0);
+  const adds = _count(figN, 'figure') + (picN ? ` and ${_count(picN, 'picture')}` : '');
   // v8.23 (review #7): a NEW pack is confirmed too. A pack can arrive by the
   // Android share sheet (and so from a page that posts to the share target),
   // and it adds a whole line to the catalog.
-  if (confirmReplace) {
-    const by = pack.author ? ` by ${pack.author}` : '';
-    const msg = existing
-      ? `"${existing.name}" v${existing.version} is already installed. Replace it with v${pack.version}${by}? Your collection entries for its figures are kept.`
-      : `Install the pack "${pack.name}" v${pack.version}${by}? It adds a line with ${pack.figures.length} figure${pack.figures.length === 1 ? '' : 's'}${photoCount ? ` and ${photoCount} photo${photoCount === 1 ? '' : 's'}` : ''}. Only install packs from people you trust.`;
-    const ok = await (window.appConfirm
-      ? window.appConfirm(msg, { ok: existing ? 'Replace' : 'Install' })
-      : Promise.resolve(false));
+  if (ask) {
+    const one = list.length === 1 && list[0].pack, old = one && was(one.packId), by = one?.author ? ` by ${one.author}` : '';
+    const msg = old ? `"${old.name}" v${old.version} is already installed. Replace it with v${one.version}${by}? Your collection entries for its figures are kept.`
+      : one ? `Install the pack "${one.name}" v${one.version}${by}? It adds a line with ${adds}. Only install packs from people you trust.`
+      : `Install ${list.length} packs? ${list.map(({ pack: p }) => p.name + (was(p.packId) ? ` (replaces v${was(p.packId).version})` : '')).join(', ')}. That's ${adds}. What you own stays as it is. Only install packs from people you trust.`;
+    const skip = !skipped.length ? '' : ` Skipping ${skipped.length > 3 ? `${skipped.length} files that aren't packs` : `${skipped.join(', ')}: not ${skipped.length === 1 ? 'a pack' : 'packs'}`}.`;
+    const ok = await (window.appConfirm ? window.appConfirm(msg + skip, { ok: old ? 'Replace' : 'Install' }) : Promise.resolve(false));
     if (!ok) return false;
   }
-  packs[pack.packId] = pack;
+  if (picN > 300) toast('Adding pictures…');
+  const updated = list.length === 1 && !!was(list[0].pack.packId);
+  let saved = 0;
+  for (const { pack, pics, more } of list) {
+    const ids = new Set(pack.figures.map(f => f.id));
+    for (const f of was(pack.packId)?.figures || []) if (!ids.has(f.id)) await dropPackArt(f.id);
+    for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label)) saved++;
+    // Any further pictures go with your photos, as before: only where you have none.
+    for (const [id, rest] of more || []) {
+      if (S.customPhotos[id]?.length) continue;
+      for (const p of rest.slice(0, MAX_PHOTOS)) await photoStore.add(id, new Blob([p.bytes], { type: 'image/jpeg' }), p.label);
+      if (S.customPhotos[id]?.length && S.defaultPhoto[id] == null) { S.defaultPhoto[id] = -1; store.set('motu-default-photo', S.defaultPhoto); }   // the pack's own choice stays the main one
+    }
+    packs[pack.packId] = pack;
+  }
   bigSet(PACKS_KEY, packs);
   applyPacks();
   render();
-  toast(`✓ ${existing ? 'Updated' : 'Installed'} — "${pack.name}" (${pack.figures.length} figures)`);
+  const what = _count(figN, 'figure') + (saved ? `, ${_count(saved, 'picture')}` : '');
+  toast(saved < picN ? `⚠ Added, but ${_count(picN - saved, 'picture')} couldn't be saved. Your storage may be full.`
+    : list.length > 1 ? `✓ Installed ${list.length} packs (${what})` : `✓ ${updated ? 'Updated' : 'Installed'} — "${list[0].pack.name}" (${what})`);
   return true;
+}
+
+// Install (or update) a pack from a parsed object. Returns true on success.
+async function importPackObject(raw, { confirmReplace = true } = {}) {
+  const x = _checkPack(raw);
+  if (x.err) { toast(x.err); return false; }
+  return _installPacks([x], confirmReplace);
 }
 
 // Hidden-file-input handler (Manage Collections → Community Packs).
 async function handlePackFile(el) {
-  const file = el && el.files && el.files[0];
+  const files = [...(el?.files || [])];
   if (el) el.value = '';   // allow re-selecting the same file
-  if (!file) return;
-  await importPackFromFile(file);
+  if (files.length) await importPackFiles(files);
 }
 
 // v8.20: one content-sniffing import for every way a pack file arrives
 // (file picker, Android share sheet). Detected by content, never by
 // extension — a pack shared through the share sheet arrives as .txt.
-async function importPackFromFile(file) {
-  // v8.23 (review #11): the picker read any file whole, however big.
-  if (!file || file.size > ZIP_MAX_BYTES) { toast('That file is too large to be a pack'); return; }
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  if (head[0] === 0x50 && head[1] === 0x4b) {   // 'PK'
-    await importPackBundle(await file.arrayBuffer());
-    return;
+async function importPackFiles(files) {
+  const got = new Map(), bad = [];
+  let left = ZIP_MAX_TOTAL;   // v8.85: for the whole selection
+  for (const file of files) {
+    let x;
+    // v8.23 (review #11): the picker read any file whole, however big.
+    if (!file || file.size > Math.min(ZIP_MAX_BYTES, left)) x = { err: 'That file is too large to be a pack' };
+    else {
+      left -= file.size;
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      if (head[0] === 0x50 && head[1] === 0x4b) x = await _openPack(await file.arrayBuffer());   // 'PK'
+      else try { x = _checkPack(JSON.parse(await file.text())); } catch { x = { err: 'Not a valid line pack file' }; }
+    }
+    if (x.err) { bad.push({ name: String(file?.name || 'A file').slice(0, 60), err: x.err }); continue; }
+    const same = got.get(x.pack.packId);   // two versions of one pack: the newer
+    if (!same || x.pack.version >= same.pack.version) got.set(x.pack.packId, x);
   }
-  let raw;
-  try { raw = JSON.parse(await file.text()); }
-  catch { toast('Not a valid line pack file'); return; }
-  await importPackObject(raw);
+  if (got.size) return _installPacks([...got.values()], true, bad.map(b => b.name));
+  toast(bad.length > 1 ? `None of those ${bad.length} files is a line pack` : bad[0].err);
+  return false;
 }
+const importPackFromFile = file => importPackFiles([file]);
 
 // v8.20: Android "Share → MOTU Collector". sw.js parks the shared file in
 // the SHARE_INBOX cache and redirects here with ?action=import-shared.
@@ -388,6 +468,7 @@ async function removePack(packId) {
   if (!ok) return;
   delete packs[packId];
   bigSet(PACKS_KEY, packs);
+  for (const f of pack.figures) await dropPackArt(f.id);   // v8.85
   applyPacks();
   render();
   toast(`✓ Pack removed — "${pack.name}"`);
@@ -530,7 +611,7 @@ async function exportPackBundle(packId) {
   // toast cheerfully reported the reduced count, so a total failure looked
   // like "you have no photos" (root cause was the connect-src CSP gap — see
   // motu-vault.html). Silence here is what made that bug invisible.
-  let unreadable = 0;
+  let unreadable = 0, withPic = 0;
   for (const f of baked.figures) {
     const indexed = (S.customPhotos?.[f.id] || []).length;
     const shots = await photoStore.getAllAsBlobs(f.id);
@@ -545,7 +626,18 @@ async function exportPackBundle(packId) {
     // wasn't in the zip — the breadcrumb that exposed the CSP bug.
     const def = S.defaultPhoto?.[f.id];
     if (def != null && shots.some(sh => sh.n === def)) defaults[f.id] = def;
+    // v8.85: the pack's own picture goes along, as the main one unless a photo of yours is.
+    const art = await packArtBlob(f.id);
+    if (art) {
+      let n = 0;
+      while (shots.some(sh => sh.n === n)) n++;
+      entries.push({ name: `photos/photo-${f.id}-${n}.jpg`, blob: art });
+      if (shots.length && defaults[f.id] == null) defaults[f.id] = def === -1 ? n : shots[0].n;
+    }
+    if (art || shots.length) withPic++;
   }
+  baked.pics = withPic;   // read again when it's added, or restored without them
+  entries[0].blob = new Blob([JSON.stringify(baked, null, 2)], { type: 'application/json' });
   if (Object.keys(labels).length || Object.keys(defaults).length) {
     entries.push({ name: 'photos.json', blob: new Blob([JSON.stringify({ labels, defaults })], { type: 'application/json' }) });
   }
@@ -560,61 +652,10 @@ async function exportPackBundle(packId) {
     : `✓ Bundle exported — pack + ${nPhotos} photo${nPhotos === 1 ? '' : 's'}`);
 }
 
-// Import a bundle's photo entries. Non-clobber: only figures that have
-// NO photos yet receive them (same stance as backup customs/packs — the
-// device's own photos are never displaced by an import).
-async function _importBundlePhotos(entries, pack) {
-  let added = 0;
-  let meta = { labels: {}, defaults: {} };
-  if (entries['photos.json']) {
-    try { meta = JSON.parse(new TextDecoder().decode(entries['photos.json'])); } catch {}
-  }
-  const packIds = new Set((pack.figures || []).map(f => f.id));
-  const byFig = {};
-  for (const name of Object.keys(entries)) {
-    const m = name.match(/^photos\/photo-(.+)-(\d+)\.jpg$/);
-    if (!m || !packIds.has(m[1])) continue;   // only THIS pack's namespace lands
-    (byFig[m[1]] = byFig[m[1]] || []).push({ n: parseInt(m[2], 10), bytes: entries[name] });
-  }
-  for (const figId of Object.keys(byFig)) {
-    if (S.customPhotos[figId]?.length) continue;   // device photos win
-    byFig[figId].sort((a, b) => a.n - b.n);
-    for (const ph of byFig[figId].slice(0, MAX_PHOTOS)) {
-      const label = meta.labels?.[figId]?.[ph.n] || '';
-      const n = await photoStore.add(figId, new Blob([ph.bytes], { type: 'image/jpeg' }), label);
-      if (n >= 0) added++;
-    }
-    const def = meta.defaults?.[figId];
-    if (def != null && S.defaultPhoto[figId] == null && S.customPhotos[figId]?.some(p => p.n === def)) {
-      S.defaultPhoto[figId] = def;
-    }
-  }
-  if (added) store.set('motu-default-photo', S.defaultPhoto);
-  return added;
-}
-
 async function importPackBundle(buf) {
-  let entries;
-  try { entries = await parseZip(buf); }
-  catch (e) {
-    const m = e && e.message;
-    toast(m === 'unsupported zip compression' ? 'Zip was recompressed — share the original bundle'
-      : /^Zip /.test(m || '') ? `${m} — not imported` : 'Not a valid pack bundle');   // v8.23 (#11)
-    return false;
-  }
-  if (!entries['pack.json']) { toast('No pack.json inside the zip'); return false; }
-  let raw;
-  try { raw = JSON.parse(new TextDecoder().decode(entries['pack.json'])); }
-  catch { toast('Not a valid line pack file'); return false; }
-  const photoCount = Object.keys(entries).filter(n => n.startsWith('photos/')).length;
-  const ok = await importPackObject(raw, { photoCount });   // v8.23 (#7)
-  if (!ok) return false;
-  const pack = getPacks()[sanitizePack(raw)?.packId];
-  if (pack) {
-    const added = await _importBundlePhotos(entries, pack);
-    if (added) { render(); toast(`✓ ${added} photo${added === 1 ? '' : 's'} imported`); }
-  }
-  return true;
+  const x = await _openPack(buf);
+  if (x.err) { toast(x.err); return false; }
+  return _installPacks([x]);
 }
 
 // ── Pack mutation API (Edit Pack sheet) ──
@@ -689,6 +730,7 @@ async function packRemoveFigure(packId, figId) {
   const ok = await (window.appConfirm ? window.appConfirm(msg, { danger: true, ok: 'Remove' }) : Promise.resolve(true));
   if (!ok) return;
   pack.figures = pack.figures.filter(f => f.id !== figId);
+  await dropPackArt(figId);   // v8.85
   _savePack(packId, pack);
 }
 

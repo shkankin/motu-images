@@ -769,7 +769,7 @@ function renderWantListViewSheet() {
   // and HTML-escape what we keep so it can't break out of the src attribute.
   const safeImgSrc = (u) => {
     const s = String(u || '');
-    return /^(https?:|data:image\/)/i.test(s) ? esc(s) : '';
+    return /^(https?:|data:image\/|blob:)/i.test(s) ? esc(s) : '';
   };
   // v7.59: catalog figures get their real catalog image (custom figures
   // keep their own f.image), and tapping any thumbnail opens a full-size

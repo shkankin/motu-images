@@ -19,7 +19,7 @@ import { S, store, CACHE_KEY, LOADOUTS_CACHE_KEY, AF411_PATHS_CACHE_KEY, CACHE_T
 import { hydrate as idbHydrate, bigGet, readFailed, openFailed, onPersistFail, seqOf, journalRecover } from './idb-store.js';
 import {
   initOPFS, loadPhotoLabels, loadPhotoCopyMap,
-  photoStore, _opfsReady,
+  photoStore, _opfsReady, loadPackArt,
 } from './photos.js';
 import {
   loadOverrides, applyOverrides, fetchFigs, migrateColl, moveOrderedFromNotes,
@@ -226,7 +226,7 @@ async function init() {
     else store.set('motu-photomig-done', 1);
   }
   // Load all photos into URL cache (OPFS + localStorage fallback)
-  await photoStore.loadAll();
+  await Promise.all([photoStore.loadAll(), loadPackArt()]);   // v8.85: and pack pictures
   // Load cached figs (already hydrated into the mirror in the unified
   // idbHydrate() call near the top of boot — see v6.96 note above).
   const cached = bigGet(CACHE_KEY);
