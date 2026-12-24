@@ -787,7 +787,7 @@
 
 <script>
 // ── Editor Version ──────────────────────────────────────────────────
-const EDITOR_VERSION = 'v1.50.2';   // v1.50.2: 200X Busts subline. v1.50.1: 200X Stactions subline. v1.50.0: 💡 Suggestions tab — data the retail watch (scripts/sync_retail.py) found for catalog figures, with Accept/Dismiss per value and one Commit; pending figures from a store show the listing, look-alikes and a 'pick a line' choice; a figure with no line can't be approved, an empty Line or Faction no longer shows as the first choice, and the commit log no longer reopens over the Commit button.
+const EDITOR_VERSION = 'v1.51.0';   // v1.51.0: a replaced picture reaches phones that saved the old one: the figure gets a stamp (`pic`) the app puts on the picture's address, so a photo-only commit writes figures.json too; cards keep showing the new picture after a commit. v1.50.2: 200X Busts subline. v1.50.1: 200X Stactions subline. v1.50.0: 💡 Suggestions tab — data the retail watch (scripts/sync_retail.py) found for catalog figures, with Accept/Dismiss per value and one Commit; pending figures from a store show the listing, look-alikes and a 'pick a line' choice; a figure with no line can't be approved, an empty Line or Faction no longer shows as the first choice, and the commit log no longer reopens over the Commit button.
 // prev: v1.49.0   // v1.49.0: the field you're typing in stays above the phone keyboard — the keyboard shrinks the page (interactive-widget=resizes-content), the bottom Commit bar steps aside while it's up, and a field it still covers is scrolled into view.
 // prev: v1.48.0   // v1.48.0: lists sort by name (Loadouts went year → wave → name, so later waves restarted at A); a figure's accessories open collapsed with Find ready; picking a pill from a Find search clears the box and keeps it focused for the next one.
 // prev: v1.47.0   // v1.47.0: None/✓ checklist marks are saved in loadouts.json with the next Commit (they stayed in one browser before), so they show on every device; marks already set on a device are brought into that commit.
@@ -1205,6 +1205,9 @@ function _makeManualId(name) {
 //   { dataUrl, mime, ext, size, name }
 // Cleared at commit success.
 const pendingImages = {};
+// v1.51.0: pictures this tab committed. GitHub's cache hands out the old one for
+// some minutes, and the card (and the crop tool) went back to it after a commit.
+const committedPics = {};
 
 function afImageChange(ev) {
   const file = ev.target.files && ev.target.files[0];
@@ -1326,7 +1329,7 @@ function _imageFileToJpeg(file) {
 function figImgBlock(f) {
   const id = esc(f.id);
   const staged = pendingImages[f.id];
-  const src = staged ? staged.dataUrl : (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
+  const src = staged ? staged.dataUrl : committedPics[f.id] || (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
   const canUpload = !!f.slug;
   return `
       <img id="cardimg-${id}"${src ? ` src="${esc(src)}"` : ' style="display:none"'} onerror="this.style.display='none';var p=document.getElementById('noimg-${id}');if(p)p.style.display='';var c=document.getElementById('cropbtn-${id}');if(c)c.style.display='none'">
@@ -1372,7 +1375,7 @@ let _crop = null;        // { img, w, h, x, y, cw, ch, bg, data, onApply, drag }
 async function openCropForFig(figId) {
   const fig = pendingFigs.find(f => f.id === figId) || manualFigs.find(f => f.id === figId) || approvedFigs.find(f => f.id === figId);
   if (!fig || !fig.slug) { alert('This figure has no slug, so its photo cannot be saved.'); return; }
-  let src = pendingImages[figId] && pendingImages[figId].dataUrl;
+  let src = (pendingImages[figId] && pendingImages[figId].dataUrl) || committedPics[figId];
   if (!src) src = await _fetchPhotoObjectUrl(fig.slug);
   if (!src) { alert("Couldn't load this figure's photo to edit."); return; }
   _openCrop(src, fig.name || fig.id, (dataUrl, size) => {
@@ -2941,7 +2944,7 @@ function _loRowHtml(f) {
   const panel = open ? renderAccessoriesPanel(f.id, figAccessories[f.id] || (figAccessories[f.id] = [])) : '';
   const st = loState(f.id);
   const staged = pendingImages[f.id];
-  const src = staged ? staged.dataUrl : (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
+  const src = staged ? staged.dataUrl : committedPics[f.id] || (f.slug ? `${RAW_IMG}/${f.slug}.jpg` : '');
   return `<div class="lo-row${open ? ' open' : ''}${loChanged(f.id) ? ' changed' : ''}" data-id="${esc(f.id)}">
     <div class="lo-head" onclick="loToggle(${idJs})">
       ${src ? `<img class="lo-thumb" loading="lazy" alt="" src="${esc(src)}" onerror="this.style.visibility='hidden'">` : '<span class="lo-thumb"></span>'}
@@ -4074,6 +4077,11 @@ function buildPayloads(server) {
     if (!existingIds.has(f.id)) merged.push(f);
   }
 
+  // v1.51.0: a new picture for a figure that's already in the catalog.
+  const inCatalog = new Set(baseFigs.map(f => f.id));
+  const stamp = Date.now().toString(36);
+  merged.forEach((f, i) => { if (pendingImages[f.id] && inCatalog.has(f.id)) merged[i] = { ...f, pic: stamp }; });
+
   const lineOrder = Object.fromEntries(LINES.map((l, i) => [l.id, i]));
   merged.sort((a, b) => {
     const la = lineOrder[a.line] ?? 99, lb = lineOrder[b.line] ?? 99;
@@ -4325,7 +4333,8 @@ async function _doCommit(token) {
   // v1.46.0: figures.json is only written when a figure itself changes. A
   // loadout-, photo- or subline-only commit used to rewrite it from this
   // tab's copy as well.
-  const figChange = pre.approvedNew.length > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || fieldEdited > 0;
+  const figChange = pre.approvedNew.length > 0 || deletedFigs.size > 0 || manualFigs.length > 0 || fieldEdited > 0
+    || approvedFigs.some(f => pendingImages[f.id] && !deletedFigs.has(f.id));   // v1.51.0: the picture's stamp
   const parts = [];
   if (pre.approvedNew.length) parts.push(`+${pre.approvedNew.length} figures`);
   if (pre.rejectedNew.length) parts.push(`-${pre.rejectedNew.length} rejected`);
@@ -4468,28 +4477,6 @@ async function _doCommit(token) {
 
     // Create blobs — hard abort on any failure
     const treeItems = [];
-    for (const [filename, data] of fileList) {
-      _commitLog('dim', `  Uploading ${filename}…`);
-      const content = JSON.stringify(data, null, 2);
-      let blobRes;
-      try {
-        blobRes = await fetch(`${api}/git/blobs`, {
-          method: 'POST', headers,
-          body: JSON.stringify({ content, encoding: 'utf-8' }),
-        });
-      } catch (netErr) {
-        throw new Error(`Network error on ${filename}: ${netErr.message}`);
-      }
-      if (!blobRes.ok) {
-        const errBody = await blobRes.text().catch(() => '');
-        throw new Error(`${filename} upload failed (${blobRes.status}): ${errBody.slice(0,200)}`);
-      }
-      const { sha } = await blobRes.json();
-      if (!sha) throw new Error(`No sha for ${filename} — aborting`);
-      treeItems.push({ path: filename, mode: '100644', type: 'blob', sha });
-      _commitLog('ok', `  ✓ ${filename}`);
-    }
-
     const uploadedImageIds = [];
     for (const [id, img] of imagesToUpload) {
       _commitLog('dim', `  Uploading image ${img.filename}…`);
@@ -4513,6 +4500,30 @@ async function _doCommit(token) {
       treeItems.push({ path: img.filename, mode: '100644', type: 'blob', sha });
       uploadedImageIds.push(id);
       _commitLog('ok', `  ✓ ${img.filename} (${_fmtSize(img.size)})`);
+    }
+
+    // v1.51.0: the pictures go up first, so the stamp is not older than the last of them.
+    { const stamp = Date.now().toString(36), up = new Set(uploadedImageIds); for (const f of merged) if (f.pic && up.has(f.id)) f.pic = stamp; }
+    for (const [filename, data] of fileList) {
+      _commitLog('dim', `  Uploading ${filename}…`);
+      const content = JSON.stringify(data, null, 2);
+      let blobRes;
+      try {
+        blobRes = await fetch(`${api}/git/blobs`, {
+          method: 'POST', headers,
+          body: JSON.stringify({ content, encoding: 'utf-8' }),
+        });
+      } catch (netErr) {
+        throw new Error(`Network error on ${filename}: ${netErr.message}`);
+      }
+      if (!blobRes.ok) {
+        const errBody = await blobRes.text().catch(() => '');
+        throw new Error(`${filename} upload failed (${blobRes.status}): ${errBody.slice(0,200)}`);
+      }
+      const { sha } = await blobRes.json();
+      if (!sha) throw new Error(`No sha for ${filename} — aborting`);
+      treeItems.push({ path: filename, mode: '100644', type: 'blob', sha });
+      _commitLog('ok', `  ✓ ${filename}`);
     }
 
     if (treeItems.length !== fileList.length + imagesToUpload.length) {
@@ -4543,7 +4554,7 @@ async function _doCommit(token) {
     // v1.11: commit succeeded — release the staged images we just uploaded
     // so future commits don't re-send them (and so they stop sitting in
     // memory).
-    for (const id of uploadedImageIds) delete pendingImages[id];
+    for (const id of uploadedImageIds) { committedPics[id] = pendingImages[id]?.dataUrl; delete pendingImages[id]; }
     _afterCommit(built, sent);   // v1.46.0
 
     _commitLog('ok', `✓ Committed ${treeItems.length} file(s) — ${newCommitSha.slice(0,7)}`);
