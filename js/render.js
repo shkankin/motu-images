@@ -149,7 +149,18 @@ function haptic(ms = 15) {
 // Tab handling (handlers.js). Without stopping propagation, one Escape would
 // cancel the dialog AND close the sheet underneath it, and the two Tab traps
 // would fight over focus.
+// v8.96: Back closes the question on top (handlers.js). Not in its first moments:
+// that's the step of a sheet the app itself just closed.
+const _dialogs = [];
+window.cancelDialog = () => {
+  const d = _dialogs[_dialogs.length - 1];
+  if (!d || performance.now() - d.at < 400) return false;
+  d.cancel();
+  return true;
+};
 function _wireModal(overlay, { labelEl, initial, onEscape }) {
+  const me = { at: performance.now(), cancel: onEscape };
+  _dialogs.push(me);
   const opener = document.activeElement;
   const dialog = overlay.firstElementChild;
   dialog.setAttribute('role', 'alertdialog');
@@ -174,6 +185,7 @@ function _wireModal(overlay, { labelEl, initial, onEscape }) {
   overlay.addEventListener('keydown', onKey);
   if (initial) setTimeout(() => initial.focus(), 60);
   return () => {
+    _dialogs.splice(_dialogs.indexOf(me), 1);
     overlay.removeEventListener('keydown', onKey);
     try { if (opener && opener.isConnected) opener.focus({ preventScroll: true }); } catch {}
   };
@@ -739,7 +751,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.95</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.96</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1211,8 +1223,9 @@ function renderLinesGrid() {
   // row and locking again never redraw the page.
   html += '<div class="lines-list" style="margin-top:10px" data-reorder-scope="lines">';
   // v7.96: every line hidden used to render a blank screen (dead end).
-  if (ordered.every(l => isLineFullyHidden(l.id))) {
-    html += `<div class="empty-state when-locked">
+  // v8.96: always there, shown by syncUnlocked: hiding the last line, or showing one, doesn't redraw.
+  {
+    html += `<div class="empty-state when-locked" id="allHidden"${ordered.every(l => isLineFullyHidden(l.id)) ? '' : ' hidden'}>
       <div class="emoji">🙈</div>
       <div class="title">All lines are hidden</div>
       <div class="text-sm" style="margin-bottom:16px">Show at least one line to browse your figures.</div>
@@ -1251,6 +1264,8 @@ const lockBtn = what => `<button class="lock-btn" data-action="toggle-reorder" a
 // Unlocked or not is one class on the page: vault.css does the rest.
 function syncUnlocked() {
   document.body.classList.toggle('unlocked', !!S.editingOrder);
+  const none = document.getElementById('allHidden');
+  if (none) none.hidden = !!document.querySelector('.lines-list .ro:not(.is-hidden)');
   document.querySelectorAll('.lock-btn').forEach(b => { b.setAttribute('aria-pressed', !!S.editingOrder); b.hidden = !document.querySelector('.ro'); });
 }
 window.syncUnlocked = syncUnlocked;

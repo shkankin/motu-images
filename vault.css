@@ -890,7 +890,7 @@ body.no-art-scrim .line-row.has-art .line-row-meta {
   transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 .breadcrumb .lock-btn { margin: -6px 0 -6px auto; padding: 0; color: var(--t2); }
-.lock-btn[hidden] { display: none; }
+.lock-btn[hidden], #allHidden[hidden] { display: none; }
 .lock-btn svg + svg, .unlocked .lock-btn svg:first-child { display: none; }
 .unlocked .lock-btn svg + svg { display: block; }
 .unlocked .lock-btn, .unlocked .breadcrumb .lock-btn { background: var(--acc-fill, var(--acc)); border-color: transparent; color: var(--btn-t); }

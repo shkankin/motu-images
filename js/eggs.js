@@ -512,6 +512,7 @@ window.listFrom = () => {
 };
 window.goToFiltered = (status, origin) => {
   const from = window.listFrom();
+  window.leaveUnlocked(true);   // v8.96: from the menu, over the unlocked Lines: Back locked it and stayed
   S.sheet = null;
   // v8.56: the counts tapped are for the whole collection, so every other filter goes.
   S.search = '';
@@ -535,10 +536,14 @@ window.openFig = id => {
   // v8.54: but remember it — Back from the figure returns to that sheet.
   const from = S.screen === 'main' ? S.sheet : null;
   if (from) _keepSheetTop();
+  window.leaveUnlocked(true);   // v8.96
+  // v8.96 FIX: a variant opened from a figure takes over its step, as swiping to one
+  // does. Back went past the figure and dropped the list or sheet it was opened from.
+  const swap = S.screen === 'figure' && !S.sheet && history.state?.screen === 'figure' ? { fromSheet: history.state.fromSheet } : null;
   S.sheet = null;
   S._mkAsk = null;   // v8.62: the price card opens on its Sold tab
   S.activeFig = figById(id);
-  S.screen = 'figure'; pushNav(from ? { fromSheet: from } : null); render();
+  S.screen = 'figure'; pushNav(swap || (from ? { fromSheet: from } : null), !!swap); render();
 };
 // v6.07: closeDetail. Lots of churn here in v6.04/05/06 that didn't help.
 // Going back to the simplest possible version: history.back fires popstate,

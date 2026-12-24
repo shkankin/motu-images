@@ -558,8 +558,14 @@ registerAll({
     window.S.tab = 'lines';
     window.S.activeLine = null;
     window.S.activeSubline = null;
+    window.S.search = '';   // v8.96: opened from results, those stayed
+    // v8.96 FIX: at the top, where importing packs is (v8.90 scrolled the page, which isn't what scrolls)
+    window.S.savedScroll = 0;
+    window.S.barsHidden = window.S.searchBarHidden = false;
+    window.S._justNavigated = true;
     window.render?.();
-    window.scrollTo(0, 0);   // v8.90: importing packs is at the top
+    const list = document.getElementById('contentArea');
+    if (list) list.scrollTop = 0;
     window.unlockTip?.();
   },
   'menu-open-locations': () => {
@@ -567,7 +573,7 @@ registerAll({
     window.openSheet?.('locations');
   },
   'menu-start-tutorial': () => {
-    window.closeSheet?.();
+    window.S.sheet = null;   // v8.96: its first screen takes the menu's place; closing it arrived later, as a Back
     window.startTutorial?.();
   },
 

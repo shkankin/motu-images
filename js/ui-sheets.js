@@ -311,14 +311,21 @@ window.quickKeep = (key, val, whose) => {
   const q = S._quick;
   if (!q || whose !== _quickWhose(q)) return;
   const v = /paid$/i.test(key) ? _quickPrice(val) : _quickShop(val);
-  if (v) _quickSave(q, key, v);
+  if (!v) return;
+  _quickSave(q, key, v);
+  const el = document.querySelector('.qk-type input');
+  if (el?.dataset.key === key) el.defaultValue = val;   // v8.96: what emptying it takes away
 };
 const _quickWhose = q => `${q.id}|${q.copyId ?? ''}`;
 window.quickTyped = () => {
   const el = document.querySelector('.qk-type input'), v = el && (/paid$/i.test(el.dataset.key) ? _quickPrice(el.value) : _quickShop(el.value));
   // v8.95 FIX: emptied, it's blank again (the button seemed dead, and the old price stayed)
+  // v8.96 FIX: only when it had something in it. The retail price and the shops are
+  // buttons above an empty field: Back to one of those and Next took the answer away.
   const q = S._quick, was = q && el && !el.value.trim() && !el.validity?.badInput && _str(_quickHolder(q.id, q.kind, q.copyId)?.[el.dataset.key]);
-  if (v || was) window.quickPick(v); else el?.focus();
+  if (v || (was && el.defaultValue)) window.quickPick(v);
+  else if (was) { if (_quickReady()) _quickNext(q); }
+  else el?.focus();
 };
 window.quickBack = to => {
   const q = S._quick;

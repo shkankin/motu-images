@@ -3,6 +3,19 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.96 changelog:
+//   • CACHE bumped to v8.96. No service-worker logic change.
+//   • FIX: Back right after a search closed the app, when the search was the first thing done after opening it. A search is a step of its own now: Back closes it and returns to where it began, inside a line too. Clearing it no longer adds steps.
+//   • FIX: Back with a question open ("Sold price…", "Remove…?") changed the screen under it and left the question. It cancels the question, and nothing else.
+//   • FIX: a variant opened from a figure's page takes that page's place, as swiping to another figure does. Back went past the figure, and the list or sheet it was opened from was lost.
+//   • FIX: a list or figure opened from the menu while Lines was unlocked: Back locked Lines and stayed on the list.
+//   • FIX: Back to a list you left by tapping a tab brings the status picked above it back too.
+//   • FIX: Manage Collections opens at the top, where importing packs is. It kept the place Lines was scrolled to.
+//   • FIX: the tour, started from the menu while selecting figures, ran out of sight; its bubble covered a figure's More menu.
+//   • FIX: "All lines are hidden" stayed after showing a line again, and was missing after hiding the last one.
+//   • FIX (since v8.95): in the detail questions, Back to a price answered with the Retail button, or to a shop, and then Next took the answer away.
+//   • FIX: "Done" in select mode with a search typed meanwhile ends selecting and keeps the results.
+//
 // v8.95 changelog:
 //   • CACHE bumped to v8.95. No service-worker logic change.
 //   • FIX: an Ordered figure marked For Sale in batch edit, or in the table view, kept its price and shop on the order instead of on the copy.
@@ -3157,7 +3170,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.95';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.96';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

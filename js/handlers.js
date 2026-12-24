@@ -1128,8 +1128,9 @@ function navState() {
 // `fromSheet`: the sheet a figure was opened from. Back uses them to return
 // there; _navCur is the entry being left (popstate only gets the one arrived at).
 let _navCur = null;
-function pushNav(extra) {
+function pushNav(extra, swap) {
   if (_skipPush) return;
+  if (swap) _navSwap = true;
   history[_navSwap ? 'replaceState' : 'pushState']({ ...navState(), ...(extra || {}) }, '');
   _navSwap = false;
   _navCur = history.state;
@@ -1137,6 +1138,7 @@ function pushNav(extra) {
 // v8.73: any move to another screen locks the list. The screen being opened takes
 // over the history step that unlocking made (swap), so Back never lands on nothing.
 let _navSwap = false;
+let _endSelect = false;   // v8.96: the Back that's coming is "Done" in select mode
 function leaveUnlocked(swap) {
   if (!S.editingOrder) return;
   S.editingOrder = false; S._exitManage = false; S._manageDepth = 0;
@@ -1196,11 +1198,20 @@ window.addEventListener('popstate', e => {
   _navlog('popstate-in');
   _skipPush = true;
   const left = _navCur;   // v8.54: the history entry Back is leaving
+  const endSelect = _endSelect;
+  _endSelect = false;
   _navCur = e.state;
   try {
     // v8.71: Back with a figure's menu open closes the menu and stays put.
     if (document.getElementById('ctxOverlay')) {
       dismissContextMenu();
+      history.pushState(left || navState(), '');
+      _navCur = history.state;
+      return;
+    }
+    // v8.96 FIX: a question over the page is what Back closes (as Cancel does). The
+    // screen under it changed, and the question stayed.
+    if (window.cancelDialog()) {
       history.pushState(left || navState(), '');
       _navCur = history.state;
       return;
@@ -1285,6 +1296,27 @@ window.addEventListener('popstate', e => {
       return;
     }
 
+    // v8.96: "Done" ends selecting, whatever was opened since. A search typed
+    // meanwhile stays, as the step that's left.
+    if (endSelect && isSelecting()) {
+      S.selectMode = false;
+      S.selected = new Set();
+      if (S.search && left?.searchStep) { history.replaceState({ ...navState(), searchStep: true }, ''); _navCur = history.state; }
+      render();
+      return;
+    }
+
+    // v8.96: the search that this step was for; back to where it began.
+    if (S.search && left?.searchStep && S.screen === 'main') {
+      S.search = '';
+      if (!S.activeLine) S.tab = S._searchFromTab || (e.state?.tab && !e.state.activeLine ? e.state.tab : S.tab);
+      S._searchFromTab = null;
+      S.savedScroll = 0;
+      S._justNavigated = true;
+      render();
+      return;
+    }
+
     // Sheet is gone — now exit select mode if active
     if (isSelecting()) {
       S.selectMode = false;
@@ -1356,9 +1388,10 @@ window.addEventListener('popstate', e => {
     // Only Lines asks before exiting.
     if (S.tab !== 'lines') {
       const st = e.state;
-      if (st && st.tab && !st.sheet && (st.tab !== S.tab || st.activeLine || st.search)) {
+      if (st && st.tab && !st.sheet && (st.tab !== S.tab || st.activeLine || st.search || st.filterStatus)) {
         S.tab = st.tab;
         S.search = st.search || '';   // v8.76: to the results, when a tab was tapped from them
+        if (S.filterStatus !== (st.filterStatus || '')) { S.filterStatus = st.filterStatus || ''; _derived.invalidate(); }   // v8.96: and the status picked above them
         S.activeLine = st.activeLine || null;
         S.activeSubline = st.activeLine ? (st.activeSubline || null) : null;
       } else {
@@ -1410,21 +1443,25 @@ _navCur = history.state;
 // ─── Event Handlers ───────────────────────────────────────────────
 let _searchTimer = null;
 window.onSearch = (val, keepFocus) => {
-  const prevSearch = S.search;
+  const prevSearch = S.search, starts = !!val && !prevSearch;
   S.search = val;
-  leaveUnlocked();   // v8.73
+  leaveUnlocked(starts);   // v8.73
   // Keep line scope when searching within a line; go global when at top level.
   if (val && !S.activeLine) {
     // v8.01: remember where this search started (first character only) so clearing it
     // returns there — clearing used to strand you on the All tab.
-    if (!prevSearch) S._searchFromTab = S.tab !== 'all' ? S.tab : null;
+    if (!prevSearch) S._searchFromTab = S.tab;
     S.tab = 'all';
   }
+  // v8.96 FIX: a search is a step of its own. Right after opening the app there was
+  // nothing behind it, so Back closed the app instead of the search.
+  if (starts) { if (history.state?.searchStep) _navSwap = true; pushNav({ searchStep: true }); }
   // Clearing search — do full render to restore UI (clear button, breadcrumbs, tab state)
   if (!val) {
     if (S._searchFromTab && S.tab === 'all' && !S.activeLine) S.tab = S._searchFromTab;
     S._searchFromTab = null;
-    pushNav(); render();
+    if (history.state?.searchStep) _navSwap = true;
+    pushNav({ searchStep: true }); render();
     if (keepFocus) {
       // v8.01: the X (or backspacing to empty) re-renders the bar — put the cursor back
       // in the field so the next entry can start immediately.
@@ -1466,7 +1503,8 @@ window.navTo = (key, opts = {}) => {
   // A tab shows all of itself: v8.75 drops the status picked above the list, v8.76
   // the search too (its results stayed, so tapping a tab seemed to do nothing).
   // Back returns to the results.
-  if (S.search && !_skipPush) { history.replaceState({ ...history.state, tab: S.tab, search: S.search }, ''); _navCur = history.state; }
+  // v8.96 FIX: written when they were cleared, too: Back brought an old one again.
+  if (!_skipPush && (S.search !== (history.state?.search || '') || S.filterStatus !== (history.state?.filterStatus || ''))) { history.replaceState({ ...history.state, tab: S.tab, search: S.search, filterStatus: S.filterStatus }, ''); _navCur = history.state; }
   if (S.filterStatus || S.search) { S.filterStatus = ''; S.search = ''; _derived.invalidate(); }
   const labels = { lines: 'Lines', all: 'All Figures', collection: 'My Collection', wishlist: 'Wishlist' };
   if (labels[key]) _announceRoute(labels[key]);
@@ -1850,7 +1888,7 @@ window.enterSelectModeWith = id => {
 };
 window.exitSelectMode = () => {
   S.confirmClear = false;
-  if (isSelecting()) history.back();
+  if (isSelecting()) { _endSelect = true; history.back(); }
   else { S.selectMode = false; S.selected = new Set(); render(); }
 };
 window.toggleSelect = (e, id) => {
