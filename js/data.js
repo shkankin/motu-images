@@ -27,7 +27,7 @@ import {
   LINES, FACTIONS, CONDITIONS, FILTERS, ORIGIN_LINES, ORIGIN_COUNTRIES, ACCESSORIES, OPTIONAL_ACCESSORIES,
   STATUSES, STATUS_LABEL, STATUS_COLOR, STATUS_HEX,
   THEMES, SUBLINES, SERIES_MAP, COND_MAP, GROUP_MAP,
-  ln, normalize, esc, jsArg, isSelecting, _clone,
+  ln, normalize, esc, jsArg, isSelecting, _clone, priceNum,
   SEALED_CONDITIONS, savedLineOrder,
 } from './state.js';
 import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journalWrite, journalClearOwn } from './idb-store.js';
@@ -104,13 +104,13 @@ function getPacks() {
   return (p && typeof p === 'object' && !Array.isArray(p)) ? p : {};
 }
 
-const _packSlug = (s, max = 60) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max);
+const _packSlug = (s, max = 60) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max).replace(/-+$/, '');
 // v8.94 FIX: an id that already names its pack stays as it is. It was cut to 60
 // characters every time the pack was read, so a figure with a long name got another
 // id when a backup was restored, and what you own of it no longer belonged to it.
 function _packId(s, lineId) {
   const v = _packSlug(s, 120);
-  return !v || v.startsWith(lineId + '-') ? v : lineId + '-' + v.slice(0, 60);
+  return !v || v.startsWith(lineId + '-') ? v : lineId + '-' + v.slice(0, 60).replace(/-+$/, '');   // v8.98: a dash left at the cut was dropped at the next reading
 }
 
 // Validate + sanitize a raw pack object into the stored shape.
@@ -400,14 +400,15 @@ async function _installPacks(list, ask = true, skipped = []) {
     // own of them was left without a figure.
     const stay = (old?.figures || []).filter(f => !ids.has(f.id) && (f.mine || (old._edited && old.version === pack.version) || S.coll[f.id] || S.customPhotos[f.id]?.length));
     if (stay.length) {
+      const grp = f => getOverridesFor(f.id)?.group ?? f.group;   // v8.98 FIX: set in Edit Info, too
       const has = new Set(pack.sublines.flatMap(s => s.groups)), keys = new Set(pack.sublines.map(s => s.key));
-      pack.sublines = [...pack.sublines, ...(old.sublines || []).filter(s => !keys.has(s.key) && stay.some(f => f.group && !has.has(f.group) && s.groups.includes(f.group)))];
+      pack.sublines = [...pack.sublines, ...(old.sublines || []).filter(s => !keys.has(s.key) && stay.some(f => grp(f) && !has.has(grp(f)) && s.groups.includes(grp(f))))];
       pack.figures = [...pack.figures, ...stay];
       pack._edited = true;
       stay.forEach(f => ids.add(f.id));
     }
     for (const f of old?.figures || []) if (!ids.has(f.id)) await dropPackArt(f.id);
-    for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label, old?.pics === undefined)) saved++;
+    for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label, !!old && old.pics === undefined)) saved++;
     // Any further pictures go with your photos, as before: only where you have none.
     for (const [id, rest] of more || []) {
       if (S.customPhotos[id]?.length) continue;
@@ -2130,7 +2131,7 @@ window.removeCopy = async (id, copyId) => {
   // empty copy so the form is still editable. The user can change status
   // to wishlist if they no longer own one.
   if (newCopies.length === 0 && (c.status === 'owned' || c.status === 'for-sale')) {
-    newCopies.push({ id: 1 });
+    newCopies.push({ id: nextCopyId(c, id) });   // v8.98: not the removed one's photos
   }
   S.coll[id] = {...c, copies: newCopies};
   saveColl();
@@ -3587,6 +3588,7 @@ async function applyImportedBackup(backup) {
     let imported = 0, skipped = 0, photos = 0;
     const copyIdMaps = {};   // v8.24 (#21): figId → {backup copy id: copy id here}
     const photoNMaps = {};   // v8.24 (#50): figId → {backup photo slot: slot here}
+    const hadPhotos = new Set(Object.keys(S.customPhotos).filter(id => S.customPhotos[id]?.length)), firstIsArt = new Set();   // v8.98
     // v1/v2 backups have flat-shape entries; v3 has copies[]. migrateEntry
     // is idempotent so it's safe to run on either.
     // v8.59: an old backup's shop notes are moved BEFORE the merge compares copies.
@@ -3653,6 +3655,7 @@ async function applyImportedBackup(backup) {
         const res = await photoStore.importPhotos(id, photoArr, backup.photoCopy?.[id]);
         photos += res.count;
         photoNMaps[id] = res.nMap;
+        if (res.firstIsArt) firstIsArt.add(id);
       }
     }
     // v4: restore per-copy photo assignments
@@ -3802,7 +3805,12 @@ async function applyImportedBackup(backup) {
           // was the main one. -1 = the catalog's (or the pack's) own picture.
           v = Object.fromEntries(Object.entries(v).map(([id, n]) => {
             if (RESERVED_KEYS.has(id)) return [id];
-            if (k === FILL_SKIP_KEY) return [id, Array.isArray(n) ? n.filter(x => typeof x === 'string') : undefined];
+            if (k === FILL_SKIP_KEY) {
+              // v8.98 FIX: the copy it was said about, which can have another number here (or not be here).
+              const at = id.lastIndexOf('|'), f = id.slice(0, at), m = copyIdMaps[f], cid = id.slice(at + 1), to = m ? m[cid] : cid;
+              return [f + '|' + to, Array.isArray(n) && to != null ? n.filter(x => typeof x === 'string') : undefined];
+            }
+            if (!overwrite && hadPhotos.has(id)) return [id];   // v8.98 FIX: your photos here keep their main one
             const m = n >= 0 && photoNMaps[id] ? photoNMaps[id][n] : n;
             return [id, m === null ? (S.customPhotos[id]?.length ? -1 : undefined) : Number.isInteger(m) ? m : undefined];
           }).filter(e => e[1] !== undefined));
@@ -3823,6 +3831,8 @@ async function applyImportedBackup(backup) {
       readCelebrated();
       _derived.invalidate();
     }
+    // v8.98: the first photo was the pack's own picture: that one stays the main one.
+    { const ids = [...firstIsArt].filter(id => S.defaultPhoto[id] == null && !hadPhotos.has(id) && S.customPhotos[id]?.length); for (const id of ids) S.defaultPhoto[id] = -1; if (ids.length) store.set('motu-default-photo', S.defaultPhoto); }
     if (backup.corrupt && typeof backup.corrupt === 'object') {
       for (const [k, raw] of Object.entries(backup.corrupt)) {
         if (typeof raw !== 'string' || !/^motu-[\w-]+\.corrupt$/.test(k)) continue;
@@ -4137,7 +4147,7 @@ window.cleanOrphanedEntries = cleanOrphanedEntries;
 function doImport(csvText, overwrite = false) {
   // Detect format: MOTU Vault export has 'Line' header, AF411 has 'Series'
   const firstLine = csvText.split('\n')[0] || '';
-  const isVaultFormat = /\bLine\b/.test(firstLine) && !/\bSeries\b/.test(firstLine);
+  const isVaultFormat = /\b(Line|ID)\b/.test(firstLine) && !/\bSeries\b/.test(firstLine);   // v8.98: an ID and what to fill is enough
 
   if (isVaultFormat) return doImportVault(csvText, overwrite);
   return doImportAF411(csvText, overwrite);
@@ -4156,9 +4166,38 @@ function buildFigIndexes() {
   });
   return {idx4, idx3, idx2};
 }
+// v8.98: prices and months the way spreadsheets write them. "$24.99" was kept as
+// text, which counts as nothing, and "1,250.00" counted as 1; Excel turns
+// "04/2024" into "Apr-24", which was dropped without a word. What still can't be
+// read is counted and said on the result screen (`odd`).
+const _csvMoney = v => {
+  const s = String(v || '').trim();
+  if (!s || /^\d+(\.\d+)?$/.test(s)) return s;
+  const n = /^[^\d-]*\d[\d.,\s]*[^\d]*$/.test(s) ? priceNum(s.replace(/^[^\d]+|[^\d]+$/g, '')) : NaN;
+  return Number.isFinite(n) ? String(n) : '';
+};
+const _MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// → ['2024', '04'] ('' for the month when there's just a year), or null.
+function _csvMonth(v, ahead = false) {
+  const s = String(v || '').trim().toLowerCase(); let m, y = '', mo = '';
+  if ((m = /^(\d{4})$/.exec(s))) y = m[1];
+  else if ((m = /^(\d{1,2})[/-](\d{4})$/.exec(s))) [, mo, y] = m;                               // 04/2024, 4/2024
+  else if ((m = /^(\d{4})[/-](\d{1,2})(?:[/-]\d{1,2})?$/.exec(s))) [, y, mo] = m;                // 2024-04, 2024-04-01
+  else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) { y = m[3]; mo = +m[1] > 12 ? m[2] : m[1]; }   // 4/1/2024
+  else if ((m = /^([a-z]{3})[a-z]*\.?[-\s,]+(\d{4}|\d{2})$/.exec(s)) || ((m = /^(\d{4}|\d{2})[-\s]+([a-z]{3})[a-z]*$/.exec(s)) && (m = [m[0], m[2], m[1]]))) {   // Apr-24, April 2024, 24-Apr
+    mo = String(_MONTHS.indexOf(m[1]) + 1); y = m[2];
+    if (y.length === 2) y = String((!ahead && +y > new Date().getFullYear() % 100 ? 1900 : 2000) + +y);
+  } else return null;
+  if (mo && !(+mo >= 1 && +mo <= 12)) return null;
+  return [y, mo && mo.padStart(2, '0')];
+}
+const _csvAcquired = v => { const d = _csvMonth(v); return d ? (d[1] ? d[1] + '/' + d[0] : d[0]) : ''; };
+const _csvDue = v => { const d = _csvMonth(v, true); return d && d[1] ? d.join('-') : ''; };
 function doImportVault(csvText, overwrite) {
   const rows = parseCSVRows(csvText);
   if (rows.length === 0) return { matched: 0, skipped: 0, unmatched: [] };
+  let odd = 0;
+  const read = (v, how) => { const s = v?.trim() || '', r = s && how(s); if (s && !r) odd++; return r; };   // v8.98
   const headers = rows[0].map(h => (h || '').trim());
   const col = h => headers.indexOf(h);
   const [iName,iLine,iGroup,iWave,iStatus,iCond,iPaid,iNotes] =
@@ -4186,8 +4225,8 @@ function doImportVault(csvText, overwrite) {
   const {idx4, idx3, idx2} = buildFigIndexes();
   const lineIds = Object.fromEntries(LINES.map(l => [l.name, l.id]));   // v8.94 FIX: now, with the packs' lines in it
 
-  const matchedIds = new Set();
-  let skipped = 0; const unmatched = [];
+  const matchedIds = new Set(), changed = new Set(), left = new Set();   // v8.98: the counts are of figures, and only what changed is "imported"
+  const unmatched = [];
 
   rows.slice(1).forEach(c => {
     const name = c[iName]?.trim();
@@ -4200,15 +4239,15 @@ function doImportVault(csvText, overwrite) {
     const group = c[iGroup]?.trim() || '';
     const wave = c[iWave]?.trim() || '';
     const cond = c[iCond]?.trim() || '';
-    const paid = c[iPaid]?.trim() || '';
+    const paid = read(c[iPaid], _csvMoney);
     const notes = c[iNotes]?.trim() || '';
     const variant = iVariant >= 0 ? (c[iVariant]?.trim() || '') : '';
     const accRaw = iAcc >= 0 ? (c[iAcc]?.trim() || '') : '';
     const location = iLoc >= 0 ? (c[iLoc]?.trim() || '') : '';
     const where = iWhere >= 0 ? (c[iWhere]?.trim() || '') : '';
     const origin = iOrigin >= 0 ? (c[iOrigin]?.trim() || '') : '';
-    const acquired = iAcquired >= 0 ? (c[iAcquired]?.trim() || '') : '';
-    const asking = iAsk >= 0 ? (c[iAsk]?.trim() || '') : '', due = iDue >= 0 ? (c[iDue]?.trim() || '') : '', target = iTarget >= 0 ? (c[iTarget]?.trim() || '') : '';   // v8.58
+    const acquired = read(c[iAcquired], _csvAcquired);
+    const asking = read(c[iAsk], _csvMoney), due = read(c[iDue], _csvDue), target = read(c[iTarget], _csvMoney);   // v8.58
 
     const k4 = normalize(name)+'|'+lineId+'|'+normalize(group)+'|'+normalize(wave);
     const k3 = normalize(name)+'|'+lineId+'|'+normalize(group);
@@ -4229,7 +4268,7 @@ function doImportVault(csvText, overwrite) {
     // v8.66 FIX: the v8.58 columns fill blanks too. The target price and the
     // expected date belong to the figure, not to a copy.
     const fillEntry = (e, more = {}) => {
-      const add = { targetPrice: Number(target) > 0 ? target : '', orderedDate: e.status === 'ordered' && /^\d{4}-(0[1-9]|1[0-2])$/.test(due) ? due : '', ...more };
+      const add = { targetPrice: Number(target) > 0 ? target : '', orderedDate: e.status === 'ordered' ? due : '', ...more };
       const ks = Object.keys(add).filter(k => add[k] && !String(e[k] || '').trim());
       for (const k of ks) e[k] = add[k];
       return ks.length > 0;
@@ -4244,12 +4283,18 @@ function doImportVault(csvText, overwrite) {
     // read and ignored, so every gap-fill row was skipped (status set) or
     // appended a duplicate copy. Only BLANK fields are filled. Merge mode
     // only — Replace rebuilds from the file.
-    const copyNum = iCopyNum >= 0 ? parseInt(c[iCopyNum], 10) : NaN;
+    let copyNum = iCopyNum >= 0 ? parseInt(c[iCopyNum], 10) : NaN;
     const ex = S.coll[fig.id];
-    if (!overwrite && Number.isInteger(copyNum) && copyNum >= 1 && ex && rowHasFieldData) {
+    // v8.98 FIX: just an ID and what to fill, for a figure with one copy: that's the
+    // copy meant. It added another one, again with every import.
+    if (!overwrite && !(copyNum >= 1) && !c[iStatus]?.trim() && !matchedIds.has(fig.id) && (ex?.status === 'owned' || ex?.status === 'for-sale') && ex.copies?.length === 1) copyNum = Number(ex.copies[0].id);
+    if (!overwrite && Number.isInteger(copyNum) && copyNum >= 1 && ex) {
       const entry = isMigrated(ex) ? { ...ex, copies: [...ex.copies] } : migrateEntry(ex);
       const ti = (entry.copies || []).findIndex(cp => Number(cp.id) === copyNum);
       const cur = ti >= 0 ? entry.copies[ti] : null;
+      // v8.98 FIX: a copy you have, with nothing in the row to fill in. It was added as
+      // one more copy when another row had filled the figure's first.
+      if (cur && !rowHasFieldData) { left.add(fig.id); return; }
       if (cur) {
         const patch = {};
         const blank = k => cur[k] == null || cur[k] === '' || (Array.isArray(cur[k]) && !cur[k].length);
@@ -4261,9 +4306,9 @@ function doImportVault(csvText, overwrite) {
         if (where && blank('purchasedFrom')) patch.purchasedFrom = where;
         if (origin && blank('origin')) patch.origin = origin;
         if (accRaw && blank('accessories')) patch.accessories = accRaw.split(/\s*;\s*/).filter(Boolean);
-        if (acquired && blank('acquired') && /^((0[1-9]|1[0-2])\/)?\d{4}$/.test(acquired)) patch.acquired = acquired;
+        if (acquired && blank('acquired')) patch.acquired = acquired;
         if (asking && blank('asking')) patch.asking = asking;
-        fillEntry(entry);
+        (fillEntry(entry) || Object.keys(patch).length ? changed : left).add(fig.id);
         entry.copies[ti] = { ...cur, ...patch };
         S.coll[fig.id] = entry;
         matchedIds.add(fig.id);
@@ -4276,9 +4321,10 @@ function doImportVault(csvText, overwrite) {
       const entry = { ...ex }, ordered = ex.status === 'ordered';
       if (fillEntry(entry, { entryNotes: ex.copies?.length ? '' : notes, orderedPaid: ordered ? paid : '', orderedFrom: ordered ? where : '' })) {
         S.coll[fig.id] = entry;
-        matchedIds.add(fig.id);
+        matchedIds.add(fig.id); changed.add(fig.id);
         return;
       }
+      left.add(fig.id); return;   // v8.98 FIX: nothing was blank. Without a Status in the file, the row replaced what you had.
     }
     if (!status && rowHasFieldData && S.coll[fig.id]?.status) {
       status = S.coll[fig.id].status;
@@ -4287,9 +4333,10 @@ function doImportVault(csvText, overwrite) {
     // multi-copy CSVs back to copy #1. Now append additional rows as new copies.
     // First-row-per-figure logic still respects overwrite vs merge semantics.
     const isFirstRow = !matchedIds.has(fig.id);
-    if (isFirstRow && !overwrite && S.coll[fig.id]?.status && c[iStatus]?.trim()) { skipped++; return; }
+    if (isFirstRow && !overwrite && S.coll[fig.id]?.status && c[iStatus]?.trim()) { left.add(fig.id); return; }
 
     if (status) {
+      changed.add(fig.id);
       const accessories = accRaw ? accRaw.split(/\s*;\s*/).filter(Boolean) : [];
       const existing = S.coll[fig.id];
       let base;
@@ -4303,8 +4350,8 @@ function doImportVault(csvText, overwrite) {
       } else {
         base = isMigrated(S.coll[fig.id]) ? {...S.coll[fig.id], copies: [...S.coll[fig.id].copies]} : { copies: [], status };
       }
-      if (isFirstRow && Number(target) > 0) base.targetPrice = target;
-      if (isFirstRow && status === 'ordered' && /^\d{4}-(0[1-9]|1[0-2])$/.test(due)) base.orderedDate = due;
+      if (isFirstRow && Number(target) > 0 && (overwrite || !base.targetPrice)) base.targetPrice = target;
+      if (isFirstRow && status === 'ordered' && due && (overwrite || !base.orderedDate)) base.orderedDate = due;
       // v8.58: a Wishlist or Ordered row without a copy number carries order
       // details and notes, which belong to the figure, not to a copy.
       if (isFirstRow && (status === 'wishlist' || status === 'ordered') && !Number.isInteger(copyNum) && !cond && !variant && !accessories.length && !location && !acquired && !origin) {
@@ -4326,10 +4373,7 @@ function doImportVault(csvText, overwrite) {
       if (where) copy.purchasedFrom = where;
       if (origin) copy.origin = origin;
       if (asking) copy.asking = asking;   // v8.58
-      // v6.83: accept Acquired only in MM/YYYY form (same validation the
-      // per-copy editor enforces); silently ignore malformed dates so a
-      // typo in the spreadsheet doesn't poison the field.
-      if (acquired && /^((0[1-9]|1[0-2])\/)?\d{4}$/.test(acquired)) copy.acquired = acquired;
+      if (acquired) copy.acquired = acquired;   // v8.98: MM/YYYY or a year, see _csvAcquired
       // Decide whether this row defines a copy (any data field set, OR
       // status is owned/for-sale which always needs at least one copy)
       // v8.58 FIX: or the row has a copy number. A second copy with only a shop,
@@ -4346,14 +4390,15 @@ function doImportVault(csvText, overwrite) {
     matchedIds.add(fig.id);
   });
   saveColl();
-  return { matched: matchedIds.size, skipped, unmatched };
+  return { matched: changed.size, skipped: [...left].filter(id => !changed.has(id)).length, unmatched, odd };
 }
 
 function doImportAF411(csvText, overwrite) {
   const motuRows = parseCSV(csvText);
   const {idx4, idx3, idx2} = buildFigIndexes();
   const matchedIds = new Set();
-  let skipped = 0; const unmatched = [];
+  let skipped = 0, odd = 0; const unmatched = [];
+  const read = (v, how) => { const r = v && how(v); if (v && !r) odd++; return r; };   // v8.98
   motuRows.forEach(row => {
     const lineId = SERIES_MAP[row.series];
     const k4 = normalize(row.name)+'|'+lineId+'|'+normalize(row.group||'')+'|'+normalize(row.wave||'');
@@ -4382,23 +4427,23 @@ function doImportAF411(csvText, overwrite) {
       }
       skipped++; return;
     }
-    if (!overwrite && S.coll[fig.id]?.status === 'owned') { skipped++; return; }
+    // v8.98 FIX: any status, as the switch says. A For Sale, Ordered or Wishlist
+    // figure was replaced: other copies, asking price, order details, notes.
+    if (!overwrite && S.coll[fig.id]?.status) { skipped++; return; }
     // Build the new entry directly in v4.42 schema.
     const copy = { id: 1 };
     if (row.cond) copy.condition = row.cond;
-    if (row.paid) copy.paid = row.paid;
+    const paid = read(row.paid, _csvMoney), acquired = read(row.acquired, _csvAcquired);   // v8.98
+    if (paid) copy.paid = paid;
     if (row.note) copy.notes = row.note;   // v8.59: notes are the owner's; the shop goes to Where Purchased only
     if (row.variation) copy.variant = row.variation;
-    // v6.39: AF411 'Purchase Date' column comes in as 'MM/YYYY'. Stored
-    // as-is; the chart code parses both 'MM/YYYY' and full timestamps so
-    // either works as a fallback.
-    if (row.acquired && /^\d{1,2}\/\d{4}$/.test(row.acquired)) copy.acquired = row.acquired;
+    if (acquired) copy.acquired = acquired;   // v6.39: AF411's 'Purchase Date', MM/YYYY
     if (row.where) copy.purchasedFrom = _shopName(row.where);   // v8.39
     S.coll[fig.id] = { status: 'owned', copies: [copy] };
     matchedIds.add(fig.id);
   });
   saveColl();
-  return { matched: matchedIds.size, skipped, unmatched };
+  return { matched: matchedIds.size, skipped, unmatched, odd };
 }
 
 // ── window.* mirrors for inline-onclick handlers ──

@@ -2078,7 +2078,7 @@ window.batchUpdateExisting = (presetCondition = '', extras = {}) => {
           }
         }
         if (ownedish) {
-          if (!cur.copies || !cur.copies.length) cur.copies = [{ id: 1 }];
+          if (!cur.copies || !cur.copies.length) cur.copies = [{ id: nextCopyId(cur, id) }];
           cur.copies[0] = { ...cur.copies[0], ...copyFields };
           // v8.16: setting Loose Complete / Mint in Box here now ticks the
           // accessories too, like the single-copy Condition field does.

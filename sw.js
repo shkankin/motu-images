@@ -3,6 +3,16 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.98 changelog:
+//   • CACHE bumped to v8.98. No service-worker logic change.
+//   • FIX: importing an ActionFigure411 file with "Replace existing entries" off replaced For Sale, Ordered and Wishlist figures: other copies, asking prices, order details and notes went. Off leaves every figure you track alone, as it says.
+//   • FIX: importing your own spreadsheet again added an empty copy to a figure with a blank second copy, each time.
+//   • FIX: prices and months as spreadsheets write them. "$24.99" was kept as text (and counted as nothing), "1,250.00" counted as $1, and Excel's "Apr-24" was dropped, which with Replace on erased the date. What can't be read is counted on the result screen.
+//   • FIX: a row without a Status replaced an order's or a wish's notes, price and dates; it fills blanks now. A file with just an ID and what to fill works, and fills the copy you have.
+//   • The result screen counts what changed, not every row.
+//   • FIX: Merge restores. "Not sure" answers follow their own copy, your photos here keep their main one, and a figure whose first photo was its pack's picture keeps showing that.
+//   • FIX: adding a pack again keeps a subline of yours whose figures were put there in Edit Info, and photos of yours that were shared with the pack.
+//
 // v8.97 changelog:
 //   • CACHE bumped to v8.97. No service-worker logic change.
 //   • FIX: the numbers in the menu above a list are the lengths of the lists they open. A variant you own of a figure you don't was missing from them.
@@ -3183,7 +3193,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.97';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.98';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

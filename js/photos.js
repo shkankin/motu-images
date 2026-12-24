@@ -586,7 +586,7 @@ const photoStore = {
   // One this figure already shows as its pack's picture isn't added as yours again,
   // unless you labelled it or it belongs to a copy (`links`). nMap: null, no photo here.
   importPhotos: async (id, photos, links = {}) => {
-    let count = 0;
+    let count = 0, firstIsArt = false;
     const nMap = {};
     const hashOf = async blob => {
       try { const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); }
@@ -605,13 +605,13 @@ const photoStore = {
       try {
         const blob = dataUrlToBlob(p.dataUrl);   // v7.87: no fetch()
         const h = await hashOf(blob);
-        if (h && h === artHash && !p.label && links?.[oldN] == null) { nMap[oldN] = null; continue; }
+        if (h && h === artHash && !p.label && links?.[oldN] == null) { nMap[oldN] = null; if (!i) firstIsArt = true; continue; }
         if (h && have.has(h)) { nMap[oldN] = have.get(h); continue; }
         const n = await photoStore.add(id, blob, p.label || '');
         if (n >= 0) { count++; nMap[oldN] = n; if (h) have.set(h, n); }
       } catch {}
     }
-    return { count, nMap };
+    return { count, nMap, firstIsArt };
   },
 };
 
@@ -972,7 +972,8 @@ window.handleCSV = input => {
       body.innerHTML = `<div style="text-align:center;padding:20px 0">
         <div style="font-size:48px;margin-bottom:12px">${result.matched>0?'✅':'🤷'}</div>
         <div class="font-display" style="font-size:22px;color:var(--gold);margin-bottom:4px">${result.matched} imported</div>
-        ${result.skipped>0 ? `<div class="text-sm text-dim" style="margin-bottom:8px">${result.skipped} already owned, skipped</div>` : ''}
+        ${result.skipped>0 ? `<div class="text-sm text-dim" style="margin-bottom:8px">${result.skipped} already in your collection, left alone</div>` : ''}
+        ${result.odd>0 ? `<div class="text-sm" style="margin-bottom:8px">${result.odd} price${result.odd===1?'':'s'} or date${result.odd===1?'':'s'} couldn’t be read and ${result.odd===1?'was':'were'} left out</div>` : ''}
         ${result.unmatched.length>0 ? `<details style="text-align:left;margin-top:16px">
           <summary class="text-sm text-dim" style="cursor:pointer;padding:8px 0">${result.unmatched.length} not found in app</summary>
           <div style="margin-top:8px;max-height:160px;overflow-y:auto;font-size:12px;color:var(--t3);line-height:2">${result.unmatched.map(u=>'<div>'+esc(u)+'</div>').join('')}</div>
