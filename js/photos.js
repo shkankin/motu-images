@@ -635,8 +635,12 @@ async function dropPackArt(id) {
 }
 // Saves a figure's pack picture. A copy of it among your own photos (from a pack
 // added before v8.85) goes, unless you gave it a label or tied it to a copy.
+// v8.87: a pack's own header art is kept here too, under 'line:<lineId>' (the wide
+// picture on the Lines screen) and 'badge:<lineId>' (the square shown when line art is off).
+const imageType = b => b?.[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b?.[0] === 0x89 && b[1] === 0x50 ? 'image/png'
+  : b?.[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : '';   // RIFF….WE(BP)
 async function setPackArt(id, bytes, label = '') {
-  const blob = new Blob([bytes], { type: 'image/jpeg' });
+  const blob = new Blob([bytes], { type: imageType(bytes) || 'image/jpeg' });
   if (!(await blobPut(_artKey(id), blob))) return false;
   if (_artURLs[id]) URL.revokeObjectURL(_artURLs[id]);
   _artURLs[id] = URL.createObjectURL(blob);
@@ -1166,7 +1170,7 @@ window.openBarcodeScanner = async () => {
 // ── Exports ─────────────────────────────────────────────────
 export {
   MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY, photoURLs, photoStore, _opfsReady, initOPFS, loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap, photoCopyOf, setPhotoCopy, getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap, compressPhoto, initPhotoViewerZoom,
-  loadPackArt, packArtURL, packArtBlob, setPackArt, dropPackArt,
+  loadPackArt, packArtURL, packArtBlob, setPackArt, dropPackArt, imageType,
 };
 
 // v7.73: maintenance bridges (delegate-handlers call window.*)

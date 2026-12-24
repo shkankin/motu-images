@@ -740,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.86</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.87</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1293,20 +1293,23 @@ function lineRow(l) {
   // sheet flip — the thumb displays and lazy-loads. So "art off = no
   // <img> at all" (v7.62) is retired by design: art off now means
   // the pre-v7.63 thumbnail look, not a bare row.
-  const artOn = store.get('motu-line-art') !== '0';
+  const artOn = store.get('motu-line-art') !== '0' && !(l._pack && !packArtURL('line:' + l.id));   // v8.87: a pack without a header shows one of its figures instead
   // v7.66: the scrim div is ALWAYS emitted on art rows; whether it
   // shows is body.no-art-scrim's decision (see vault.css). That
   // makes the Theme-sheet toggle a pure CSS flip — no re-render.
   // The art pref still gates the <img> itself (art off = zero
   // requests on natural renders; a live art-ON flip completes on
   // the next render, e.g. closing the sheet).
+  // v8.87: a pack's own art comes with the pack (photos.js PACK-ART).
+  const packHero = packArtURL('line:' + l.id);
+  const packBadge = packArtURL('badge:' + l.id) || packHero || (l._pack && S.figs.find(f => f.line === l.id && f.image)?.image) || '';
   return reorderRow(l.id, l.name, isLineFullyHidden(l.id), `data-action="toggle-line-hidden" data-line-id="${esc(l.id)}"`, `<button class="line-row${newCount>0?' has-new':''}${artOn?' has-art':''}" data-action="go-to-line" data-line-id="${esc(l.id)}">
-    ${artOn ? `<img class="line-hero" loading="lazy" src="${IMG}/${esc(l.id)}-hero.webp" alt="" data-error-action="img-hide">` : ''}
+    ${artOn ? `<img class="line-hero" loading="lazy" src="${packHero || `${IMG}/${esc(l.id)}-hero.webp`}" alt="" data-error-action="img-hide">` : ''}
     ${artOn ? '<div class="line-scrim"></div>' : ''}
     <!-- v7.68: badge thumbnail restored (removed v7.63) — visible
          only when the hero art is off; see vault.css visibility
          rules and the comment above. -->
-    <div class="line-row-thumb"><img loading="lazy" src="${IMG}/${esc(l.id)}.webp" alt="" data-error-action="img-hide"></div>
+    <div class="line-row-thumb"><img loading="lazy" src="${esc(packBadge) || `${IMG}/${esc(l.id)}.webp`}" alt="" data-error-action="img-hide"></div>
     <div class="line-row-info">
       <div class="line-row-name font-display">${esc(l.name)}</div>
       <div class="line-row-meta">${esc(/[–-]$/.test(l.yr || '') ? l.yr.replace(/[–-]$/, '–present') : l.yr)}${l.total > 0 ? ` · ${l.owned}/${l.total} · ${l.pct}%` : ''}</div>   <!-- v8.31 (UI review #15): open-ended years read "2026–present" -->

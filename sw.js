@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.87 changelog:
+//   • CACHE bumped to v8.87. No service-worker logic change.
+//   • Line packs can bring their own header picture for the Lines screen, so they match the built-in lines. In the zip it's header.webp (4:1, about 1440 × 360) and badge.webp (square, shown when line art is off); .jpg and .png work too. Older versions of the app skip them.
+//   • Updating, sharing and removing a pack takes its header along. A newer version without one leaves the header you have.
+//   • A pack with no header shows a small picture of one of its figures. In the She-Ra theme it used to be white text fading into a white row.
+//
 // v8.86 changelog:
 //   • CACHE bumped to v8.86. No service-worker logic change.
 //   • Menu → Help has a new row, Join the Discord. It opens the MOTU Collector Discord outside the app.
@@ -3092,7 +3098,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.86';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.87';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

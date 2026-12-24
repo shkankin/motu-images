@@ -34,7 +34,7 @@ import { bigGet, bigSet, idbAvailable, bigPatch, readFresh, onRemoteWrite, journ
 import {
   MAX_PHOTOS, PHOTO_LABELS_KEY, PHOTO_COPY_KEY,
   photoStore, photoURLs, photoCopyOf, setPhotoCopy,
-  packArtURL, packArtBlob, setPackArt, dropPackArt,
+  packArtURL, packArtBlob, setPackArt, dropPackArt, imageType,
   loadPhotoLabels, savePhotoLabels, loadPhotoCopyMap, savePhotoCopyMap,
   getPhotoCopyMap, replacePhotoCopyMap, mergePhotoCopyMap,
 } from './photos.js';
@@ -303,6 +303,8 @@ function applyPacks() {
 // in as the pack's catalog pictures (photos.js PACK-ART).
 // Reading a file gives { pack, pics, more } or { err }: `pics` holds each figure's
 // main picture, `more` any others it came with.
+// v8.87: a pack can bring its line's own art, as header.webp (4:1) and badge.webp (square); .jpg and .png work too.
+const PACK_ART_RE = /^(header|badge)\.(webp|jpe?g|png)$/i, PACK_ART_MAX = 3 * 1024 * 1024;
 function _checkPack(raw, entries) {
   const pack = sanitizePack(raw);
   if (!pack) return { err: 'Not a valid line pack file' };
@@ -324,7 +326,12 @@ function _checkPack(raw, entries) {
     if (rest.length) more.set(id, rest);
   }
   if (pics.size) pack.pics = pics.size;
-  return { pack, pics, more };
+  const art = {};
+  for (const name of Object.keys(entries || {})) {
+    const k = name.match(PACK_ART_RE)?.[1].toLowerCase(), b = entries[name];
+    if (k && !art[k] && b.length <= PACK_ART_MAX && imageType(b)) art[k] = b;
+  }
+  return { pack, pics, more, art };
 }
 
 async function _openPack(buf) {
@@ -359,8 +366,8 @@ async function _installPacks(list, ask = true, skipped = []) {
   }
   if (picN > 300) toast('Adding pictures…');
   const updated = list.length === 1 && !!was(list[0].pack.packId);
-  let saved = 0;
-  for (const { pack, pics, more } of list) {
+  let saved = 0, lost = 0;
+  for (const { pack, pics, more, art } of list) {
     const ids = new Set(pack.figures.map(f => f.id));
     for (const f of was(pack.packId)?.figures || []) if (!ids.has(f.id)) await dropPackArt(f.id);
     for (const [id, p] of pics || []) if (await setPackArt(id, p.bytes, p.label)) saved++;
@@ -370,13 +377,18 @@ async function _installPacks(list, ask = true, skipped = []) {
       for (const p of rest.slice(0, MAX_PHOTOS)) await photoStore.add(id, new Blob([p.bytes], { type: 'image/jpeg' }), p.label);
       if (S.customPhotos[id]?.length && S.defaultPhoto[id] == null) { S.defaultPhoto[id] = -1; store.set('motu-default-photo', S.defaultPhoto); }   // the pack's own choice stays the main one
     }
+    if (art?.header || art?.badge) for (const [k, b] of [['line:', art.header], ['badge:', art.badge]]) {   // v8.87: new art replaces both
+      if (!b) await dropPackArt(k + pack.line.id);
+      else if (!(await setPackArt(k + pack.line.id, b))) lost++;
+    }
     packs[pack.packId] = pack;
   }
   bigSet(PACKS_KEY, packs);
   applyPacks();
   render();
   const what = _count(figN, 'figure') + (saved ? `, ${_count(saved, 'picture')}` : '');
-  toast(saved < picN ? `⚠ Added, but ${_count(picN - saved, 'picture')} couldn't be saved. Your storage may be full.`
+  lost += picN - saved;
+  toast(lost > 0 ? `⚠ Added, but ${_count(lost, 'picture')} couldn't be saved. Your storage may be full.`
     : list.length > 1 ? `✓ Installed ${list.length} packs (${what})` : `✓ ${updated ? 'Updated' : 'Installed'} — "${list[0].pack.name}" (${what})`);
   return true;
 }
@@ -468,7 +480,7 @@ async function removePack(packId) {
   if (!ok) return;
   delete packs[packId];
   bigSet(PACKS_KEY, packs);
-  for (const f of pack.figures) await dropPackArt(f.id);   // v8.85
+  for (const id of [...pack.figures.map(f => f.id), 'line:' + pack.line.id, 'badge:' + pack.line.id]) await dropPackArt(id);   // v8.85, v8.87
   applyPacks();
   render();
   toast(`✓ Pack removed — "${pack.name}"`);
@@ -537,7 +549,7 @@ async function parseZip(buf) {
     const dataStart = lho + 30 + lNameLen + lExtraLen;
     if (dataStart + csize > len) throw new Error('not a zip');
     // v8.23 (#11): only what the pack importer reads — everything else is skipped unread.
-    if (!(name === 'pack.json' || name === 'photos.json' || /^photos\/[^/]+\.jpe?g$/i.test(name))) {
+    if (!(name === 'pack.json' || name === 'photos.json' || PACK_ART_RE.test(name) || /^photos\/[^/]+\.jpe?g$/i.test(name))) {
       off += 46 + nameLen + extraLen + cmtLen;
       continue;
     }
@@ -636,6 +648,10 @@ async function exportPackBundle(packId) {
     }
     if (art || shots.length) withPic++;
   }
+  for (const [k, name] of [['line:', 'header'], ['badge:', 'badge']]) {   // v8.87
+    const b = await packArtBlob(k + baked.line.id);
+    if (b) entries.push({ name: `${name}.${b.type === 'image/png' ? 'png' : b.type === 'image/jpeg' ? 'jpg' : 'webp'}`, blob: b });
+  }
   baked.pics = withPic;   // read again when it's added, or restored without them
   entries[0].blob = new Blob([JSON.stringify(baked, null, 2)], { type: 'application/json' });
   if (Object.keys(labels).length || Object.keys(defaults).length) {
@@ -646,7 +662,7 @@ async function exportPackBundle(packId) {
   if (entries.length === 1 && await _sharePackFile(baked)) return;
   const zip = await buildZip(entries);
   _downloadBlobSafe(zip, `motu-pack-${baked.packId}-v${baked.version}-bundle.zip`);
-  const nPhotos = entries.length - 1 - (entries.some(e => e.name === 'photos.json') ? 1 : 0);
+  const nPhotos = entries.filter(e => e.name.startsWith('photos/')).length;
   toast(unreadable
     ? `⚠ Bundle exported — pack + ${nPhotos} photo${nPhotos === 1 ? '' : 's'} (${unreadable} could not be read)`
     : `✓ Bundle exported — pack + ${nPhotos} photo${nPhotos === 1 ? '' : 's'}`);
