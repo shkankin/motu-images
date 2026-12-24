@@ -386,13 +386,11 @@ function showUpdateBanner(version) {
     if (reg && reg.waiting) {
       navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
       // v8.34 (owner-reported): the new version can't take over while the old
-      // worker still has a download open. Stop this page's loads (images still
-      // arriving — unfinished <img>s lose their src, which cancels them) so those
-      // downloads end, then ask. The old 4 s fallback just
-      // reloaded into the old version with the banner back — it looked like the
-      // tap did nothing — so now the banner says what's happening instead.
-      try { window.stop(); } catch {}
-      document.querySelectorAll('img').forEach(i => { if (!i.complete) { i.removeAttribute('srcset'); i.removeAttribute('src'); } });
+      // worker still has a download open. v8.84: so tell that worker to end them
+      // all. (Cancelling this page's own loads, as before, never reached it.)
+      // If it takes long all the same, the banner says what's happening.
+      window.stopOfflineSave?.();
+      navigator.serviceWorker.controller?.postMessage({ type: 'LEAVE' });
       reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       setTimeout(() => { if (reg.waiting) msg.textContent = '✦ Still finishing a download — this can take a minute. It will restart on its own.'; }, 6000);
     } else window.location.reload();
@@ -742,7 +740,7 @@ function renderMain() {
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.83</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.84</span></div>
         </div>
       </div>
       <div class="header-actions">

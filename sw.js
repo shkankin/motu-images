@@ -3,6 +3,12 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.84 changelog:
+//   • CACHE bumped to v8.84. Service-worker logic change (owner approved).
+//   • Tapping "tap to restart" now takes well under a second on any connection. It used to wait for every picture still downloading: 3 seconds on a mixed connection, 15 on a bad one, and for as long as it took if Offline Images was saving at the time.
+//   • How: the banner sends the running worker LEAVE. It ends all of its downloads and starts no more, so the new version can take over at once. The banner used to cancel the page's own picture loads, which never reached the worker's downloads.
+//   • Takes effect for the update AFTER this one: the version being replaced is the one that has to let go.
+//
 // v8.83 changelog:
 //   • CACHE bumped to v8.83. No service-worker logic change.
 //   • The menu now slides in from the left. Swipe right anywhere on a list and it follows your finger; swipe left, tap beside it or press Back to close it. The ☰ button is at the top left. The list behind stays exactly where it was.
@@ -3073,7 +3079,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.83';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.84';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -3105,14 +3111,19 @@ const NET_TIMEOUT = 2500;
 // won't let a waiting version take over while the active one still has a fetch
 // open (its events stay pending), so one stalled image download made the update
 // banner a no-op and kept users on the old version across restarts. fetchT
-// aborts after `ms`, and also when the page's own request is aborted (the
-// banner stops the page's loads before it activates the new version). The
-// timer is left to run: aborting a finished response does nothing, and it also
-// covers a body that stalls after the headers arrive.
+// aborts after `ms`. The timer is left to run: aborting a finished response
+// does nothing, and it also covers a body that stalls after the headers arrive.
+// v8.84: and all of them at once when the banner is tapped (LEAVE, below). The
+// banner used to cancel the page's own loads instead, but that never reached
+// these: a restart waited for the slowest picture, 15 s on a bad connection.
+const _open = new Set();   // the downloads still allowed to run
+let _leaving = false;      // the banner was tapped: start no more
 const IMG_LIMIT = 15000;   // a figure image is tens of KB; 15 s without it is a dead connection
 function fetchT(input, init = {}, ms = 30000) {
   const ac = new AbortController();
-  setTimeout(() => ac.abort(), ms);
+  if (_leaving) ac.abort();
+  _open.add(ac);
+  setTimeout(() => { ac.abort(); _open.delete(ac); }, ms);
   const own = input instanceof Request ? input.signal : null;
   if (own) { if (own.aborted) ac.abort(); else own.addEventListener('abort', () => ac.abort(), { once: true }); }
   return fetch(input, { ...init, signal: ac.signal });
@@ -3272,6 +3283,15 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('message', e => {
+  // v8.84: this version is about to be replaced. End every download, and take on
+  // no new ones, so nothing holds the next version up. The page reloads into it
+  // and asks again. If it never takes over, this one goes back to work.
+  if (e.data && e.data.type === 'LEAVE') {
+    _leaving = true;
+    for (const ac of _open) ac.abort();
+    _open.clear();
+    setTimeout(() => { _leaving = false; }, 20000);
+  }
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();   // v8.26: the update banner was tapped
 });
 
