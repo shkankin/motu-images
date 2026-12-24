@@ -12627,6 +12627,20 @@
     "upc": "074299549168"
   },
   {
+    "id": "manual-beast-man-micro-bust",
+    "name": "Beast Man (Micro Bust)",
+    "sourceName": "Beast Man (Micro Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Warriors",
+    "wave": "2",
+    "year": 2004,
+    "slug": "manual-beast-man-micro-bust",
+    "source": "manual"
+  },
+  {
     "id": "buzz-off-6670",
     "name": "Buzz-Off",
     "line": "200x",
@@ -12672,6 +12686,34 @@
     "upc": "027084022018"
   },
   {
+    "id": "manual-clamp-champ-staction",
+    "name": "Clamp Champ",
+    "sourceName": "Clamp Champ",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "2",
+    "year": 2005,
+    "slug": "manual-clamp-champ-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-clawful-staction",
+    "name": "Clawful",
+    "sourceName": "Clawful",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "1",
+    "year": 2005,
+    "slug": "manual-clawful-staction",
+    "source": "manual"
+  },
+  {
     "id": "dragon-walker-6577",
     "name": "Dragon Walker",
     "line": "200x",
@@ -12702,6 +12744,47 @@
     "upc": "027084003697"
   },
   {
+    "id": "manual-evil-lyn-staction",
+    "name": "Evil-Lyn",
+    "sourceName": "Evil-Lyn",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "5",
+    "year": 2006,
+    "slug": "manual-evil-lyn-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-evil-lyn-classic-deco-staction",
+    "name": "Evil-Lyn (Classic Deco)",
+    "sourceName": "Evil-Lyn (Classic Deco)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "SDCC",
+    "year": 2006,
+    "slug": "manual-evil-lyn-classic-deco-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-evil-lyn-mini-bust",
+    "name": "Evil-Lyn (Mini Bust)",
+    "sourceName": "Evil-Lyn (Mini Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Warriors",
+    "wave": "",
+    "slug": "manual-evil-lyn-mini-bust",
+    "source": "manual"
+  },
+  {
     "id": "faker-6663",
     "name": "Faker",
     "line": "200x",
@@ -12715,6 +12798,20 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "027084003673"
+  },
+  {
+    "id": "manual-grizzlor-staction",
+    "name": "Grizzlor",
+    "sourceName": "Grizzlor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Horde",
+    "wave": "2",
+    "year": 2005,
+    "slug": "manual-grizzlor-staction",
+    "source": "manual"
   },
   {
     "id": "he-man-6546",
@@ -12747,6 +12844,20 @@
     "upc": "027084007091"
   },
   {
+    "id": "manual-he-man-battle-armor-staction",
+    "name": "He-Man (Battle Armor)",
+    "sourceName": "He-Man (Battle Armor)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "6",
+    "year": 2007,
+    "slug": "manual-he-man-battle-armor-staction",
+    "source": "manual"
+  },
+  {
     "id": "he-man-battle-sound-6544",
     "name": "He-Man (Battle Sound)",
     "line": "200x",
@@ -12760,6 +12871,20 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "074299559914"
+  },
+  {
+    "id": "manual-he-man-classic-deco-staction",
+    "name": "He-Man (Classic Deco)",
+    "sourceName": "He-Man (Classic Deco)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "SDCC",
+    "year": 2007,
+    "slug": "manual-he-man-classic-deco-staction",
+    "source": "manual"
   },
   {
     "id": "he-man-ice-armor-6665",
@@ -12834,6 +12959,19 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "027084006766"
+  },
+  {
+    "id": "manual-he-man-mini-bust",
+    "name": "He-Man (Mini Bust)",
+    "sourceName": "He-Man (Mini Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Heroic Warriors",
+    "wave": "",
+    "slug": "manual-he-man-mini-bust",
+    "source": "manual"
   },
   {
     "id": "he-man-samurai-6571",
@@ -12955,6 +13093,62 @@
     "upc": "027084011685"
   },
   {
+    "id": "manual-hordak-staction",
+    "name": "Hordak",
+    "sourceName": "Hordak",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Horde",
+    "wave": "1",
+    "year": 2005,
+    "slug": "manual-hordak-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-hordak-mini-bust",
+    "name": "Hordak (Mini Bust)",
+    "sourceName": "Hordak (Mini Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Horde",
+    "wave": "",
+    "year": 2005,
+    "slug": "manual-hordak-mini-bust",
+    "source": "manual"
+  },
+  {
+    "id": "manual-hordak-sdcc-mini-bust",
+    "name": "Hordak (SDCC Mini Bust)",
+    "sourceName": "Hordak (SDCC Mini Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Horde",
+    "wave": "SDCC",
+    "year": 2004,
+    "slug": "manual-hordak-sdcc-mini-bust",
+    "source": "manual"
+  },
+  {
+    "id": "manual-jitsu-staction",
+    "name": "Jitsu",
+    "sourceName": "Jitsu",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "6",
+    "year": 2007,
+    "slug": "manual-jitsu-staction",
+    "source": "manual"
+  },
+  {
     "id": "keldor-6677",
     "name": "Keldor",
     "line": "200x",
@@ -12998,6 +13192,48 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "027084032383"
+  },
+  {
+    "id": "manual-king-randor-staction",
+    "name": "King Randor",
+    "sourceName": "King Randor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "SDCC",
+    "year": 2005,
+    "slug": "manual-king-randor-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-king-randor-classic-deco-staction",
+    "name": "King Randor (Classic Deco)",
+    "sourceName": "King Randor (Classic Deco)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "AFX",
+    "year": 2007,
+    "slug": "manual-king-randor-classic-deco-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-leech-staction",
+    "name": "Leech",
+    "sourceName": "Leech",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Horde",
+    "wave": "4",
+    "year": 2006,
+    "slug": "manual-leech-staction",
+    "source": "manual"
   },
   {
     "id": "man-at-arms-6547",
@@ -13089,6 +13325,20 @@
     "sourceGroup": ""
   },
   {
+    "id": "manual-mantenna-staction",
+    "name": "Mantenna",
+    "sourceName": "Mantenna",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Horde",
+    "wave": "3",
+    "year": 2006,
+    "slug": "manual-mantenna-staction",
+    "source": "manual"
+  },
+  {
     "id": "mekaneck-6561",
     "name": "Mekaneck",
     "line": "200x",
@@ -13119,6 +13369,20 @@
     "upc": "0027084032222"
   },
   {
+    "id": "manual-mekaneck-teela-and-man-at-arms-micro-bust-3-pack",
+    "name": "Mekaneck, Teela and Man-At-Arms Micro Bust 3 Pack",
+    "sourceName": "Mekaneck, Teela and Man-At-Arms Micro Bust 3 Pack",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Heroic Warriors",
+    "wave": "3",
+    "year": 2006,
+    "slug": "manual-mekaneck-teela-and-man-at-arms-micro-bust-3-pack",
+    "source": "manual"
+  },
+  {
     "id": "mer-man-6550",
     "name": "Mer-Man",
     "line": "200x",
@@ -13132,6 +13396,33 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "074299549175"
+  },
+  {
+    "id": "manual-mer-man-mini-bust",
+    "name": "Mer-Man (Mini Bust)",
+    "sourceName": "Mer-Man (Mini Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Warriors",
+    "wave": "",
+    "slug": "manual-mer-man-mini-bust",
+    "source": "manual"
+  },
+  {
+    "id": "manual-mosquitor-staction",
+    "name": "Mosquitor",
+    "sourceName": "Mosquitor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Horde",
+    "wave": "6",
+    "year": 2007,
+    "slug": "manual-mosquitor-staction",
+    "source": "manual"
   },
   {
     "id": "moss-man-6672",
@@ -13162,6 +13453,20 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "074299559907"
+  },
+  {
+    "id": "manual-orko-micro-bust",
+    "name": "Orko (Micro Bust)",
+    "sourceName": "Orko (Micro Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Heroic Warriors",
+    "wave": "2",
+    "year": 2004,
+    "slug": "manual-orko-micro-bust",
+    "source": "manual"
   },
   {
     "id": "orko-trap-and-smash-6705",
@@ -13222,6 +13527,20 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "074299555753"
+  },
+  {
+    "id": "manual-rio-blast-staction",
+    "name": "Rio Blast",
+    "sourceName": "Rio Blast",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "5",
+    "year": 2006,
+    "slug": "manual-rio-blast-staction",
+    "source": "manual"
   },
   {
     "id": "roboto-6667",
@@ -13356,6 +13675,20 @@
     "sourceGroup": ""
   },
   {
+    "id": "manual-skeletor-micro-bust",
+    "name": "Skeletor (Micro Bust)",
+    "sourceName": "Skeletor (Micro Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Warriors",
+    "wave": "1",
+    "year": 2004,
+    "slug": "manual-skeletor-micro-bust",
+    "source": "manual"
+  },
+  {
     "id": "skeletor-samurai-6573",
     "name": "Skeletor (Samurai)",
     "line": "200x",
@@ -13431,6 +13764,20 @@
     "upc": "0027084027990"
   },
   {
+    "id": "manual-snake-face-staction",
+    "name": "Snake Face",
+    "sourceName": "Snake Face",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Snake Men",
+    "wave": "4",
+    "year": 2006,
+    "slug": "manual-snake-face-staction",
+    "source": "manual"
+  },
+  {
     "id": "snake-teela-snakemen-6694",
     "name": "Snake Teela (Snakemen)",
     "line": "200x",
@@ -13443,6 +13790,20 @@
     "source": "af411",
     "sourceLine": "200x",
     "sourceGroup": ""
+  },
+  {
+    "id": "manual-snout-spout-staction",
+    "name": "Snout Spout",
+    "sourceName": "Snout Spout",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "1",
+    "year": 2005,
+    "slug": "manual-snout-spout-staction",
+    "source": "manual"
   },
   {
     "id": "spitbull-6698",
@@ -13458,6 +13819,34 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "027084032666"
+  },
+  {
+    "id": "manual-sssqueeze-staction",
+    "name": "Sssqueeze",
+    "sourceName": "Sssqueeze",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Snake Men",
+    "wave": "5",
+    "year": 2006,
+    "slug": "manual-sssqueeze-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-stinkor-staction",
+    "name": "Stinkor",
+    "sourceName": "Stinkor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "2",
+    "year": 2005,
+    "slug": "manual-stinkor-staction",
+    "source": "manual"
   },
   {
     "id": "stratos-6548",
@@ -13487,6 +13876,20 @@
     "source": "af411",
     "sourceLine": "200x",
     "sourceGroup": ""
+  },
+  {
+    "id": "manual-stratos-micro-bust",
+    "name": "Stratos (Micro Bust)",
+    "sourceName": "Stratos (Micro Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Heroic Warriors",
+    "wave": "1",
+    "year": 2004,
+    "slug": "manual-stratos-micro-bust",
+    "source": "manual"
   },
   {
     "id": "stratos-sky-strike-6668",
@@ -13593,6 +13996,34 @@
     "upc": "027084032390"
   },
   {
+    "id": "manual-the-sorceress-staction",
+    "name": "The Sorceress",
+    "sourceName": "The Sorceress",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "3",
+    "year": 2006,
+    "slug": "manual-the-sorceress-staction",
+    "source": "manual"
+  },
+  {
+    "id": "manual-the-sorceress-classic-deco-staction",
+    "name": "The Sorceress (Classic Deco)",
+    "sourceName": "The Sorceress (Classic Deco)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Heroic Warriors",
+    "wave": "AFX",
+    "year": 2006,
+    "slug": "manual-the-sorceress-classic-deco-staction",
+    "source": "manual"
+  },
+  {
     "id": "trap-jaw-6570",
     "name": "Trap Jaw",
     "line": "200x",
@@ -13623,6 +14054,20 @@
     "upc": "074299556258"
   },
   {
+    "id": "manual-tri-klops-micro-bust",
+    "name": "Tri-Klops (Micro Bust)",
+    "sourceName": "Tri-Klops (Micro Bust)",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Busts",
+    "sourceGroup": "Busts",
+    "faction": "Evil Warriors",
+    "wave": "1",
+    "year": 2004,
+    "slug": "manual-tri-klops-micro-bust",
+    "source": "manual"
+  },
+  {
     "id": "tri-klops-snakemen-6692",
     "name": "Tri-Klops (Snakemen)",
     "line": "200x",
@@ -13635,6 +14080,20 @@
     "source": "af411",
     "sourceLine": "200x",
     "sourceGroup": ""
+  },
+  {
+    "id": "manual-tung-lashor-staction",
+    "name": "Tung Lashor",
+    "sourceName": "Tung Lashor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Snake Men",
+    "wave": "3",
+    "year": 2006,
+    "slug": "manual-tung-lashor-staction",
+    "source": "manual"
   },
   {
     "id": "two-bad-6675",
@@ -13680,6 +14139,20 @@
     "sourceLine": "200x",
     "sourceGroup": "",
     "upc": "0074299472244"
+  },
+  {
+    "id": "manual-webstor-staction",
+    "name": "Webstor",
+    "sourceName": "Webstor",
+    "line": "200x",
+    "sourceLine": "200x",
+    "group": "Stactions",
+    "sourceGroup": "Stactions",
+    "faction": "Evil Warriors",
+    "wave": "4",
+    "year": 2006,
+    "slug": "manual-webstor-staction",
+    "source": "manual"
   },
   {
     "id": "whiplash-6676",
