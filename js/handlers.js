@@ -357,6 +357,7 @@ function initLongPress(el, figId) {
     if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; }
     const g = ++_lpGesture;
     _lpDown = true;
+    _lpFired = false;   // v8.83 FIX: was below the checks, so a tap on a button after a hold on its row was swallowed
     if (isSelecting()) return;
     // v8.08: this touch is stopping a fling, not pressing a row.
     if (Date.now() - _lpLastScroll < 150) return;
@@ -365,9 +366,11 @@ function initLongPress(el, figId) {
     // quick-own dot a beat too long was legitimately crossing the 500ms
     // threshold and popping the row menu — long-press belongs to the row
     // surface, not its controls.
-    if (e.target.closest && e.target.closest('button, input, a, .quick-own')) return;
+    // v8.83 (owner): but holding the status button opens the menu of statuses,
+    // also on + Own, where a tap can only mean Owned.
+    const pill = e.target.closest?.('.quick-own, .card-status-btn');
+    if (!pill && e.target.closest?.('button, input, a')) return;
     _lpMoved = false;
-    _lpFired = false;
     _lpFigId = figId;
     // v6.10: snapshot coordinates synchronously. Some browsers null out
     // TouchEvent.touches after the handler returns, so reading e.touches[0]
@@ -393,7 +396,8 @@ function initLongPress(el, figId) {
       if (hit && !el.contains(hit)) return;
       _lpFired = _lpHeld = true;
       haptic(25);
-      showContextMenu(figId, lx, ly);
+      if (pill) window.openStatusMenu(pill.dataset.figId || figId, pill);
+      else showContextMenu(figId, lx, ly);
     }, 500);
   }, {passive: true});
   el.addEventListener('touchmove', e => {
@@ -422,7 +426,9 @@ function initLongPress(el, figId) {
     e.preventDefault();  // always block the native callout (incl. on controls)
     if (isSelecting()) return;
     if (_lpDown) return;   // v8.08: a touch is down — the press timer owns touch long presses
-    if (e.target.closest && e.target.closest('button, input, a, .quick-own')) return;  // v6.74
+    const pill = e.target.closest?.('.quick-own, .card-status-btn');
+    if (pill) { window.openStatusMenu(pill.dataset.figId || figId, pill); return; }   // v8.83
+    if (e.target.closest?.('button, input, a')) return;  // v6.74
     haptic(15);
     showContextMenu(figId, e.clientX, e.clientY);
   });
@@ -754,6 +760,7 @@ function _rowSwipeEnd() {
     row.style.transform = '';
     row.classList.remove('swipe-pinned');
     if (panel) panel.style.visibility = '';
+    if (_rowSwipeOpenId === figId) _rowSwipeOpenId = null;
   }
 }
 document.addEventListener('touchend', _rowSwipeEnd, { passive: true });
@@ -772,6 +779,101 @@ document.addEventListener('click', e => {
   _closeSwipeRow(wrap?.dataset.figId);
 }, { capture: true });
 window._closeSwipeRow = _closeSwipeRow;
+
+// § DRAWER ── the menu slides in from the left ─────────────────────
+// v8.83 (owner, after Relay): drag right anywhere on a list and the menu comes
+// in under the finger; drag it left, or tap beside it, and it goes. The button
+// in the header opens it too. The listeners are passive, so scrolling never
+// waits for them: touch-action (vault.css) leaves sideways drags to the page.
+// It becomes an open sheet, with its own Back step, only once let go of.
+let _dw = null;
+const _menuUp = () => document.querySelector('#sheetOverlay[data-sheet="menu"]');
+const _drawerFree = t => S.loaded && S.screen === 'main' && !S.sheet && !S.photoViewer && !S.editingOrder && !isSelecting()
+  && !t.closest?.('.fig-row-wrap')?.querySelector('.swipe-pinned') && !document.body.classList.contains('touring') && !document.getElementById('ctxOverlay')
+  && t.closest?.('#app') && !t.closest('input, textarea, select');
+// On something that scrolls sideways itself?
+const _sideways = t => { for (let e = t; e && e.id !== 'contentArea' && e.id !== 'app'; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true; return false; };
+const _iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+document.addEventListener('touchstart', e => {
+  if (_dw) _drawerLetGo(false);   // a second finger
+  if (e.touches.length !== 1) return;
+  const t = e.target, up = S.sheet === 'menu' ? _menuUp() : null, c = e.touches[0];
+  if (up ? !up.contains(t) : !_drawerFree(t)) return;
+  if (!up && _iOS && c.clientX < 24) return;   // the iPhone's own swipe back starts there
+  _dw = { t, up, x: c.clientX, y: c.clientY, v: 0, lx: c.clientX, lt: e.timeStamp };
+}, { passive: true });
+
+document.addEventListener('touchmove', e => {
+  const d = _dw;
+  if (!d) return;
+  const c = e.touches[0], dx = c.clientX - d.x, dy = c.clientY - d.y;
+  if (!d.on) {
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.5 || (d.up ? dx > 0 : dx < 0) || (!d.up && (!_drawerFree(d.t) || _sideways(d.t)))) { _dw = null; return; }
+    d.on = true;
+    d.x += Math.sign(dx) * 12;
+    window.cancelLongPress();
+    if (!d.up) { S.sheet = 'menu'; try { window.showSheet(); } finally { S.sheet = null; } }
+    d.el = _menuUp();
+    if (!d.el) { _dw = null; return; }
+    d.panel = d.el.querySelector('.sheet-panel');
+    d.shade = d.el.querySelector('.sheet-backdrop');
+    d.w = d.panel.offsetWidth;
+    d.panel.style.transition = d.shade.style.transition = 'none';
+  }
+  const gone = e.timeStamp - d.lt;
+  if (gone > 0) { d.v = .6 * (c.clientX - d.lx) / gone + .4 * d.v; d.lx = c.clientX; d.lt = e.timeStamp; }
+  d.p = Math.max(0, Math.min(1, (d.up ? 1 : 0) + (c.clientX - d.x) / d.w));
+  d.panel.style.transform = `translateX(${((d.p - 1) * d.w).toFixed(1)}px)`;
+  d.shade.style.opacity = d.p.toFixed(3);
+}, { passive: true });
+
+// A flick decides by its direction, a slow drag by how far it got.
+function _drawerLetGo(lifted, at) {
+  const d = _dw;
+  _dw = null;
+  if (!d?.on || !d.el.isConnected) return;
+  const v = lifted && at - d.lt < 80 ? d.v : 0;
+  const open = !lifted ? !!d.up : Math.abs(v) > .3 ? v > 0 : d.p > (d.up ? .65 : .35);
+  if (!open) { if (d.up) window.closeSheet(); else { const go = window.menuLeaves(); if (go) go(); } return; }
+  d.panel.style.transition = d.shade.style.transition = '';
+  d.panel.style.transitionDuration = d.shade.style.transitionDuration = Math.round(140 + 160 * (1 - d.p)) + 'ms';
+  d.el.classList.add('visible');
+  d.panel.style.transform = d.shade.style.opacity = '';
+  if (!d.up) window.openSheet('menu', true);
+}
+document.addEventListener('touchend', e => { if (_dw) _drawerLetGo(true, e.timeStamp); }, { passive: true });
+document.addEventListener('touchcancel', () => { if (_dw) _drawerLetGo(false); }, { passive: true });
+
+// The menu goes, from wherever it is now. Called before the screen is redrawn
+// or another sheet drawn; what it returns, called after, slides it off on top.
+window.menuLeaves = () => {
+  const el = S.sheet === 'menu' ? null : _menuUp();
+  if (!el) return null;
+  const panel = el.querySelector('.sheet-panel'), shade = el.querySelector('.sheet-backdrop'), body = el.querySelector('.sheet-body'), top = body.scrollTop;
+  const x = new DOMMatrix(getComputedStyle(panel).transform).m41, dim = getComputedStyle(shade).opacity;
+  return () => {
+    if (_calm()) { el.remove(); return; }
+    el.removeAttribute('id');
+    el.querySelector('#sheetTitle')?.removeAttribute('id');
+    el.className = 'sheet-overlay leaving';
+    el.inert = true;
+    document.getElementById('app').append(el);   // last, so anything looking for "the sheet" finds the new one
+    body.scrollTop = top;
+    const how = { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
+    shade.animate([{ opacity: dim }, { opacity: 0 }], how);
+    const a = panel.animate([{ transform: `translateX(${x}px)` }, { transform: 'translateX(-102%)' }], how);
+    a.onfinish = a.oncancel = () => el.remove();
+  };
+};
+// Closed on its own: the list behind it hasn't changed, so it isn't redrawn.
+function _dropMenu(was) {
+  if (was !== 'menu' || S.screen !== 'main' || !document.getElementById('contentArea')) return false;
+  const go = window.menuLeaves();
+  if (go) go();
+  return !!go;
+}
 
 // v8.71: tapping a figure's status button opens this menu with the statuses
 // alone, beside the button. It used to step through them all in turn, so an
@@ -1108,7 +1210,8 @@ window.addEventListener('popstate', e => {
     // Reconcile the DOM classes here directly so every popstate path —
     // render or not — leaves the bars actually visible.
     // (v8.70: not for the quick details, which leave the list as it was.)
-    if (S.sheet !== 'quick') {
+    // (v8.83: nor for the menu, which slides off a list that stays put.)
+    if (S.sheet !== 'quick' && S.sheet !== 'menu') {
       S.barsHidden = false;
       S.searchBarHidden = false;
       const tb = document.getElementById('topBar');
@@ -1148,7 +1251,7 @@ window.addEventListener('popstate', e => {
       }
       const was = S.sheet;
       S.sheet = null;
-      if (!(was === 'quick' && window.dropQuick()) && !window.dropDetailSheet?.(was)) render();   // v8.67; v8.70
+      if (!(was === 'quick' && window.dropQuick()) && !window.dropDetailSheet?.(was) && !_dropMenu(was)) render();   // v8.67; v8.70; v8.83
       // v7.88 A11Y-03: return focus to whatever opened the sheet. Without
       // this, focus fell back to <body> on close and a keyboard user was
       // dumped at the top of the page, losing their place in a long list.

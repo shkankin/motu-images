@@ -711,7 +711,7 @@ function _keepSheetTop() {
   const body = document.querySelector('.sheet-body');
   if (body && S.sheet) (S._sheetTop || (S._sheetTop = {}))[S.sheet] = body.scrollTop;
 }
-window.openSheet = name => {
+window.openSheet = (name, drawn) => {   // v8.83: `drawn`: already on screen (the menu, dragged in)
   // Only record the opener for the FIRST sheet; a sheet opening another
   // sheet should still return focus to where the user started.
   if (!S.sheet) S._sheetOpener = _openerSelector(document.activeElement);
@@ -727,7 +727,7 @@ window.openSheet = name => {
   if (S._sheetTop) S._sheetTop[name] = 0;   // opened fresh: starts at the top
   S.sheet = name;
   if (cur !== name) pushNav(under ? { under } : null);
-  window.showSheet();   // v8.65: over the screen as it is
+  if (!drawn) window.showSheet();   // v8.65: over the screen as it is
   requestAnimationFrame(() => {
     const el = document.getElementById('sheetOverlay');
     if (el) el.classList.add('visible');

@@ -260,7 +260,7 @@ function appPromptText(message, {placeholder = '', ok = 'OK', cancel = 'Cancel',
 // quick-own class, so the long-press guard, the pulse and the tour still find
 // it. One tap owns; tapping a status opens a menu of them (v8.71).
 function statusChip(id, st) {
-  if (!st) return `<button class="quick-own own-chip st-none" data-action="set-status-owned" data-fig-id="${id}" title="Mark owned" aria-label="Mark owned">${icon(ICO.plus, 13, 2.4)}<span>Own</span></button>`;
+  if (!st) return `<button class="quick-own own-chip st-none" data-action="set-status-owned" data-fig-id="${id}" title="Mark owned. Hold for the other statuses" aria-label="Mark owned">${icon(ICO.plus, 13, 2.4)}<span>Own</span></button>`;
   const ico = { owned: ICO.check, wishlist: ICO.heart, ordered: ICO.box || ICO.check, 'for-sale': ICO.tag || ICO.check }[st] || ICO.check;
   return `<button class="quick-own own-chip st-${st}" data-action="status-menu" aria-haspopup="menu" data-fig-id="${id}" style="--st:${STATUS_HEX[st]}" title="Change status" aria-label="Status: ${STATUS_LABEL[st]}. Tap to change">${icon(ico, 13, 2.4)}<span>${STATUS_LABEL[st]}</span></button>`;
 }
@@ -738,10 +738,11 @@ function renderMain() {
   <div class="top-bar" id="topBar">
     <div class="header-row">
       <div class="logo-group">
+        <button class="menu-btn" title="Menu" aria-label="${backupDue() ? 'Menu (backup due)' : 'Menu'}" data-action="open-sheet" data-sheet="menu">${icon(ICO.menu,22)}${backupDue() ? '<span class="menu-dot" aria-hidden="true"></span>' : ''}</button>
         <span class="logo-wrap${S.iconBubble ? ' bubbled' : ''}" data-action="home-icon"${S.iconBubble ? ` style="--spin:-${(performance.now() / 1000 % 90).toFixed(2)}s"` : ''}><img src="${themeIcon}" alt="" class="logo-icon" style="cursor:pointer"></span>
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.82</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.83</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -750,7 +751,6 @@ function renderMain() {
              "Update figure catalog"; the header keeps only the offline indicator. */ ''}
         ${/* v8.65: Print sits here on every screen (was a button inside a line only) */
           S.selectMode ? '' : `<button class="icon-btn" title="Print this screen" aria-label="Print this screen" data-action="print-checklist">${icon(ICO.printer,18)}</button>`}
-        <button class="icon-btn" title="Menu" aria-label="${backupDue() ? 'Menu (backup due)' : 'Menu'}" data-action="open-sheet" data-sheet="menu">${icon(ICO.menu,20)}${backupDue() ? '<span class="menu-dot" aria-hidden="true"></span>' : ''}</button>
       </div>
     </div>
     <div class="search-bar-wrap" id="searchBar">
@@ -787,7 +787,9 @@ function renderMain() {
 
   if (isSelecting()) html += renderSelectActionbar();
   if (S.sheet) html += renderSheet();
+  const menuOut = window.menuLeaves?.();   // v8.83: it slides away over the new screen
   app().innerHTML = html;
+  menuOut?.();
   syncUnlocked();
 
   // Re-apply visible class to sheet overlay (innerHTML wipes it)
@@ -1943,8 +1945,10 @@ function renderFigList() {
 window.showSheet = () => {
   if (!S.loaded || !document.getElementById(S.screen === 'figure' ? 'detailStatusBlock' : 'contentArea')) return render();   // v8.67: and over the figure screen
   window.cancelLongPress?.();
+  const menuOut = window.menuLeaves?.();   // v8.83
   document.getElementById('sheetOverlay')?.remove();
   app().insertAdjacentHTML('beforeend', renderSheet());
+  menuOut?.();
 };
 // v8.67: and closes off the figure screen the same way, for the sheets that only
 // change what patchDetailStatus redraws. False: the caller redraws everything.

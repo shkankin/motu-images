@@ -3,6 +3,13 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.83 changelog:
+//   • CACHE bumped to v8.83. No service-worker logic change.
+//   • The menu now slides in from the left. Swipe right anywhere on a list and it follows your finger; swipe left, tap beside it or press Back to close it. The ☰ button is at the top left. The list behind stays exactly where it was.
+//   • The menu is a plain list now, so more of it fits on the screen.
+//   • Hold a status button (Owned, Wishlist, + Own, or the button on a grid card) to pick any status. A tap works as before: + Own marks it owned, a set status opens the same menu.
+//   • Fixed: after holding a row, the next tap on a button in that row could be ignored.
+//
 // v8.82 changelog:
 //   • CACHE bumped to v8.82. No service-worker logic change.
 //   • The light theme is now She-Ra (was Eternia): pearl, gold and rose, with a winged tiara as its icon. If you had Eternia chosen, you have She-Ra now.
@@ -3066,7 +3073,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.82';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.83';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every

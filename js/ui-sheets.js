@@ -587,16 +587,15 @@ window.patchLocSheet = (loc) => {
 //   • Pricing Backend demoted under Settings → Advanced (one-time setup).
 function _menuBtn({ action, sheet, glyph, label, hint, badge, on }) {   // `on`: true/false makes it a switch
   return `
-    <button data-action="${esc(action)}" ${on == null ? '' : `role="switch" aria-checked="${on}"`} ${sheet ? `data-sheet="${esc(sheet)}"` : ''} style="width:100%;display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;border:1px solid var(--bd);background:var(--bg3);margin-bottom:10px;text-align:left;font-size:15px;color:var(--t1)">
-      <span style="color:var(--acc)" aria-hidden="true">${glyph}</span>
-      <span style="flex:1">${label}${hint ? `<span style="display:block;font-size:11px;color:var(--t3);font-weight:400;margin-top:2px;line-height:1.4">${hint}</span>` : ''}</span>
-      ${badge || ''}
-      <span style="margin-left:auto;color:var(--t3)" aria-hidden="true">${on == null ? icon(ICO.chevR, 16) : `<span class="menu-badge quiet${on ? ' on' : ''}">${on ? 'On' : 'Off'}</span>`}</span>
+    <button data-action="${esc(action)}" ${on == null ? '' : `role="switch" aria-checked="${on}"`} ${sheet ? `data-sheet="${esc(sheet)}"` : ''} class="menu-row">
+      <span class="menu-ico" aria-hidden="true">${glyph}</span>
+      <span class="menu-label">${label}${hint ? `<span class="menu-hint">${hint}</span>` : ''}</span>
+      ${badge || ''}${on == null ? '' : `<span class="menu-badge quiet${on ? ' on' : ''}" aria-hidden="true">${on ? 'On' : 'Off'}</span>`}
     </button>`;
 }
 function _menuSection(title, first) {
-  return `${first ? '' : '<div style="height:1px;background:var(--bd);margin:14px 4px"></div>'}
-    <div class="text-xs text-upper text-dim" style="padding:0 4px 8px;letter-spacing:1.2px">${title}</div>`;
+  return `${first ? '' : '<div style="height:1px;background:var(--bd);margin:10px 12px 14px"></div>'}
+    <div class="text-xs text-upper text-dim" style="padding:0 12px 4px;letter-spacing:1.2px">${title}</div>`;
 }
 
 // § OFFLINE IMAGES (v8.04) ─────────────────────────────────────────────

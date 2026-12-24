@@ -247,7 +247,7 @@ function tick() {
   if (!tour) return;
   // Out of the way of anything that opens on top.
   const own = S.sheet && [STEPS[tour.i], STEPS[tour.i + 1]].some(s => s?.sheet === S.sheet);   // the sheet it's about, or is about to be
-  const busy = !!document.querySelector(`#ctxOverlay, .photo-viewer, .confirm-overlay${own ? '' : ', .sheet-overlay'}`) || (S.sheet && !own) || document.body.classList.contains('unlocked') || S.selectMode;
+  const busy = !!document.querySelector(`#ctxOverlay, .photo-viewer, .confirm-overlay${own ? '' : ', .sheet-overlay:not(.leaving)'}`) || (S.sheet && !own) || document.body.classList.contains('unlocked') || S.selectMode;
   if (!busy && STEPS[tour.i].done?.()) return showStep(tour.i + 1);
   if (!busy && says(STEPS[tour.i]) !== tour.said) {   // what it says follows what's on screen
     drawCard();

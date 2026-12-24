@@ -66,8 +66,8 @@ at the bottom says so. Tap it to restart into the new version.
 
 - **Lines** shows every toy line with your progress. Tap a line, then a
   subline such as *Action Figures*, to see its figures.
-- Tap **+ Own** on a figure to mark it owned. Not yours yet? The first
-  question also offers **Wishlist** and **Ordered**.
+- Tap **+ Own** on a figure to mark it owned. Not yours yet? **Hold** the
+  button instead to pick **Wishlist**, **Ordered** or **For Sale**.
 - Tap the button again for a small menu: change the status, open the
   details, or remove the figure. Each change pops up an **Undo**.
 - **Swipe a row** for all the status choices at once, or **long-press** it
@@ -183,7 +183,9 @@ and saves the same collection as the app in that browser. Click
 
 ### Make it yours
 
-- **Menu → Theme** switches between the app's colour themes.
+- **The menu** is behind the **☰** at the top left. You can also swipe right
+  anywhere on a list to pull it in, and swipe left to put it away.
+- **Menu → Theme** switches between the app's colour themes: Grayskull, Skeletor, He-Man and She-Ra.
 <img src="docs/screenshots/reorder.jpg" width="220" align="right" alt="Lines unlocked, with a drag handle and an eye on each row">
 
 - **Reorder your lines and sublines:** tap the **lock** next to the search

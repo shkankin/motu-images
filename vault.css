@@ -4346,3 +4346,34 @@ body:has(.sheet-overlay[data-sheet="quick"]) .toast-container { bottom: auto; to
 [data-theme="light"] :is(.bottom-nav .badge, .copy-count-badge, .copy-count-inline, .var-btn, .menu-badge.quiet) { background: #fdf3df; border-color: color-mix(in srgb, var(--gold-foil) 70%, transparent); }
 [data-theme="light"] :is(.bottom-nav button.active .badge, .new-count-badge, .menu-badge:not(.quiet)) { background: var(--acc-fill); color: #fff; border: 1px solid var(--gold-foil); }
 [data-theme="light"] .card-image-wrap .new-badge { background: var(--acc-fill); color: #fff; box-shadow: 0 0 0 1px var(--gold-foil); }
+
+/* ── v8.83: the menu slides in from the left ───────────────────────── */
+.content-area, .top-bar, .bottom-nav { touch-action: pan-y pinch-zoom; }   /* a sideways drag is the menu's (handlers.js, DRAWER) */
+.menu-btn {
+  position: relative; flex: 0 0 44px; width: 44px; height: 44px; margin: 0 -4px 0 -12px;
+  display: flex; align-items: center; justify-content: center; color: var(--t1); border-radius: var(--radius-sm);
+}
+.menu-btn .menu-dot { top: 6px; right: 5px; border-color: var(--bg2); }
+.sheet-overlay[data-sheet="menu"] { opacity: 1; transition: none; touch-action: pan-y; }
+.sheet-overlay[data-sheet="menu"] .sheet-backdrop { opacity: 0; transition: opacity .3s; }
+.sheet-overlay[data-sheet="menu"].visible .sheet-backdrop { opacity: 1; }
+.sheet-overlay[data-sheet="menu"] .sheet-panel {
+  top: 0; right: auto; width: min(84vw, 340px); max-width: none; max-height: none; margin: 0;
+  border-width: 0; border-radius: 0 20px 20px 0; box-shadow: 8px 0 32px rgba(0,0,0,.4);
+  padding-top: max(8px, var(--safe-top)); transform: translateX(-102%);
+}
+.sheet-overlay[data-sheet="menu"].visible .sheet-panel { transform: none; }
+.sheet-overlay[data-sheet="menu"] .sheet-panel:focus { outline: none; }   /* focused when it opens, for screen readers; the line ran round its curve */
+.sheet-overlay[data-sheet="menu"] .sheet-handle { display: none; }
+.sheet-overlay[data-sheet="menu"] .sheet-header { padding: 0 8px 0 20px; margin-bottom: 0; min-height: 52px; }
+.sheet-overlay[data-sheet="menu"] .sheet-body { flex: 1; padding: 0 8px 12px; }
+.sheet-overlay.leaving { z-index: 199; pointer-events: none; }
+.menu-row {
+  width: 100%; min-height: 48px; padding: 7px 12px; display: flex; align-items: center; gap: 14px;
+  border-radius: 10px; text-align: left; font-size: 15px; color: var(--t1);
+}
+.menu-row:active { background: var(--bg3); }
+@media (hover: hover) { .menu-row:hover { background: var(--bg3); } }
+.menu-ico { color: var(--acc); line-height: 0; }
+.menu-label { flex: 1; min-width: 0; }
+.menu-hint { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: var(--t3); }
