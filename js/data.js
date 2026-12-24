@@ -1926,7 +1926,7 @@ function setStatus(id, status, plus) {   // `plus`: from a list's + Own button (
   // Undo message itself, once it closes.
   const asks = window.quickWants?.(id, was);
   if (!onDetail) {
-    if (asks) { /* see above */ }
+    if (asks || (newStatus && document.body.classList.contains('touring'))) { /* see above; the tour says it, and offers to remove it */ }
     else if (newStatus) toastUndo(`✓ ${name} → ${STATUS_LABEL[newStatus]}`, id, prevColl);
     else toastUndo(`✗ ${name} cleared`, id, prevColl);
     triggerPulse(id, newStatus);

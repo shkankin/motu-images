@@ -3,7 +3,7 @@
 // He-Man, above the bottom bar, says one thing to do at a time, and a hand taps
 // the spot (v8.80, owner's pick; it was a quiet dark card). The app
 // stays fully usable: search, scroll, open anything, and the card moves on by
-// itself once the thing is done, however you got there. "Next" does it for you.
+// itself once the thing is done, however you got there.
 //
 // Before v8.76 the tour dimmed the screen, blocked every other tap, showed a
 // made-up copy and threw away what you had done. Now the figure you add is
@@ -30,67 +30,90 @@ const added = () => !!(tour.fig = _mine().find(id => !tour.had.has(id)) || null)
 const toAdd = () => document.querySelector('#contentArea [data-action="set-status-owned"]');
 const _row = id => id && document.querySelector(`.fig-row[data-fig-id="${CSS.escape(id)}"], .fig-card[data-fig-id="${CSS.escape(id)}"]`);
 
+const onPage = () => S.screen === 'figure';
+const editing = () => S.sheet === 'editCopy';
+const typing = () => !!S.search || document.activeElement?.id === 'searchInput';
+const rows = () => document.querySelector('#contentArea [data-fig-id]');
+const searchBox = () => document.querySelector('.search-wrap');
+const backBtn = () => document.querySelector('.back-fab[data-action="close-detail"]');
+const editBtn = () => document.querySelector('#detailStatusBlock .yc-edit');
+const tab = n => document.querySelector(`.bottom-nav button:nth-child(${n})`);
+const BACK = 'Tap the arrow at the top to go back.';
+
 // title, text  what the card says (text is HTML; only _name() comes from data)
-// done         true once it has been done
-// next         what "Next" does before moving on
-// ring         the element to point at
+// done         true once it has been done, or no longer applies
+// ring         the element to tap
 // hand         where in it the hand taps, if not in the middle; null for no hand
 // enter        done once, as the step begins
+// next         a Next button, for when there is nothing left to do here
+// sheet        the sheet this step is about; any other hides the card
+//
+// v8.81: every step asks for one thing, and doing it is the only way on. There
+// was a Next button beside each one, so people tapped that and saw nothing.
 const STEPS = [
   // v8.78: a name to type, then one to add. "Add a figure you own" left you to
   // think of one and find the box yourself.
   {
     title: () => 'Let’s find Teela',
-    text: () => S.search || document.activeElement?.id === 'searchInput' ? 'Now type <strong>Teela</strong>.' : 'Tap the search box at the top.',
+    text: () => onPage() ? BACK : typing() ? 'Type <strong>Teela</strong>.' : 'Tap the search box.',
     // Another name is fine too, once you stop typing.
     done: () => {
       if (added()) return true;
       const s = S.search.trim(), now = Date.now();
       if (s !== tour.typed) { tour.typed = s; tour.since = now; }
-      return now - tour.since > (/^teela$/i.test(s) ? 350 : s.length > 2 ? 1500 : Infinity) && !!document.querySelector('#contentArea [data-fig-id]');
+      return now - tour.since > (/^teela$/i.test(s) ? 350 : s.length > 2 ? 1500 : Infinity) && !!rows();
     },
-    next: () => {
-      if (S.screen !== 'main') { S.screen = 'main'; S.activeFig = null; window.navTo('all'); }
-      const box = document.getElementById('searchInput');
-      if (box) box.value = 'Teela';
-      window.onSearch('Teela');
-    },
-    ring: () => S.screen === 'main' ? document.querySelector('.search-wrap') : null,
-    hand: el => S.search || document.activeElement?.id === 'searchInput' ? null : el.getBoundingClientRect(),   // typing now
+    ring: () => onPage() ? backBtn() : searchBox(),
+    hand: el => !onPage() && typing() ? null : el.getBoundingClientRect(),   // typing now
   },
   {
-    title: () => 'Add one to your collection',
-    text: () => S.screen === 'main' && !toAdd() && document.querySelector('#contentArea [data-fig-id]') ? 'You already have all of these. Tap <strong>Next</strong> to go on.'
-      : `Tap ${S.viewMode === 'grid' ? 'the <strong>+</strong> under one' : '<strong>+ Own</strong> next to one'} you have, or try any of them. You can remove it at the end.`,
+    title: () => 'Add it to your collection',
+    text: () => onPage() ? 'Tap <strong>Owned</strong>.'
+      : toAdd() ? `Tap ${S.viewMode === 'grid' ? 'the <strong>+</strong>' : '<strong>+ Own</strong>'}. It’s only practice: you can remove it at the end.`
+      : rows() ? 'You already have all of these.' : 'Type <strong>Teela</strong> in the search box.',
     done: () => added(),
-    ring: () => S.screen === 'main' ? toAdd() : null,
+    ring: () => onPage() ? document.querySelector('.status-pill[data-status="owned"]') : toAdd() || (rows() ? null : searchBox()),
     enter: () => document.getElementById('searchInput')?.blur(),   // the keyboard would cover the list
+    next: () => !onPage() && !toAdd() && !!rows(),
   },
   {
     title: () => !_status(tour.fig) ? 'Open a figure' : `${_name()} is ${_wanted() ? 'on your wishlist' : _status(tour.fig) === 'ordered' ? 'marked as ordered' : 'in your collection'}`,
-    text: () => _status(tour.fig) ? 'Tap its name to open its page.' : 'Tap any name in the list to open its page.',
-    done: () => S.screen === 'figure',
-    next: () => { const id = tour.fig || document.querySelector('.fig-row[data-fig-id], .fig-card[data-fig-id]')?.dataset.figId || S.figs[0]?.id; if (id) window.openFig(id); },
-    ring: () => _row(tour.fig),
+    text: () => !rows() ? 'Tap <strong>All</strong> at the bottom.' : _status(tour.fig) ? 'Tap its name to open its page.' : 'Tap any name in the list to open its page.',
+    done: onPage,
+    ring: () => rows() ? _row(tour.fig) : tab(2),
     hand: el => {
+      const name = el.querySelector('.fig-name, .card-fig-name');
+      if (!name) return el.getBoundingClientRect();
       const r = document.createRange();
-      r.selectNodeContents(el.querySelector('.fig-name, .card-fig-name') || el);
+      r.selectNodeContents(name);
       return r.getBoundingClientRect();
     },
   },
   {
     title: () => 'This is its page',
-    text: () => 'You’ll find its photos, price and accessories here.' + (['owned', 'for-sale'].includes(_status(S.activeFig?.id)) ? ' Tap <strong>Edit</strong> to change the details of your copy.' : ''),
-    done: () => S.screen !== 'figure',
-    next: () => window.closeDetail(),
+    text: () => 'Its photos, price and accessories are here. ' + (editBtn() ? 'Tap <strong>Edit</strong> to add the details of your copy.' : BACK),
+    done: () => editing() || !onPage(),
+    ring: () => editBtn() || backBtn(),
+  },
+  {
+    title: () => 'About your copy',
+    text: () => 'Its condition, what you paid, where you got it. Fill in what you like, then tap <strong>Done</strong>.',
+    sheet: 'editCopy',
+    done: () => !editing(),
+    ring: () => document.querySelector('.sheet-done'),
+  },
+  {
+    title: () => 'You can change it any time',
+    text: () => (store.get('motu-quick-details') === false ? '' : 'After the tour, the app asks for this as you add a figure. ') + BACK,
+    done: () => !onPage(),
+    ring: backBtn,
   },
   {
     title: () => _status(tour.fig) ? 'See what you’ve added' : 'See your figures',
-    text: () => _wanted() ? 'Tap <strong>Wishlist</strong> at the bottom. Figures you own are next to it, under <strong>Collection</strong>.'
+    text: () => onPage() ? BACK : _wanted() ? 'Tap <strong>Wishlist</strong> at the bottom. Figures you own are next to it, under <strong>Collection</strong>.'
       : 'Tap <strong>Collection</strong> at the bottom. Figures you still want are next to it, under <strong>Wishlist</strong>.',
     done: () => S.screen === 'main' && S.tab === (_wanted() ? 'wishlist' : 'collection'),
-    next: () => window.navTo(_wanted() ? 'wishlist' : 'collection'),
-    ring: () => S.screen === 'main' ? document.querySelector(`.bottom-nav button:nth-child(${_wanted() ? 4 : 3})`) : null,
+    ring: () => onPage() ? backBtn() : tab(_wanted() ? 4 : 3),
     bars: true,
   },
   {
@@ -120,9 +143,11 @@ function tutorialState() {
 
 // ── The card ─────────────────────────────────────────────────────────
 
+const says = step => step.title() + step.text();
+
 function drawCard() {
   const step = STEPS[tour.i], c = tour.card;
-  tour.said = step.title() + step.text();
+  tour.said = says(step);
   c.querySelector('.tour-title').innerHTML = step.title();
   c.querySelector('.tour-text').innerHTML = step.text();
   c.querySelector('.tour-dots').innerHTML = step.last ? '' :
@@ -130,7 +155,9 @@ function drawCard() {
   const skip = c.querySelector('.tour-skip');
   skip.textContent = step.last ? 'Remove' : 'Skip tour';
   skip.hidden = !!step.last && !_status(tour.fig);
-  c.querySelector('.tour-next').textContent = step.last ? 'Done' : 'Next';
+  const next = c.querySelector('.tour-next');
+  next.textContent = step.last ? 'Done' : 'Next';
+  next.hidden = !step.last && !step.next?.();
   c.classList.toggle('last', !!step.last);
 }
 
@@ -154,7 +181,7 @@ function place() {
   if (!tour) return;
   const at = tour.card.hidden ? null : document.querySelector('.tour-ring'), [glow, hand] = tour.point.children;
   const r = at?.getBoundingClientRect(), c = tour.card.getBoundingClientRect(), nav = !!at?.closest('.bottom-nav');
-  const seen = !!r?.width && r.bottom > 0 && r.top < innerHeight && (!at.closest('#contentArea')
+  const seen = !!r?.width && r.bottom > 0 && r.top < innerHeight && (!at.closest('#contentArea, .detail-scroll')
     || (r.top > (document.getElementById('topBar')?.getBoundingClientRect().bottom || 0) - 8 && r.bottom < c.bottom && (r.bottom < c.top || r.left > c.right || r.right < c.left)));   // not under the bubble or a bar
   const step = STEPS[tour.i], h = !seen ? null : step.hand ? step.hand(at) : r;
   glow.hidden = !seen;
@@ -192,13 +219,12 @@ function onNext() {
   if (!tour) return;
   const step = STEPS[tour.i];
   if (step.last) return endTutorial(true);
-  const i = tour.i;
-  step.next?.();   // first: the next step looks at where you are
-  if (tour?.i === i) showStep(i + 1);
+  showStep(tour.i + 1);
 }
 
 function showStep(i) {
   const up = i > 0 && !tour.card.hidden;   // already standing there
+  while (!STEPS[i].last && STEPS[i].done()) i++;   // went ahead by yourself
   tour.i = i;
   drawCard();
   if (STEPS[i].bars && S.barsHidden) {   // the tabs may have slid away while scrolling
@@ -206,13 +232,13 @@ function showStep(i) {
     document.querySelectorAll('#topBar, #bottomNav').forEach(el => el.classList.remove('immersive-hide'));
   }
   STEPS[i].enter?.();
-  const at = STEPS[i].ring?.(), r = at?.closest('#contentArea') && at.getBoundingClientRect();
-  if (r && (r.top < 130 || r.bottom > innerHeight - 290)) at.scrollIntoView({ block: 'center' });
+  const at = STEPS[i].ring?.(), r = at?.closest('#contentArea, .detail-scroll') && at.getBoundingClientRect();
+  if (r && (r.top < (onPage() ? 0 : 130) || r.bottom > innerHeight - 290)) at.scrollIntoView({ block: 'center' });
   tick();
   if (tour?.i !== i || tour.card.hidden || !moving()) return;
   again(tour.card.querySelector('.tour-bubble'));
   again(tour.point);
-  if (up) tour.card.querySelector('.tour-who img').animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotate(-3deg)', offset: .4 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+  if (up) tour.card.querySelector('.tour-who img').animate([{ transform: 'none' }, { transform: 'translateY(-8px) rotate(-3deg)', offset: .4 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
 }
 
 // Has it been done? Where should the card and the ring be? Asked a few times a
@@ -220,14 +246,18 @@ function showStep(i) {
 function tick() {
   if (!tour) return;
   // Out of the way of anything that opens on top.
-  const busy = !!S.sheet || !!document.querySelector('#ctxOverlay, .sheet-overlay, .photo-viewer, .confirm-overlay') || document.body.classList.contains('unlocked') || S.selectMode;
+  const own = S.sheet && [STEPS[tour.i], STEPS[tour.i + 1]].some(s => s?.sheet === S.sheet);   // the sheet it's about, or is about to be
+  const busy = !!document.querySelector(`#ctxOverlay, .photo-viewer, .confirm-overlay${own ? '' : ', .sheet-overlay'}`) || (S.sheet && !own) || document.body.classList.contains('unlocked') || S.selectMode;
   if (!busy && STEPS[tour.i].done?.()) return showStep(tour.i + 1);
-  if (!busy && STEPS[tour.i].title() + STEPS[tour.i].text() !== tour.said) {   // what it says follows what's on screen
+  if (!busy && says(STEPS[tour.i]) !== tour.said) {   // what it says follows what's on screen
     drawCard();
     if (moving()) tour.card.querySelector('.tour-bubble').animate([{ transform: 'scale(.93)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,1.5,.4,1)' });
   }
   tour.card.hidden = busy;
-  const bar = [...document.querySelectorAll('.bottom-nav:not(.immersive-hide), .action-bar-bottom')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top > innerHeight / 2 && r.top < innerHeight).map(r => innerHeight - r.top);
+  const over = !!STEPS[tour.i].sheet && document.querySelector('.sheet-panel');   // he stands on the sheet then
+  const bar = over ? [innerHeight - over.offsetTop] : [...document.querySelectorAll('.bottom-nav:not(.immersive-hide), .action-bar-bottom')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top > innerHeight / 2 && r.top < innerHeight).map(r => innerHeight - r.top);
+  tour.card.classList.toggle('over', !!over);
+  tour.point.classList.toggle('over', !!over);
   // Above the keyboard too: it covers the page without the page getting any smaller.
   const v = window.visualViewport, keys = v && v.scale < 1.05 ? innerHeight - v.height - v.offsetTop : 0;
   const at = busy ? null : STEPS[tour.i].ring?.(), lift = at?.closest('.bottom-nav') ? LIFT : 0;

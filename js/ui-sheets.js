@@ -191,7 +191,7 @@ function _quickHolder(id, kind, copyId) {
 function _quickSteps(id, was) {
   const kind = S.coll[id]?.status;
   if (!QUICK_ASK[kind] || kind === was || (kind === 'owned' && was === 'for-sale')) return [];
-  if (!quickOn() || S.sheet || S.selectMode) return [];
+  if (!quickOn() || S.sheet || S.selectMode || document.body.classList.contains('touring')) return [];   // v8.81: the tour shows where they are
   const on = _quickHolder(id, kind);
   const ask = kind === 'owned' && ORIGIN_LINES.has(figById(id)?.line) ? [...QUICK_ASK.owned, 'origin'] : QUICK_ASK[kind];   // v8.74: the country, for a vintage figure
   return on ? ask.filter(k => !_str(on[k])) : [];
@@ -484,7 +484,6 @@ function renderQuickSheet() {
       <button data-action="quick-instead" data-status="wishlist">${icon(ICO.heart, 14)} Wishlist</button>
       <button data-action="quick-instead" data-status="ordered">${icon(ICO.box, 14)} Ordered</button></div>` : '';
   // v8.78: during the tour, what these questions are.
-  if (!q.run && !q.i && !q.more && document.body.classList.contains('touring')) h = '<p class="qk-tour">A few quick questions about your copy. Tap <strong>Skip</strong> to leave them for later.</p>' + h;
   const name = q.run ? _fillHead(q) : '', ask = key === 'acquired' && /^\d/.test(q.more || '') ? `Which month in ${q.more}?` : QUICK_TEXT[key];
   return `<div class="qk${q.run ? ' run' : ''}">${name}
     <div class="qk-top">${back ? `<button class="qk-back" data-action="sheet-back">${icon(ICO.back, 18)} Back</button>` : not}${q.run ? `<span>${q.n + 1} of ${q.items.length}</span>` : list.length > 1 ? `<span>${q.i + 1} of ${list.length}</span>` : ''}</div>

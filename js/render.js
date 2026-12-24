@@ -741,7 +741,7 @@ function renderMain() {
         <img src="${themeIcon}" alt="" class="logo-icon" data-action="home-icon" style="cursor:pointer">
         <div>
           <div class="logo-title font-display text-gold" data-action="${titleClick}" style="cursor:pointer;user-select:none">${themeTitles[S.titleIdx % themeTitles.length]}</div>
-          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.80</span></div>
+          <div class="logo-subtitle text-dim text-upper"><span id="hdrStats">${stats.total} Figures · ${stats.owned} Owned</span><span>·</span><span class="text-gold" style="text-transform:none">v8.81</span></div>
         </div>
       </div>
       <div class="header-actions">
@@ -1186,7 +1186,7 @@ function renderLinesGrid() {
     // box away when it ends, and stays in the menu.
     const none = !Object.keys(S.coll).length;
     html += `<div class="onboard-banner">
-      <div><strong>${none ? 'Welcome!' : 'New here?'}</strong> ${none ? 'Let’s add your first figure together.' : 'The tour shows you around in five short steps.'}<br><button class="onboard-go" data-action="start-tutorial">${none ? 'Show me how' : 'Take the tour'}</button></div>
+      <div><strong>${none ? 'Welcome!' : 'New here?'}</strong> ${none ? 'Let’s add your first figure together.' : 'The tour shows you around in seven quick taps.'}<br><button class="onboard-go" data-action="start-tutorial">${none ? 'Show me how' : 'Take the tour'}</button></div>
       <img class="onboard-mascot" src="${IMG}/he-man-icon.png" alt="" aria-hidden="true" data-error-action="img-hide">
       <button class="onboard-dismiss" data-action="dismiss-onboard" title="Dismiss" aria-label="Dismiss">×</button>
     </div>`;

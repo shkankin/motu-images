@@ -111,6 +111,12 @@ input, select, textarea {
   /* v5.06: transition box-shadow too so focus ring fades in smoothly */
   transition: border-color 0.2s, box-shadow 0.2s;
 }
+/* v8.81: iPhones zoom the whole page in when you tap a field with text under
+   16px, and leave it zoomed: the right edge of the list was cut off after a
+   search. Only iPhones and iPads support this property. */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: 16px !important; }
+}
 input:focus, select:focus, textarea:focus {
   border-color: var(--acc);
   /* v5.06: dramatic focus ring per audit recommendation. 1px border shift
@@ -3419,7 +3425,8 @@ html {
   position: absolute; left: -140px; width: 150px; pointer-events: none;
   transition: bottom .2s ease; clip-path: inset(-40px -40px 0);   /* comes up from behind the bar */
 }
-.tour-who img { display: block; width: 100%; visibility: hidden; transform-origin: 50% 100%; filter: drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+.tour-who img { display: block; width: 100%; margin-bottom: -12px;   /* his cut edge stays below the bar as he sways */
+  visibility: hidden; transform-origin: 50% 100%; filter: drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
 .ready .tour-who img { visibility: visible; animation: tourRise .65s cubic-bezier(.2,1.5,.4,1) both, tourSway 3s .8s ease-in-out infinite; }
 .solo .tour-who, .solo .tour-bubble::before { display: none; }
 .tour-card.solo { left: max(12px, calc(50% - 180px)); width: min(360px, calc(100% - 24px)); }
@@ -3444,7 +3451,6 @@ html {
 .tour-dots i.now { width: 18px; border-radius: 4px; background: var(--bg); }
 .tour-card.last .tour-next { margin-left: auto; }
 .tour-card.last .tour-dots { display: none; }
-.qk-tour { margin: -8px 0 14px; font-size: 14px; line-height: 1.45; color: var(--t2); }
 /* what he's talking about */
 .search-wrap.tour-ring { border-radius: 12px; }
 .tour-ring { outline: 3px solid var(--tour-hi); outline-offset: 2px; }
@@ -3462,6 +3468,8 @@ html {
 @keyframes tourTap { 0%, 30%, 100% { transform: none; } 12% { transform: translateY(-7px) scale(.88); } }
 .touring .toast-container { bottom: var(--tour-top, 82px); }
 .touring #contentArea { scroll-padding-bottom: 230px; }
+.tour-card.over, .tour-point.over { z-index: 210; }   /* above the sheet, which leaves room for him */
+.touring .sheet-panel { max-height: calc(100% - 190px - var(--safe-top)); }
 @media (prefers-reduced-motion: reduce) { .tour-card, .tour-bubble, .tour-bubble::before, .tour-who, .ready .tour-who img, .tour-glow, .tour-hand svg { animation: none; transition: none; } }
 
 /* ── v6.40: Detail swipe navigation ─────────────────────────────── */

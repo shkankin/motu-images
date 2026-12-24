@@ -3,6 +3,15 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v8.81 changelog:
+//   • CACHE bumped to v8.81. No service-worker logic change.
+//   • iPhone (owner-reported): the right edge of the screen was cut off after using the search box. iPhones zoom the page in when a field with text under 16px is tapped, and stay zoomed. On iPhones all fields now use 16px text.
+//   • Tour (owner-reported): each step asks for one thing and moves on when it is done. The Next button beside the instruction is gone; it only appears when there is nothing left to add.
+//   • Tour: the questions about where you bought it no longer open while the tour runs; it says at the end of the edit step that the app asks them afterwards.
+//   • Tour: tapping Edit on the figure's page is now part of the tour. He-Man stands on the edit sheet, points at Done, then at the back arrow, then at Collection.
+//   • Tour: if you wander off, it says how to get back instead of repeating the step.
+//   • He-Man stands a little lower, so his cut edge stays hidden as he sways.
+//
 // v8.80 changelog:
 //   • CACHE bumped to v8.80. No service-worker logic change.
 //   • He-Man guides the tour: he comes up from behind the tabs with a speech bubble in the opposite colours of the page, so it stands out in every theme. It was a dark card that blended in.
@@ -3049,7 +3058,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v8.80';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v8.81';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
