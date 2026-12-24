@@ -85,6 +85,7 @@ class Store:
         self.last = 0.0
         self.requests = 0
         self.robots = None
+        self.failed = False      # the last page couldn't be read (not: it doesn't exist)
 
     def _get(self, path, accept):
         wait = self.last + self.gap - time.monotonic()
@@ -100,7 +101,8 @@ class Store:
 
     def get(self, path, accept="application/json"):
         """Body text, or None when this one page is missing or the network
-        failed twice. Raises Refused when the store says no."""
+        failed twice (then `failed` is set). Raises Refused when the store says no."""
+        self.failed = False
         for attempt in (1, 2):
             try:
                 return self._get(path, accept)
@@ -112,6 +114,7 @@ class Store:
                 print(f"    ⚠ {self.name} {path}: HTTP {e.code}")
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 print(f"    ⚠ {self.name} {path}: {e}")
+        self.failed = True
         return None
 
     def allowed(self, path):
@@ -713,7 +716,12 @@ def run(book, stores, max_details, refused):
                     continue
                 budget -= 1
                 try:
-                    pages[li["handle"]] = store.json(f"/products/{li['handle']}.js")
+                    data = store.json(f"/products/{li['handle']}.js")
+                    if data is None and store.failed:
+                        # Filed now, it would count as a toy without a barcode for good.
+                        s["waiting"] += 1
+                        continue
+                    pages[li["handle"]] = data
                     li["upc"] = parse_detail(pages[li["handle"]], li["sku"])
                 except Refused as e:
                     refused[store.key], budget = str(e), 0
