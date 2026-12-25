@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://raw.githubusercontent.com; connect-src 'self' https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14110e">
+<!-- v9.01: the family link (js/family.js). No manifest on purpose: a home screen
+     icon has to open THIS address, with the list's id at its end, not the app. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MOTU Wishlist">
+<link rel="apple-touch-icon" href="images/icon-192.png">
+<link rel="icon" href="images/icon-192.png">
+<title>MOTU Wishlist</title>
+<style>
+  :root{color-scheme:dark;--bg:#14110e;--panel:#1e1a16;--bd:#3a332b;--t1:#f5efe6;--t2:#cfc5b7;--t3:#a99e8f;--acc:#e0a23c;--gn:#5fcf85}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:640px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(60px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  h1{font-size:26px;margin:0}
+  #sub{color:var(--t2);margin:2px 0 14px}
+  #q{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--panel);color:var(--t1);font:inherit}
+  #q::placeholder{color:var(--t3)}
+  #note{color:var(--acc);font-size:14px}
+  #note:not(:empty){margin-top:10px}
+  #tip{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;font-size:14px;color:var(--t2)}
+  #tip b{display:block;color:var(--t1)}
+  #tip div{flex:1}
+  #tipX{width:44px;height:44px;margin:-6px -8px -6px 0;border:0;background:none;color:var(--t2);font-size:20px}
+  [hidden]{display:none!important}
+  .shared-group{font-size:18px;margin:26px 0 10px}
+  .shared-group span{color:var(--t3);font-weight:400}
+  .shared-card{display:flex;gap:14px;padding:12px;margin-bottom:10px;background:var(--panel);border:1px solid var(--bd);border-radius:14px}
+  .shared-card.owned .shared-thumb,.shared-card.owned .n{opacity:.55}
+  .shared-thumb{width:104px;height:104px;border-radius:10px;object-fit:cover;background:#000;flex-shrink:0;cursor:zoom-in}
+  .shared-thumb.ph{display:flex;align-items:center;justify-content:center;color:var(--t3);cursor:default}
+  .shared-info{flex:1;min-width:0;overflow-wrap:anywhere}
+  .n{font-weight:700;font-size:17px;line-height:1.25}
+  .tag{color:var(--acc);font-weight:700;font-size:15px;margin-top:2px}
+  .meta,.note{color:var(--t2);font-size:14px;margin-top:2px}
+  .price{font-size:14px;font-weight:700;margin-top:2px}
+  .shared-search-link{display:inline-flex;align-items:center;gap:6px;padding:10px 0;color:var(--t2);font-size:14px}
+  .got{display:block;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--gn);background:none;color:var(--gn);font:inherit;font-weight:700}
+  .owned .got{border-color:var(--bd);color:var(--t2);font-weight:400}
+  #bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:#2c261f;border-top:1px solid var(--bd)}
+  #barText{flex:1}
+  #barUndo{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--t3);background:none;color:var(--t1);font:inherit;font-weight:700}
+  .state{padding:50px 10px;text-align:center;color:var(--t2)}
+  .state h2{color:var(--t1);font-size:20px;margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>MOTU wishlist</h1>
+  <p id="sub">Loading…</p>
+  <div id="tip" hidden><div><b>Keep this on your phone</b><span id="tipText"></span></div><button id="tipX" aria-label="Close">✕</button></div>
+  <div id="tools" hidden><input id="q" type="search" placeholder="Search a name or barcode number" aria-label="Search a name or barcode number" autocomplete="off"></div>
+  <div id="note" role="status"></div>
+  <div id="list"></div>
+</main>
+<div id="bar" role="status" hidden><span id="barText"></span><button id="barUndo">Undo</button></div>
+<script type="module" src="js/family.js"></script>
+</body>
+</html>

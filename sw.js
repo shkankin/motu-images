@@ -3,6 +3,11 @@
 // figures.json: network-first
 // Images: cache-first + time-bucketed background revalidation (v6.98)
 //
+// v9.01 changelog:
+//   • CACHE bumped to v9.01. SHELL gains family.html, js/family.js, js/family-link.js and js/wantcards.js. Requests to another host's /family/ pass through untouched, like /pricing/.
+//   • Shared lists say which version a figure is (owner: "it just appears as their name on the list"): line and subline right under the name, cards grouped by it, in the app's own list too. Cross-Brand & Collabs shows the maker ("Loyal Subjects"), and so does "Look this one up".
+//   • Family link (Menu → Want List, needs worker v6.119): one link that always shows the current wishlist. Search by name or barcode number, "Got it" with Undo, and the last copy when there is no signal. The app shows how many are marked as bought, and which ones only when asked. Only the wishlist is sent; notes and target prices go with the existing switch.
+//
 // v9.00 changelog:
 //   • CACHE bumped to v9.00. No service-worker logic change.
 //   • Orko (Grayskull title tap, owner): he hovers and casts the bubble from his raised fingertip, no more turning side to side, and he vanishes in the same frame as the white flash. About 6 seconds, was 8.5.
@@ -3203,7 +3208,7 @@
 //     updates actually propagate to users.
 
 const SHARE_INBOX = 'motu-share-inbox';
-const CACHE = 'motu-vault-v9.00';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
+const CACHE = 'motu-vault-v9.01';   // cache PREFIX stays motu-vault (internal identifier; see v7.26 note)
 // v6.84: figure images + sounds live in their OWN cache, deliberately NOT
 // version-stamped. Previously they shared the versioned shell CACHE, so the
 // activate-handler cleanup (which deletes every cache != CACHE) wiped every
@@ -3353,6 +3358,9 @@ const SHELL = [
   'index.html',            // v7.29: root forwarder (motucollector.app/ → app)
   'desktop.html',          // v8.99: the table view opens offline too
   'js/desktop.js',
+  'family.html',           // v9.01: the family link, for stores with no signal
+  'js/family.js',
+  'js/wantcards.js',
   'js/route.js',           // v7.30: desktop router (external — page CSP blocks inline scripts)
   'manifest.json',
   'images/masters_logo.png',   // v7.87 BUG-07: was 'masters_logo.png'; the file has always lived in images/, so this SHELL entry 404'd on every install and the error was swallowed — the logo was missing offline until first viewed online.
@@ -3382,6 +3390,7 @@ const SHELL = [
   // v7.89: 'js/identify.js' removed — Identify by Photo is gone.
   'js/stats.js',
   'js/share.js',
+  'js/family-link.js',
   'js/delegate.js',
   'js/delegate-handlers.js',
 ];
@@ -3505,7 +3514,7 @@ self.addEventListener('fetch', e => {
   // revalidate, force-refresh, and TTL eviction. A second SW cache layer
   // here would hide stale data and confuse the refresh button. Identified
   // by URL path so we don't need to know which host the user configured.
-  if (/\/pricing\/[^/]+$/.test(url.pathname) || url.pathname.endsWith('/health')) {
+  if (/\/pricing\/[^/]+$/.test(url.pathname) || url.pathname.endsWith('/health') || (url.origin !== self.location.origin && url.pathname.startsWith('/family/'))) {
     return;
   }
 

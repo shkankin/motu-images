@@ -13,6 +13,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'">
 <title>MOTU Collector — Deploy</title>
 <!-- ════════════════════════════════════════════════════════════════
+     deploy.html  v1.30
+       • v1.30: PATH_MAP + family.html, family.js, family-link.js, wantcards.js.
      deploy.html  v1.29
        • v1.29: PATH_MAP + sync_retail.py and sync-retail.yml.
      deploy.html  v1.28
@@ -554,6 +556,9 @@ const PATH_MAP = {
   'stats.js':             'js/stats.js',
   'share.js':             'js/share.js',
   'tutorial.js':          'js/tutorial.js',
+  'family.js':            'js/family.js',      // v1.30: family.html's script
+  'family-link.js':       'js/family-link.js', // v1.30: the app's side of the family link
+  'wantcards.js':         'js/wantcards.js',   // v1.30: cards for both shared lists
   'desktop.js':           'js/desktop.js',     // v1.27: desktop.html's script, moved out for its CSP (review #60)
   'pricing-worker.js':    'backend/pricing-worker.js',
   'wrangler.toml':        'backend/wrangler.toml',
@@ -575,6 +580,7 @@ const PATH_MAP = {
   'sw.js':                'sw.js',
   'manifest.json':        'manifest.json',
   'desktop.html':         'desktop.html',
+  'family.html':          'family.html',
   '.nojekyll':            '.nojekyll',
   // figures data (root)
   'figures.json':         'figures.json',

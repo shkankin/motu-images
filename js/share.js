@@ -16,6 +16,11 @@ import { S, store, ICO, icon, esc, ln, IMG, STATUS_HEX, STATUS_LABEL } from './s
 import { fetchFigs, figIsHidden } from './data.js';
 import { pushNav } from './handlers.js';
 import { toast } from './render.js';
+import { familyOn, familyURL, renderFamilySection, sublineLabel } from './family-link.js';
+import { wantTag } from './wantcards.js';
+
+// v9.01: "Loyal Subjects", "Origins · Deluxe": which version it is, in words.
+const figTag = f => wantTag({ l: f.line, ln: ln(f.line), s: sublineLabel(f) });
 
 // Local shim mirroring render.js: openSheet is owned by eggs.js (window.openSheet).
 const openSheet = (...a) => window.openSheet?.(...a);
@@ -426,16 +431,21 @@ function renderShareSheet() {
     </div>`;
   }
 
-  const url = buildShareURL();
+  // v9.01: with the family link on, that is the code and the button on top; the
+  // one-time copy of the list moves below it.
+  const fam = familyOn() && familyURL();
+  const url = fam || buildShareURL();
   const qrSvg = renderQR(url, 4);
   const canShare = !!navigator.share;
 
   return `
+    ${fam ? '' : renderFamilySection()}
     <div style="text-align:center;margin-bottom:16px">
       <button data-action="go-to-filtered" data-status="wishlist" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;margin-bottom:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg3);font-size:13px;color:var(--t1)">${wishFigs.length} figure${wishFigs.length===1?'':'s'} on your want list${icon(ICO.chevR,14)}</button>${orderedN ? `<div style="font-size:12px;color:var(--t3);margin:-6px 0 12px">${orderedN} ordered not included</div>` : ''}
       ${qrSvg}
-      <div style="font-size:11px;color:var(--t3);margin-bottom:14px">${qrSvg.includes('<svg') ? 'Scan to view want list' : ''}</div>
+      <div style="font-size:11px;color:var(--t3);margin-bottom:14px">${qrSvg.includes('<svg') ? (fam ? 'Scan to open the family link' : 'Scan to view want list') : ''}</div>
     </div>
+    ${fam ? renderFamilySection() : ''}
     ${(() => {
       // v7.58: notes & target prices are OPT-IN — notes are private
       // annotations and must not leak into a link by surprise. The toggle
@@ -451,14 +461,14 @@ function renderShareSheet() {
       return `<button data-action="toggle-share-extras" role="switch" aria-checked="${on ? 'true' : 'false'}" style="width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;border:1px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:var(--bg3);margin-bottom:12px;text-align:left">
         <div style="width:18px;height:18px;border-radius:5px;border:2px solid ${on ? 'var(--acc)' : 'var(--bd)'};background:${on ? 'var(--acc)' : 'transparent'};color:var(--btn-t);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${on ? '✓' : ''}</div>
         <div style="flex:1"><div style="font-size:13px;color:var(--t1)">Include notes & target prices</div>
-        <div style="font-size:11px;color:var(--t3)">${carrying} figure${carrying === 1 ? ' has' : 's have'} them · makes the link longer</div></div>
+        <div style="font-size:11px;color:var(--t3)">${carrying} figure${carrying === 1 ? ' has' : 's have'} them ${fam ? '' : '· makes the link longer'}</div></div>
       </button>`;
     })()}
     <div style="background:var(--bg3);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:8px">
-      <div style="flex:1;font-size:12px;color:var(--t3);line-height:1.4">${qrSvg.includes('<svg') ? 'Share link ready — scan the code above, or copy it.' : 'Share link ready — copy it to send.'}</div>
+      <div style="flex:1;font-size:12px;color:var(--t3);line-height:1.4">${fam ? 'For someone else: a one-time copy of the list as it is now.' : qrSvg.includes('<svg') ? 'Share link ready — scan the code above, or copy it.' : 'Share link ready — copy it to send.'}</div>
       <button data-action="copy-share-url" style="flex-shrink:0;padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--acc);font-size:12px;font-weight:600">Copy</button>
     </div>
-    ${canShare ? `<button data-action="native-share" class="btn btn-block btn-primary" style="margin-bottom:10px">
+    ${canShare && !fam ? `<button data-action="native-share" class="btn btn-block btn-primary" style="margin-bottom:10px">
       ${icon(ICO.share,16)} Share…
     </button>` : ''}
     ${(() => {
@@ -487,7 +497,7 @@ function renderShareSheet() {
         const color = STATUS_HEX[c.status];
         return `<button data-action="open-fig" data-fig-id="${esc(f.id)}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--bd) 40%,transparent)">
           <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0"></div>
-          <div style="font-size:13px;color:var(--t1);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</div>
+          <div style="font-size:13px;color:var(--t1);flex:1;min-width:0;overflow:hidden"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</div><div style="font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([figTag(f), f.year].filter(Boolean).join(' · '))}</div></div>
           ${c.status !== 'wishlist' ? `<div style="font-size:11px;color:var(--t3)">${STATUS_LABEL[c.status]}</div>` : ''}
         </button>`;
       }).join('')}
@@ -508,7 +518,7 @@ window.shareFigure = figId => {
   // For Sale figure was shared as "Check out:". It now also carries the asking
   // price when one of its copies has one.
   const lead = st === 'for-sale' ? 'For sale' : (!st || st === 'wishlist') ? 'Looking for' : 'Check out';
-  const meta = [ln(fig.line), fig.year].filter(Boolean).join(', ');
+  const meta = [figTag(fig), fig.year].filter(Boolean).join(', ');
   const asks = st === 'for-sale' ? (S.coll[figId]?.copies || []).map(c => parseFloat(c?.asking)).filter(n => Number.isFinite(n) && n > 0) : [];
   const ask = asks.length ? Math.min(...asks) : null;
   const askTxt = ask == null ? '' : ` — $${Number.isInteger(ask) ? ask : ask.toFixed(2)}`;
@@ -785,7 +795,7 @@ function renderWantListViewSheet() {
       ${imgSrc ? `<img src="${imgSrc}" alt="" data-action="shared-img-zoom" data-error-action="img-hide" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex-shrink:0;background:var(--bd);cursor:zoom-in">` : `<div style="width:72px;height:72px;border-radius:8px;flex-shrink:0;background:var(--bd)"></div>`}
       <div style="flex:1;min-width:0">
         <div style="font-size:15px;font-weight:700;color:var(--t1);line-height:1.25">${esc(f.name)}</div>
-        <div style="font-size:12px;color:var(--t3);margin-top:2px">${esc([ln(f.line), f.wave ? 'W' + f.wave : null, f.year].filter(Boolean).join(' · '))}${Number.isFinite(f.retail) ? ` · $${f.retail.toFixed(2)} MSRP` : ''}</div>
+        <div style="font-size:12px;color:var(--t3);margin-top:2px">${esc([figTag(f), f.wave ? 'W' + f.wave : null, f.year].filter(Boolean).join(' · '))}${Number.isFinite(f.retail) ? ` · $${f.retail.toFixed(2)} MSRP` : ''}</div>
         ${f.upc ? `<div style="font-size:11px;color:var(--t3);font-family:monospace;letter-spacing:0.5px;margin-top:3px" title="Barcode on the box">▌${esc(f.upc)}</div>` : ''}
         ${note ? `<div style="font-size:12px;color:var(--t2);font-style:italic;margin-top:4px">💬 ${esc(note)}</div>` : ''}
         ${price ? `<div style="font-size:12px;color:var(--gold);font-weight:600;margin-top:2px">Try to pay ≤ $${price}</div>` : ''}

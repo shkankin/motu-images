@@ -4,18 +4,10 @@
 // same origin's storage as the admin tools, so it must not be the weak spot.
 // The two inline onerror image fallbacks became one delegated listener below.
 
-// Broken figure images → a placeholder dash (was an inline onerror per <img>).
-document.addEventListener('error', e => {
-  const t = e.target;
-  if (!t || t.tagName !== 'IMG' || !t.dataset || !t.dataset.fallback) return;
-  const ph = document.createElement('span');
-  ph.className = t.dataset.fallback;
-  ph.textContent = '—';
-  t.replaceWith(ph);
-}, true);
-
 import { hydrate, bigGet, bigPatch, idbAvailable, readFailed, readFresh, seqOf, journalRecover, journalWrite, journalClearOwn, onRemoteWrite } from './idb-store.js';
 import * as St from './state.js';
+import { wantCard, wantGroups, zoomPictures, pictureFallback } from './wantcards.js';
+pictureFallback();
 // v8.93 FIX: this page always comes fresh, but while an update waits for "tap to
 // restart" state.js is still the older version's. Naming something it doesn't have
 // yet in an import stops the whole page, so what's new is asked for this way.
@@ -419,44 +411,8 @@ function decodeShareURL(hash){
   } catch { return null; }
 }
 
-function sharedCardHTML(f, owned, note, targetPrice){
-  const img = f.slug
-    ? `<img class="shared-thumb" loading="lazy" src="${esc(figPicURL(f))}" alt="" data-fallback="shared-thumb ph">`
-    : `<span class="shared-thumb ph">—</span>`;
-  const sub = sublineOf(f);
-  const lnName = lineName(f.line);
-  const meta = [lnName, sub ? sub.label : null, f.year].filter(Boolean).join(' · ');
-  const price = Number.isFinite(f.retail) ? `<div class="price">$${f.retail.toFixed(2)} MSRP</div>` : '';
-  // v1.10: barcode number on the card — the buyer can compare it against
-  // the box (or their phone's scanner) to confirm the exact release.
-  const upc = f.upc ? `<div class="price" style="font-family:monospace" title="Barcode on the box">UPC ${esc(f.upc)}</div>` : '';
-  // v1.11: sender's note and target price (opt-in on the sending side).
-  const noteHtml = note ? `<div class="price" style="font-style:italic;color:var(--t2)">💬 ${esc(note)}</div>` : '';
-  const priceHtml = targetPrice ? `<div class="price" style="color:var(--gold)">Try to pay ≤ $${targetPrice}</div>` : '';
-  // v7.39: someone viewing a shared want list is often not a collector —
-  // they need to identify the ONE correct product, not just "He-Man" in
-  // general (Origins/Masterverse/Classics/200x He-Man are all different,
-  // non-interchangeable releases). "Masters of the Universe" is included
-  // explicitly since the line name alone (e.g. just "Origins") isn't
-  // recognizable out of context to someone who doesn't already know it's
-  // a MOTU line.
-  const searchQuery = ['Masters of the Universe', f.name, lnName, f.year, 'toy figure']
-    .filter(Boolean).join(' ');
-  const searchUrl = 'https://www.google.com/search?q=' + encodeURIComponent(searchQuery);
-  return `<div class="shared-card${owned ? ' owned' : ''}">
-    ${img}
-    <div class="shared-info">
-      <div class="n">${esc(f.name)}</div>
-      <div class="meta">${esc(meta)}</div>
-      ${price}
-    ${upc}
-    ${noteHtml}
-    ${priceHtml}
-      <a class="shared-search-link" href="${esc(searchUrl)}" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Look this one up</span></a>
-    </div>
-    ${owned ? `<div class="shared-owned-badge">✓ You already<br>have this</div>` : ''}
-  </div>`;
-}
+// v9.01: the card is js/wantcards.js, shared with the family link.
+const wantItem = ({ fig: f, note, price }) => ({ id: f.id, n: f.name, l: f.line, ln: lineName(f.line), s: sublineOf(f)?.label, y: f.year, r: f.retail, u: f.upc, img: f.slug ? figPicURL(f) : '', note, max: price });
 
 // v8.99: offline, or on a connection too slow to wait for, the catalog the app
 // saved on this device is used.
@@ -532,17 +488,7 @@ async function initSharedView(ids){
   try { localColl = await peekCollection(); } catch {}   // v1.14: read-only
   const isOwned = f => { const s = localColl[f.id] && localColl[f.id].status; return s === 'owned' || s === 'for-sale'; };
 
-  // v1.12: click a card thumbnail for a full-size view (user request).
-  sv.addEventListener('click', e => {
-    const t = e.target.closest('.shared-thumb');
-    if (!t || !t.src) return;
-    const full = t.src.replace(/(\.jpg)$/, '$1');   // same asset; browsers scale up cleanly
-    const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(6,3,12,0.92);z-index:999;display:grid;place-items:center;cursor:zoom-out';
-    ov.innerHTML = `<img src="${full}" alt="" style="max-width:92vw;max-height:92vh;border-radius:12px">`;
-    ov.addEventListener('click', () => ov.remove());
-    document.body.appendChild(ov);
-  });
+  zoomPictures(sv);   // tap a picture for a full-size view
   // v1.13: scan-to-verify (ported from the app's v7.57 feature, now living
   // where recipients actually are). Feature-gated on BarcodeDetector
   // (Chrome/Android — exactly the phone-in-a-store case it serves).
@@ -561,7 +507,7 @@ async function initSharedView(ids){
       <p>${wanted.length} figure${wanted.length === 1 ? '' : 's'}</p>
       ${scanBtn}
     </div>
-    ${wanted.map(it => sharedCardHTML(it.fig, isOwned(it.fig), it.note, it.price)).join('')}
+    ${wantGroups(wanted.map(wantItem), it => wantCard(it, isOwned(it) ? { cls: 'owned', side: '<div class="shared-owned-badge">✓ You already<br>have this</div>' } : {}))}
   `;
 
   const btn = document.getElementById('scanVerify');

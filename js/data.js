@@ -1371,6 +1371,7 @@ function saveColl() {
   S._collVersion++;
   _collTouched = true;
   _bumpBackupChanges();
+  window.familyChanged?.();   // v9.01: the family link follows the wishlist
   debounceSave('coll', () => { _sendColl(); }, 80);   // v8.24: per-entry patch (v8.22: registry)
 }
 

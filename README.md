@@ -156,7 +156,10 @@ for the condition, the price and the shop, one question at a time. For
 
 **Menu → Want List** makes a link and a QR code for your wishlist. Send the
 link or let someone scan the code. They see your list in their browser
-without needing the app. Lists that other people have shared with you are
+without needing the app. That link is a copy of the list as it is now. If you
+run your own price server, the same screen can turn on a **family link**
+instead: send it once and it always shows your current wishlist, and family can
+mark what they've bought. Lists that other people have shared with you are
 saved there too.
 
 ### Back up and move to a new phone

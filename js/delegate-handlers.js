@@ -408,6 +408,7 @@ registerAll({
   'shared-img-zoom': (e, el) => window.sharedImgZoom?.(el.src),
   'toggle-share-extras': () => {
     window.store?.set('motu-share-extras', window.store?.get('motu-share-extras') ? '' : 1);
+    window.familyChanged?.();
     // v7.60: refreshSheetBody (generic, scroll-preserving) — the previous
     // renderSheetBody bridge is data.js's accessoryPicker-scoped one,
     // which fell back to a FULL render here (background flash + scroll
@@ -908,6 +909,10 @@ registerAll({
   // Share sheet
   'copy-share-url':  () => window.copyShareURL?.(),
   'native-share':    () => window.nativeShare?.(),
+  'family-on':       () => window.familyLinkOn?.(),
+  'family-off':      () => window.familyLinkOff?.(),
+  'family-show':     () => window.familyLinkShow?.(),
+  'family-share':    () => window.familyLinkShare?.(),
   'share-trade-list':() => window.shareTradeList?.(),
 
   // Accessory picker
