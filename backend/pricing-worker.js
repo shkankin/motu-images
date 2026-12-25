@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.118
+// MOTU Vault — pricing-worker.js (Cloudflare Workers) — v6.119
 // ────────────────────────────────────────────────────────────────────
 // Reference backend for the client-side pricing.js. Deploy to Cloudflare
 // Workers (free tier covers a multi-thousand-figure catalog comfortably).
@@ -9,6 +9,9 @@
 //   POST /pricing/bulk            → batch lookups (1–50 figIds)
 //   GET  /health                  → status + active provider chain
 //   POST /admin/community/<figId> → write community-curated price (admin auth)
+//   GET  /family/<id>             → a shared wishlist (v6.119)
+//   POST /family/<id>             → the app sends or removes it (app key + its own key)
+//   POST /family/<id>/got         → someone with the link marks a figure bought
 //
 // Providers (configured via env.PROVIDER_CHAIN — comma-separated list, tried
 // in order until one returns a positive result):
@@ -28,6 +31,13 @@
 //                    later lookup, results are kept SOLD_CACHE_DAYS (30), bulk
 //                    lookups never start runs, and APIFY_DAILY_RUNS caps spend.
 //   "stub"         — deterministic mock data for dev.
+//
+// v6.119 — THE FAMILY LINK (app v9.01). The app sends the wishlist here and
+// family.html shows it, always current. fam:<id> = { kh, at, items }; the id is
+// 128 random bits and is the only way in. Writing needs APP_KEY and the key the
+// app made with the link (kept hashed as kh). A figure someone marked as bought is
+// its own small entry, famc:<id>:<figId>, so two people marking at once can't undo
+// each other; it goes when the figure leaves the wishlist, or after 180 days.
 //
 // v6.118 — NECA'S STACTIONS AND BUSTS. They were searched as "motu 200x neca <name>"
 // and a listing had to say "200x", which few NECA sellers write (eBay has 267
@@ -333,6 +343,13 @@ export default {
       return json({ ok: true, figId }, 200, cors);
     }
 
+    // v6.119: the family link.
+    const fm = url.pathname.match(/^\/family\/([A-Za-z0-9_-]{20,40})(\/got)?$/);
+    if (fm) {
+      try { return await familyRoute(request, env, { ...cors, 'Cache-Control': 'no-store' }, fm[1], !!fm[2]); }
+      catch (e) { console.log('family error', String(e?.stack || e)); return json({ error: 'upstream' }, 502, cors); }
+    }
+
     return json({ error: 'not found' }, 404, cors);
   },
 
@@ -341,6 +358,57 @@ export default {
     ctx.waitUntil(runTracker(env, Number(event?.scheduledTime) || Date.now()).catch(e => console.log('tracker failed', String(e?.stack || e))));
   },
 };
+
+// ── Family link (v6.119) ─────────────────────────────────────────────
+const FAMILY_MAX = 3000, FAMILY_BYTES = 1500000, FAMILY_GOT_TTL = 180 * 24 * 60 * 60;
+
+function cleanFamilyItem(it) {
+  if (!it || typeof it !== 'object' || !isValidFigId(it.id)) return null;
+  const s = (v, n) => typeof v === 'string' && v ? v.slice(0, n) : undefined;
+  const num = v => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e6 ? v : undefined;
+  return { id: it.id, n: s(it.n, 200) || '', l: s(it.l, 60), ln: s(it.ln, 80), s: s(it.s, 80), i: s(it.i, 220), u: s(String(it.u || ''), 20),
+    y: num(Number(it.y)), r: num(it.r), max: num(it.max), note: s(it.note, 300) };
+}
+
+async function familyRoute(request, env, cors, id, isGot) {
+  const kv = env.PRICING_CACHE, key = 'fam:' + id, pre = 'famc:' + id + ':';
+  if (request.method === 'GET' && !isGot) {
+    const rec = await kv.get(key, { type: 'json' });
+    if (!rec) return json({ error: 'gone' }, 404, cors);
+    const got = (await _listAll(kv, pre)).map(k => k.name.slice(pre.length));
+    return json({ at: rec.at, items: rec.items, got }, 200, cors);
+  }
+  if (request.method !== 'POST') return json({ error: 'method' }, 405, cors);
+  if (!isGot && !(await hasAppKey(request, env))) return json({ error: 'key_required' }, 401, cors);
+  const text = await request.text();
+  if (text.length > (isGot ? 1000 : FAMILY_BYTES)) return json({ error: 'too big' }, 413, cors);
+  let body;
+  try { body = JSON.parse(text); } catch { return json({ error: 'invalid json' }, 400, cors); }
+  const rec = await kv.get(key, { type: 'json' });
+
+  if (isGot) {
+    if (!rec) return json({ error: 'gone' }, 404, cors);
+    if (!rec.items.some(it => it.id === body?.id)) return json({ error: 'not on the list' }, 400, cors);
+    const k = pre + body.id, had = await kv.get(k);
+    if (body.on === true && !had) await kv.put(k, '1', { expirationTtl: FAMILY_GOT_TTL });
+    // Deleted without looking: a mark made a moment ago may not be readable here yet.
+    if (body.on !== true) await kv.delete(k);
+    return json({ ok: true }, 200, cors);
+  }
+
+  if (typeof body?.k !== 'string' || body.k.length < 20 || body.k.length > 100) return json({ error: 'invalid key' }, 400, cors);
+  const kh = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.k)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (rec && !(await timingSafeEqual(rec.kh, kh))) return json({ error: 'not yours' }, 403, cors);
+  const off = body.off === true;
+  if (!off && (!Array.isArray(body.items) || body.items.length > FAMILY_MAX)) return json({ error: 'invalid items' }, 400, cors);
+  const items = off ? [] : body.items.map(cleanFamilyItem).filter(Boolean), on = new Set(items.map(it => it.id));
+  if (off) await kv.delete(key); else await kv.put(key, JSON.stringify({ kh, at: new Date().toISOString(), items }));
+  if (rec || off) {
+    const stale = (await _listAll(kv, pre)).filter(k => !on.has(k.name.slice(pre.length)));
+    await Promise.all(stale.slice(0, 40).map(k => kv.delete(k.name)));   // the free plan allows 50 calls a request
+  }
+  return json({ ok: true, n: items.length }, 200, cors);
+}
 
 // ── Provider registry & dispatch ────────────────────────────────────
 
