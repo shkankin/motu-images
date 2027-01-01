@@ -3017,6 +3017,34 @@
    "to": "manual-he-man-jpl87",
    "as": "new",
    "on": "2026-12-22"
+  },
+  "shop:15663289598317": {
+   "sku": "JRT41",
+   "upc": "194735427659",
+   "to": "manual-sky-sled-myawl8fa",
+   "as": "known",
+   "on": "2027-01-01"
+  },
+  "shop:15663289860461": {
+   "sku": "JPM10",
+   "upc": "194735410606",
+   "to": "manual-man-e-faces-mxe34v56",
+   "as": "known",
+   "on": "2027-01-01"
+  },
+  "shop:15663289762157": {
+   "sku": "JPM08",
+   "upc": "194735410644",
+   "to": "manual-skeletor-mxe2wxpv",
+   "as": "known",
+   "on": "2027-01-01"
+  },
+  "shop:15663289729389": {
+   "sku": "JPM09",
+   "upc": "194735410743",
+   "to": "manual-mer-man-mxe32zq8",
+   "as": "known",
+   "on": "2027-01-01"
   }
  },
  "refused": {}

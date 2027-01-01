@@ -1,5 +1,39 @@
 {
   "version": 1,
-  "suggestions": {},
+  "suggestions": {
+    "manual-man-e-faces-mxe34v56": {
+      "upc": [
+        {
+          "value": "194735410606",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-origins-man-e-faces-action-figure-jpm10",
+          "seen": "2027-01-01",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-skeletor-mxe2wxpv": {
+      "upc": [
+        {
+          "value": "194735410644",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-origins-skeletor-action-figure-jpm08",
+          "seen": "2027-01-01",
+          "note": "check packaging"
+        }
+      ]
+    },
+    "manual-mer-man-mxe32zq8": {
+      "upc": [
+        {
+          "value": "194735410743",
+          "store": "Mattel Shop",
+          "url": "https://shop.mattel.com/products/masters-of-the-universe-origins-mer-man-action-figure-jpm09",
+          "seen": "2027-01-01",
+          "note": "check packaging"
+        }
+      ]
+    }
+  },
   "dismissed": []
 }
