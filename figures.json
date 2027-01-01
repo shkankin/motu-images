@@ -7743,6 +7743,20 @@
     "upc": "194735411474"
   },
   {
+    "id": "manual-goat-man-deluxe-mydeapto",
+    "name": "Goat Man (Deluxe)",
+    "sourceName": "Goat Man (Deluxe)",
+    "line": "chronicles",
+    "sourceLine": "chronicles",
+    "group": "Movie",
+    "sourceGroup": "Movie",
+    "faction": "Evil Warriors",
+    "year": 2027,
+    "retail": 42.99,
+    "slug": "manual-goat-man-deluxe-mydeapto",
+    "source": "manual"
+  },
+  {
     "id": "manual-gym-bro-skeletor-ms6ompnr",
     "name": "Gym Bro Skeletor",
     "sourceName": "Gym Bro Skeletor",
